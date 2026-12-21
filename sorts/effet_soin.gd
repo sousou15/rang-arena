@@ -26,6 +26,7 @@ func appliquer(lanceur: Entite, cible: Entite) -> Coup:
 		return null
 
 	cible.pv += soin
+	lanceur.bilan[1]+=soin
 
 	return Coup.new(
 		cible,

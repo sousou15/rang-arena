@@ -20,6 +20,7 @@ var duree := 3
 func creer_poison(lanceur: Entite) -> Poison:
 	var poison := Poison.new()
 
+	poison.auteur = weakref(lanceur)
 	poison.nom = nom
 	poison.couleur = couleur
 	poison.tours_restants = duree
@@ -83,10 +84,9 @@ func infos_infobulle(lanceur: Entite) -> Dictionary:
 	return {
 		"type": "poison",
 		"couleur": couleur,
-		"texte": "%d–%d dégâts %s / tour\n%d tour(s) — %s" % [
+		"texte": "%d–%d dégâts / tour\n%d tour(s) — %s" % [
 			minimum,
 			maximum,
-			NOMS_COULEURS[couleur],
 			duree,
 			poison.nom_moment()
 		],

@@ -44,7 +44,7 @@ func _unhandled_input(event):
 			and event.pressed
 			and not event.echo
 		):
-			if event.keycode == KEY_F1:
+			if event.keycode == Preferences.options.touches[10]:
 				scene._on_fin_de_tour()
 
 		elif (
@@ -67,24 +67,17 @@ func _unhandled_input(event):
 		and event.pressed
 		and not event.echo
 	):
-		if event.keycode == KEY_F1:
+		if event.keycode == Preferences.options.touches[10]:
 			scene._on_fin_de_tour()
 
-		elif (
-			event.keycode >= KEY_0
-			and event.keycode <= KEY_9
-		):
-			var index: int = posmod(
-				event.keycode - KEY_1,
-				10
-			)
-
+		elif Preferences.options.touches.slice(0,10).has(event.keycode):
+			var index:int=Preferences.options.touches.find(event.keycode)
 			if index < joueur_local.sorts.size():
 				selectionner_sort(
 					joueur_local.sorts[index]
 				)
 
-		elif event.keycode == KEY_ESCAPE:
+		elif event.keycode == Preferences.options.touches[11]:
 			annuler_sort()
 
 	elif (

@@ -1,15 +1,28 @@
 class_name CatalogueArena
 extends RefCounted
-const CLASSES := ["flambeur","lieur","siphon","lumpen","farba"]
+static var CLASSES: Array[String] = decouvrir()
+
+static func decouvrir() -> Array[String]:
+	var ids: Array[String] = []
+	var ordres := {}
+	for dossier in DirAccess.get_directories_at("res://personnages"):
+		var chemin := "res://personnages/%s/classe.tres" % dossier
+		if ResourceLoader.exists(chemin):
+			var fiche := load(chemin) as ClassePersonnage
+			if fiche != null:
+				ids.append(dossier)
+				ordres[dossier] = fiche.ordre
+	ids.sort_custom(func(a,b): return a < b if ordres[a] == ordres[b] else ordres[a] < ordres[b])
+	return ids
+
 const COMMUNS := ["rondache","pas","souffle","bandage","tir","vigilance"]
-const ROLES := ["Dégâts · Mobilité · Placement","Soins · Distance","Tank · Vol de vie · Placement","Poison · Distance","Entrave · Distance"]
 const CARTE = preload("res://donnees/grand_theatre.tres")
 static func classe(id: String) -> ClassePersonnage:
 	if id not in CLASSES:
 		return null
-	var c: ClassePersonnage = load("res://donnees/classes/%s.tres" % id)
+	var c: ClassePersonnage = load("res://personnages/%s/classe.tres" % id)
 	if c.portrait == null:
-		c.portrait = portrait(id)
+		c.portrait = c.portrait_selection
 	return c
 static func sort_id(id: String) -> Sort:
 	if id not in COMMUNS:
@@ -30,14 +43,3 @@ static func sorts(id: String, communs: Array) -> Array[Sort]:
 	return liste
 static func fiche_valide(f: Dictionary) -> bool:
 	return f.get("teinte",Color.WHITE) is Color and f.get("nom") is String and f.nom.strip_edges().length() in range(1,25) and f.get("classe") is String and f.get("communs") is Array and sorts(f.classe,f.communs).size() == 10
-
-static func portrait(id: String) -> Texture2D:
-	var texture: Texture2D = preload("res://assets/classes.png")
-	var index := CLASSES.find(id)
-	if index < 0:
-		return null
-	var atlas := AtlasTexture.new()
-	atlas.atlas = texture
-	var limites := [0,450,840,1332,1720,2172]
-	atlas.region = Rect2(limites[index],0,limites[index+1]-limites[index],texture.get_height())
-	return atlas

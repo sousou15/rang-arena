@@ -2,13 +2,13 @@ class_name Timeline
 extends HBoxContainer
 
 const SHADER_DESATURATION := preload("res://ui/desaturation.gdshader")
-const TAILLE_NORMALE := 48
-const TAILLE_ACTIF := 64
+const TAILLE_NORMALE := 65
+const TAILLE_ACTIF := 85
 const LARGEUR_BARRE := 8
 const ESPACE := 3
 const MARGE := 16
 const COULEUR_FOND := Color(0.15, 0.15, 0.18)
-const COULEUR_BORD := Color(0.35, 0.35, 0.4)
+const COULEUR_BORD := Color("bb7943")
 const COULEUR_ACTIF := Color(1.0, 0.85, 0.3)
 const COULEUR_ALLIE := Color(0.3, 0.55, 0.9)
 const COULEUR_ENNEMI := Color(0.85, 0.3, 0.3)
@@ -57,7 +57,7 @@ func afficher(ordre: Array[Entite], portraits: Dictionary):
 
 func creer_case(entite: Entite, actif: bool, image: Texture2D) -> Panel:
 	var taille := TAILLE_ACTIF if actif else TAILLE_NORMALE
-	var bord := 3 if actif else 1
+	var bord := 4 if actif else 2
 	var ratio := float(entite.pv) / entite.pv_max
 
 	var case_entite := Panel.new()
@@ -67,6 +67,8 @@ func creer_case(entite: Entite, actif: bool, image: Texture2D) -> Panel:
 	case_entite.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var style := StyleBoxFlat.new()
 	style.bg_color = COULEUR_FOND
+	style.shadow_size=6 if actif else 3
+	style.shadow_color=Color("f79837") if actif else Color("240e1b")
 	style.set_corner_radius_all(4)
 	style.set_border_width_all(bord)
 	style.border_color = COULEUR_ACTIF if actif else COULEUR_BORD

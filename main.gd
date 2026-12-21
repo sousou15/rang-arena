@@ -117,6 +117,8 @@ func rafraichir():
 
 	hud.afficher(joueur_local)
 
+	timeline.infobulle.equipe_locale=joueur_local.equipe
+	timeline.infobulle.definitions=definitions_participants
 	timeline.afficher(
 		etat.ordre_de_jeu(),
 		portraits

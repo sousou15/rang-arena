@@ -2,6 +2,9 @@ extends "res://arena/menu.gd"
 func _ready() -> void:
 	super._ready()
 	profil.nom="Youssef"
+	afficher("Accueil")
+	await get_tree().create_timer(1.0).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/arena_accueil.png")
 	afficher("Personnages")
 	await get_tree().create_timer(1.0).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/arena_selection.png")

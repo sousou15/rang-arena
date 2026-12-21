@@ -106,11 +106,7 @@ func retirer_morts(entites: Array[Entite]) -> void:
 		if entite not in entites:
 			var vue: EntiteVue = noeuds[entite]
 			vue.jouer_action(vue.anim_mort,1.0)
-			if vue.son_mort != null:
-				var audio := AudioStreamPlayer3D.new()
-				audio.stream = vue.son_mort
-				vue.add_child(audio)
-				audio.play()
+			Preferences.jouer(vue.son_mort if vue.son_mort else Preferences.BANQUE.mort)
 			var delai := 0.6
 			if vue.lecteur != null and vue.lecteur.has_animation(vue.anim_mort):
 				delai = minf(6.0,vue.lecteur.get_animation(vue.anim_mort).length)

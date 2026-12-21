@@ -16,7 +16,7 @@ const HAUTEUR_GRILLE := RANGEES * TAILLE_CASE + (RANGEES - 1) * ESPACE_CASES_V
 const COULEUR_CUIVRE_CLAIR := Color(0.95, 0.82, 0.55)
 const COULEUR_CASE := Color(0.12, 0.08, 0.17)
 const COULEUR_CASE_SURVOL := Color(0.26, 0.18, 0.34)
-const COULEUR_BORD_CASE := Color(0.46, 0.34, 0.58)
+const COULEUR_BORD_CASE := Color("b9784a")
 const COULEUR_BORD_VIDE := Color(0.3, 0.23, 0.38)
 const COULEUR_SELECTION := Color(1.0, 0.82, 0.3)
 const DELAI_INFOBULLE := 0.25
@@ -65,7 +65,7 @@ func afficher_sorts(sorts: Array[Sort]) -> void:
 		if i < COLONNES:
 			ajouter_touche(
 				grille_cases.get_child(i),
-				str((i + 1) % 10)
+				OS.get_keycode_string(Preferences.options.touches[i])
 			)
 
 
@@ -83,7 +83,7 @@ func creer_case_sort(sort: Sort) -> Button:
 	bouton.tooltip_text = ""
 
 	bouton.add_theme_font_size_override(
-		"font_size", 10
+		"font_size", 13
 	)
 
 	appliquer_style(
@@ -155,7 +155,7 @@ func ajouter_touche(case_barre: Control, texte: String) -> void:
 	touche.position = Vector2(4, 0)
 	touche.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	touche.add_theme_font_size_override("font_size", 10)
+	touche.add_theme_font_size_override("font_size", 13)
 	touche.add_theme_color_override("font_color", COULEUR_CUIVRE_CLAIR)
 	touche.add_theme_color_override("font_outline_color", Color.BLACK)
 	touche.add_theme_constant_override("outline_size", 3)

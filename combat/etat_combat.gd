@@ -745,6 +745,8 @@ func fin_de_tour() -> void:
 		return
 
 	if sortant in entites:
+		sortant.retrait_pa=0
+		sortant.retrait_pm=0
 		sortant.pa = sortant.pa_max
 		sortant.pm = sortant.pm_max
 		sortant.lancers_ce_tour.clear()
@@ -970,7 +972,7 @@ func declencher_poisons(
 			coefficient
 		)
 
-		var absorbes := entite.recevoir_degats(degats)
+		var absorbes := entite.recevoir_degats(degats,poison.auteur.get_ref() if poison.auteur else null)
 
 		if absorbes > 0:
 			coups.append(

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="Sort" format=3]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" path="res://assets/peau.svg" id="icon"]
+[ext_resource type="Script" path="res://sorts/effet_poison.gd" id="poison"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("poison")
+nom = "Peau toxique"
+degats_min = 16
+degats_max = 20
+couleur = 3
+duree = 2
+moment = 1
+cumulable = false
+
+[resource]
+script = ExtResource("sort")
+animation_lanceur = "cast_buff"
+identifiant = "peau"
+nom = "Peau toxique"
+description = ""
+icone = ExtResource("icon")
+cout_pa = 3
+portee_min = 0
+portee_max = 0
+portee_flexible = false
+lancers_par_tour = 1
+relance = 2
+ciblage = 5
+lancer_en_ligne = false
+ligne_de_vue = false
+rayon_zone = 1
+effets = Array[ExtResource("ef")]([SubResource("e0")])

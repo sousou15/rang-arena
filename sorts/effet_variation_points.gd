@@ -83,8 +83,10 @@ func appliquer_points(
 
 	match nature:
 		Coup.Nature.PA:
+			cible.retrait_pa+=maxi(0,-variation_effective)
 			cible.pa += variation_effective
 		Coup.Nature.PM:
+			cible.retrait_pm+=maxi(0,-variation_effective)
 			cible.pm += variation_effective
 
 	var coup := Coup.variation(

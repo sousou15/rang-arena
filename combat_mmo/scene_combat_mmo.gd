@@ -36,6 +36,7 @@ func _ready():
 	if etat == null:
 		return
 	camera.make_current()
+	Preferences.contexte("combat")
 	bouton_quitter = Button.new()
 	bouton_quitter.text = "Abandonner"
 	bouton_quitter.custom_minimum_size = Vector2(128, 40)
@@ -61,6 +62,9 @@ func _ready():
 
 
 func _confirmer_sortie() -> void:
+	if not Preferences.options.confirmer:
+		terminer_combat()
+		return
 	confirmation.dialog_text = "Quitter la préparation ?" if etat.phase == EtatCombat.Phase.PLACEMENT \
 		else "Abandonner ce combat et retourner au menu ?"
 	confirmation.popup_centered()
@@ -168,6 +172,10 @@ func appliquer_instantane(d: Dictionary) -> void:
 	if not _lire_participants(d):
 		return
 	_lire_etat(d)
+	if is_instance_valid(get_node_or_null("Fiche")):
+		get_node("Fiche").free()
+		if etat.phase != EtatCombat.Phase.TERMINE and definitions_participants.has(joueur_local):
+			preload("res://ui/rang/fiche.gd").ouvrir(self,joueur_local,definitions_participants[joueur_local])
 	var liste: Array[Coup] = []
 	for ligne: Dictionary in d["coups"]:
 		var e: Entite = entites_reseau.get(ligne["cible"])
@@ -193,6 +201,7 @@ func appliquer_instantane(d: Dictionary) -> void:
 		var trajet: Array = d["chemin"]
 		vue.position = grille.cellule_vers_position(trajet[0])
 		animations.en_mouvement = true
+		Preferences.jouer(Preferences.BANQUE.deplacement)
 		vue.jouer_marche()
 		tween_marche = vue.create_tween().set_trans(Tween.TRANS_LINEAR)
 		for i in range(1, trajet.size()):
@@ -269,36 +278,45 @@ func afficher_resultats_combat() -> void:
 	for e in etat.entites:
 		if noeuds.has(e) and e.equipe == gagnant:
 			noeuds[e].jouer_action(noeuds[e].anim_victoire,2.0)
-	resultats_combat = CanvasLayer.new()
-	resultats_combat.layer = 10
-	add_child(resultats_combat)
-	var fond := ColorRect.new()
-	fond.color = Color(0.09,0.04,0.13,0.85)
-	resultats_combat.add_child(fond)
-	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var centre := CenterContainer.new()
-	fond.add_child(centre)
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation",24)
-	centre.add_child(v)
-	var titre := Label.new()
-	titre.text = "Victoire" if gagnant == joueur_local.equipe else ("Match nul" if gagnant == -1 else "Défaite")
-	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titre.add_theme_font_size_override("font_size",64)
-	titre.add_theme_color_override("font_color",Color("#f4c38b"))
-	v.add_child(titre)
-	var bilan := Label.new()
-	bilan.text = "%s  ·  %d tours  ·  %d s" % [carte.nom,etat.numero_tour,int(duree_reseau)]
-	bilan.add_theme_font_size_override("font_size",24)
-	v.add_child(bilan)
-	for choix in ["Revanche — retour au salon","Quitter le combat"]:
-		var btn := Button.new()
-		btn.text = choix
-		btn.custom_minimum_size = Vector2(480,64)
-		btn.add_theme_font_size_override("font_size",24)
-		btn.pressed.connect(func(): Reseau.envoyer("retour" if choix.begins_with("Revanche") else "quitter"))
-		v.add_child(btn)
+	var gagne := gagnant==joueur_local.equipe
+	Preferences.contexte("victoire" if gagne else "defaite")
+	var f := preload("res://ui/rang/fiche.gd").new()
+	resultats_combat=f
+	add_child(f)
+	f.cadre(198,117,1524,833)
+	f.image(preload("res://ui/rang/art/coupe.webp"),787,0,346,159)
+	f.texte("Victoire" if gagne else ("Match nul" if gagnant==-1 else "Défaite"),405,150,1110,81,69,f.OR)
+	f.texte("%s   ·   %d tours   ·   %d min %02d s"%[carte.nom,etat.numero_tour,int(duree_reseau)/60,int(duree_reseau)%60],520,230,880,56,30)
+	f.texte("Joueur",302,290,400,52,29,f.OR,true)
+	for j in 4:
+		f.texte(["Dégâts infligés","Soins","Dégâts reçus","Boucliers"][j],729+j*227,290,222,52,27,f.OR)
+	var y:=344
+	for eq in 2:
+		f.texte(("Équipe azur" if eq==0 else "Équipe carmin")+("   ·   Victoire" if eq==gagnant else ""),270,y,765,48,30,Color("98ceff") if eq==0 else Color("ff9494"),true)
+		y+=48
+		for e in entites_reseau.values():
+			if e.equipe!=eq:
+				continue
+			f.image(portraits[e],295,y,43,43)
+			f.texte(e.nom,355,y,365,45,25,f.CLAIR,true)
+			for j in 4:
+				f.texte(e.bilan[j],729+j*227,y,222,45,25,Color("a7eb77") if j==1 else f.CLAIR)
+			y+=46
+	f.bouton("Quitter",460,955,422,92,terminer_combat)
+	f.bouton("Retour au salon",989,955,481,92,func(): Reseau.envoyer("retour"),true)
+
+var tour_signale := -1
+
+func rafraichir():
+	super.rafraichir()
+	if tour_du_joueur() and tour_signale!=etat.numero_tour:
+		tour_signale=etat.numero_tour
+		Preferences.jouer(Preferences.BANQUE.tour)
+
+func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==Preferences.options.touches[12] and not has_node("Fiche") and not resultats_combat and not confirmation.visible:
+		get_viewport().set_input_as_handled()
+		preload("res://ui/rang/fiche.gd").ouvrir(self,joueur_local,definitions_participants[joueur_local])
 
 func terminer_combat() -> void:
 	Reseau.envoyer("quitter")
@@ -310,7 +328,7 @@ func _presenter(lancement: Dictionary,coups: Array[Coup]) -> void:
 			var sort: Sort = e.sorts[lancement.sort]
 			var v: EntiteVue = noeuds[e]
 			v.regarder(lancement.cellule-e.cellule)
-			v.jouer_action(sort.animation_lanceur if not sort.animation_lanceur.is_empty() else v.anim_lancer,sort.duree_visuelle)
+			v.lancer_sort(sort.animation_lanceur,sort.duree_visuelle)
 			son(sort.son_lancement,v.position)
 			var pos := grille.cellule_vers_position(lancement.cellule)
 			fx(sort.effet_lancement,v.position)
@@ -333,7 +351,7 @@ func _presenter(lancement: Dictionary,coups: Array[Coup]) -> void:
 		if noeuds.has(c.cible) and c.nature == Coup.Nature.PV and not c.soin and c.valeur > 0 and not c.gain:
 			var v: EntiteVue = noeuds[c.cible]
 			v.jouer_action(animation_cible if not animation_cible.is_empty() else v.anim_degats,0.35)
-			son(v.son_degats,v.position)
+			son(v.son_degats if v.son_degats else Preferences.BANQUE.degats,v.position)
 
 func fx(scene_fx: PackedScene,pos: Vector3) -> void:
 	if scene_fx == null:
@@ -347,11 +365,4 @@ func fx(scene_fx: PackedScene,pos: Vector3) -> void:
 		n.free()
 
 func son(stream: AudioStream,pos: Vector3) -> void:
-	if stream == null:
-		return
-	var audio := AudioStreamPlayer3D.new()
-	audio.stream = stream
-	add_child(audio)
-	audio.position = pos
-	audio.finished.connect(audio.queue_free)
-	audio.play()
+	Preferences.jouer(stream)

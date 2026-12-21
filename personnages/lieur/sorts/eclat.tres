@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="Sort" format=3]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" path="res://assets/eclat.svg" id="icon"]
+[ext_resource type="Script" path="res://sorts/effet_degats.gd" id="degats"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("degats")
+degats_min = 12
+degats_max = 16
+couleur = 2
+bonus_sous_moitie = 0
+vol_vie = 0
+
+[resource]
+script = ExtResource("sort")
+animation_lanceur = "cast_one_hand"
+identifiant = "eclat"
+nom = "Éclat"
+description = ""
+icone = ExtResource("icon")
+cout_pa = 2
+portee_min = 1
+portee_max = 8
+portee_flexible = true
+lancers_par_tour = 3
+relance = 0
+ciblage = 3
+lancer_en_ligne = false
+ligne_de_vue = true
+rayon_zone = 0
+effets = Array[ExtResource("ef")]([SubResource("e0")])

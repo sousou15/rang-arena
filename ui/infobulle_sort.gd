@@ -1,11 +1,11 @@
 class_name InfobulleSort
 extends PanelContainer
 
-const LARGEUR := 365.0
+const LARGEUR := 406.0
 
-const FOND := Color("#201729")
-const CUIVRE := Color("#98744e")
-const DORE := Color("#f0d4a3")
+const FOND := Color("#281122")
+const CUIVRE := Color("#d79353")
+const DORE := Color("#ffd890")
 const TEXTE := Color("#eee5f5")
 const SECONDAIRE := Color("#b5a2c6")
 const COULEUR_PA := Color("#70baff")
@@ -37,7 +37,11 @@ func _ready():
 	style.shadow_size = 8
 	style.shadow_offset = Vector2(0, 4)
 
-	add_theme_stylebox_override("panel", style)
+	var cadre := StyleBoxTexture.new()
+	cadre.texture=preload("res://ui/rang/cadre.png")
+	cadre.set_texture_margin_all(70)
+	cadre.set_content_margin_all(25)
+	add_theme_stylebox_override("panel",cadre)
 
 	hide()
 

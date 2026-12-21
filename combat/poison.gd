@@ -6,6 +6,7 @@ enum Moment {
 	FIN_TOUR
 }
 
+var auteur: WeakRef
 var nom := "Poison"
 var degats_min := 10
 var degats_max := 15

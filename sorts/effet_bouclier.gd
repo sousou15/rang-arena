@@ -17,6 +17,7 @@ func appliquer(_lanceur: Entite, cible: Entite) -> Coup:
 		points, duree
 	)
 
+	_lanceur.bilan[3]+=gain
 	if gain <= 0:
 		return null
 

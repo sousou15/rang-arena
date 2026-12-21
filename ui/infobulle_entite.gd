@@ -1,7 +1,9 @@
 class_name InfobulleEntite
 extends PanelContainer
 
-const LARGEUR := 365.0
+var equipe_locale := 0
+var definitions := {}
+const LARGEUR := 435.0
 const FOND := InfobulleSort.FOND
 const CUIVRE := InfobulleSort.CUIVRE
 const DORE := InfobulleSort.DORE
@@ -30,7 +32,11 @@ func _ready() -> void:
 	style.shadow_size = 8
 	style.shadow_offset = Vector2(0, 4)
 
-	add_theme_stylebox_override("panel", style)
+	var cadre := StyleBoxTexture.new()
+	cadre.texture=preload("res://ui/rang/cadre.png")
+	cadre.set_texture_margin_all(70)
+	cadre.set_content_margin_all(25)
+	add_theme_stylebox_override("panel",cadre)
 
 	hide()
 
@@ -58,9 +64,20 @@ func creer_entete(
 	parent: VBoxContainer,
 	entite: Entite
 ) -> void:
-	ajouter_texte(parent, entite.nom, DORE, 22)
+	var def=definitions.get(entite)
+	var haut:=HBoxContainer.new()
+	parent.add_child(haut)
+	if def and def.portrait:
+		var photo:=TextureRect.new()
+		photo.texture=def.portrait
+		photo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		photo.custom_minimum_size=Vector2(62,62)
+		haut.add_child(photo)
+	var nom:=ajouter_texte(haut,entite.nom+(" · "+def.nom if def else ""),DORE,23)
+	nom.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	nom.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 
-	var allie := entite.equipe == 0
+	var allie := entite.equipe == equipe_locale
 
 	ajouter_texte(
 		parent,
@@ -168,6 +185,7 @@ func creer_effets(
 		+ entite.boucliers.size()
 		+ entite.modificateurs_caracteristiques.size()
 		+ entite.poisons.size()
+		+ int(entite.retrait_pa>0)+int(entite.retrait_pm>0)
 	)
 
 	ajouter_texte(
@@ -186,7 +204,10 @@ func creer_effets(
 		)
 		return
 
-	# Auras et états nommés.
+	if entite.retrait_pa>0:
+		ajouter_effet(parent,"Entrave   −%d PA"%entite.retrait_pa,COULEUR_MALUS,1)
+	if entite.retrait_pm>0:
+		ajouter_effet(parent,"Entrave   −%d PM"%entite.retrait_pm,COULEUR_MALUS,1)
 	for etat in entite.etats:
 		var couleur: Color = COULEURS[
 			clampi(etat.couleur, 0, 4)
@@ -200,7 +221,7 @@ func creer_effets(
 				etat.nom,
 				signe,
 				absi(etat.bonus_degats),
-				Effet.NOMS_COULEURS[
+				"de base" if etat.couleur==-1 else Effet.NOMS_COULEURS[
 					clampi(etat.couleur, 0, 4)
 				]
 			],
@@ -309,7 +330,7 @@ func ajouter_effet(
 	else:
 		ajouter_texte(ligne, "◆", couleur, 13)
 
-	var effet := ajouter_texte(ligne, texte, couleur, 14)
+	var effet := ajouter_texte(ligne, texte, couleur, 17)
 	effet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var duree := "%d tour" % tours

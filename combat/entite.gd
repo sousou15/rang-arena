@@ -1,6 +1,9 @@
 class_name Entite
 extends RefCounted
 
+var retrait_pa := 0
+var retrait_pm := 0
+var bilan := [0,0,0,0]
 var nom: String
 var pv_max: int
 var boucliers: Array[Bouclier] = []
@@ -83,7 +86,7 @@ func ajouter_bouclier(points: int, duree: int) -> int:
 	return points
 
 
-func recevoir_degats(quantite: int) -> int:
+func recevoir_degats(quantite: int, auteur: Entite = null) -> int:
 	var restants := maxi(0, quantite)
 	var absorbes := 0
 
@@ -101,7 +104,11 @@ func recevoir_degats(quantite: int) -> int:
 		if bouclier.points <= 0:
 			boucliers.pop_front()
 
-	pv = maxi(0, pv - restants)
+	var perte := mini(pv,restants)
+	bilan[2]+=perte
+	if auteur:
+		auteur.bilan[0]+=perte
+	pv -= perte
 
 	return absorbes
 

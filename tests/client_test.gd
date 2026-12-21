@@ -61,7 +61,15 @@ func _message(type: String,d: Dictionary) -> void:
 		if d.phase == EtatCombat.Phase.PLACEMENT and Reseau.identite not in d.prets:
 			Reseau.envoyer_action_combat(d.id,"pret",Vector2i.ZERO,-1)
 		if d.coups.size()>0 and d.numero_tour>=2:
-			print("PASS DAMAGE ",mode)
+			var infliges := 0
+			var recus := 0
+			for fiche in d.participants:
+				infliges += int(fiche.bilan[0])
+				recus += int(fiche.bilan[2])
+			if recus == 0:
+				return
+			assert(infliges == recus)
+			print("PASS DAMAGE ",mode," ",infliges)
 			termine=true
 			if mode == "bot":
 				get_tree().quit(0)

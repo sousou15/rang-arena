@@ -3,11 +3,63 @@ extends DefinitionCombattant
 
 @export var teinte := Color("#a72c38")
 
+@export var ordre := 100
+@export var role := ""
+@export var portrait_selection: Texture2D
+@export var illustration: Texture2D
+@export_group("Accueil")
+@export var idle_classe := "idle_classe"
+@export var vitesse_idle := 1.0
+@export var taille_menu := 1.4
+@export var position_menu := Vector3.ZERO
+@export var rotation_menu := Vector3.ZERO
+@export var cadrage := 3.4
+@export var hauteur_camera := 1.18
+@export var lumiere := Color("#ffeacb")
+@export var rayon_ombre := 0.62
+@export_group("Combat")
+@export var taille_combat := 1.0
+@export var position_combat := Vector3.ZERO
+@export var rotation_combat := Vector3.ZERO
+@export var idle_combat := "idle_combat"
+@export var marche := "run"
+@export var vitesse := 1.0
+@export var lancer_defaut := "cast_one_hand"
+@export var reaction := "hit"
+@export var mort := "death"
+@export var victoire := "victory"
+@export var son_degats: AudioStream
+@export var son_mort: AudioStream
+
+func modele(menu: bool) -> Node3D:
+	if not scene or not scene.can_instantiate():
+		return null
+	var enfant := scene.instantiate()
+	if not enfant is Node3D:
+		enfant.free()
+		return null
+	var pivot := Node3D.new()
+	pivot.add_child(enfant)
+	pivot.scale = Vector3.ONE * (taille_menu if menu else taille_combat)
+	pivot.position = position_menu if menu else position_combat
+	pivot.rotation_degrees = rotation_menu if menu else rotation_combat
+	return pivot
+
 func creer_vue() -> EntiteVue:
-	var vue := super.creer_vue()
-	if vue != null:
+	var vue := EntiteVue.new()
+	vue.anim_repos = idle_combat
+	vue.anim_marche = marche
+	vue.vitesse_marche = vitesse
+	vue.anim_lancer = lancer_defaut
+	vue.anim_degats = reaction
+	vue.anim_mort = mort
+	vue.anim_victoire = victoire
+	vue.son_degats = son_degats
+	vue.son_mort = son_mort
+	var corps_3d := modele(false)
+	if corps_3d:
+		vue.add_child(corps_3d)
 		return vue
-	vue = EntiteVue.new()
 	vue.hauteur_manuelle = 1.65
 	var corps := CapsuleMesh.new()
 	corps.radius = 0.26

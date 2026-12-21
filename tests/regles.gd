@@ -13,13 +13,17 @@ func _initialize() -> void:
 		verifie(c != null and c.pa==16 and c.pm==6 and c.pv>=10000,"%s stats" % id)
 		verifie(c.sorts.size()==6,"%s 6 sorts" % id)
 		total += c.sorts.size()
+		for sort in c.sorts:
+			verifie(not sort.animation_lanceur.is_empty(),sort.nom)
+		if i >= 5:
+			continue
 		for equipe in [0,1]:
 			membres[10+i+5*equipe] = {"nom":c.nom,"classe":id,"communs":CatalogueArena.COMMUNS.slice(0,4),"equipe":equipe}
 	for id in CatalogueArena.COMMUNS:
 		var s := CatalogueArena.sort_id(id)
-		verifie(s != null and s.effets.size()>0,"sort commun %s" % id)
+		verifie(s != null and s.effets.size()>0 and not s.animation_lanceur.is_empty(),"sort commun %s" % id)
 		total += 1
-	verifie(total==36,"36 sorts")
+	verifie(total==6*CatalogueArena.CLASSES.size()+6,"total sorts")
 	verifie(not CatalogueArena.fiche_valide({"nom":"x","classe":"flambeur","communs":["pas","pas","pas","pas"]}),"doublons refusés")
 	var instance := InstanceCombatMMO.new()
 	instance.id=1
@@ -68,6 +72,10 @@ func _initialize() -> void:
 	verifie(s.pa==14,"retrait PA")
 	farba.sorts[2].effets[1].appliquer(farba,s)
 	verifie(s.pm==5,"retrait PM")
+	verifie(l.bilan[1]==f.pv-5000,"soins effectifs")
+	verifie(s.retrait_pa==2 and s.retrait_pm==1,"entraves actives")
+	instance.etat.declencher_poisons(s,s.poisons[0].moment)
+	verifie(lump.bilan[0]>0 and lump.bilan[0]==s.bilan[2],"crédit des dégâts de poison")
 	verifie(s.caracteristiques.emprise==2,"tank emprise")
 	for id in membres:
 		var c := CatalogueArena.classe(membres[id].classe)

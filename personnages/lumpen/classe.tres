@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3]
+[ext_resource type="Script" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" path="res://combat/caracteristiques.gd" id="2"]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Resource" path="res://personnages/lumpen/sorts/dard.tres" id="s0"]
+[ext_resource type="Resource" path="res://personnages/lumpen/sorts/bave.tres" id="s1"]
+[ext_resource type="Resource" path="res://personnages/lumpen/sorts/peau.tres" id="s2"]
+[ext_resource type="Resource" path="res://personnages/lumpen/sorts/miasmes.tres" id="s3"]
+[ext_resource type="Resource" path="res://personnages/lumpen/sorts/venin.tres" id="s4"]
+[ext_resource type="Resource" path="res://personnages/lumpen/sorts/crachat.tres" id="s5"]
+[ext_resource type="Texture2D" path="res://personnages/lumpen/illustrations/miniature.webp" id="miniature"]
+[ext_resource type="Texture2D" path="res://personnages/lumpen/illustrations/portrait.webp" id="portrait"]
+[ext_resource type="Texture2D" path="res://personnages/lumpen/illustrations/illustration.webp" id="illustration"]
+[sub_resource type="Resource" id="stats"]
+script = ExtResource("2")
+intensite = 1500
+critique = 10
+amplification = 25
+emprise = 1
+entrave = 1
+[resource]
+script = ExtResource("1")
+ordre = 30
+role = "Poison · Distance"
+portrait = ExtResource("miniature")
+portrait_selection = ExtResource("portrait")
+illustration = ExtResource("illustration")
+nom = "Lumpen"
+pv = 10000
+pa = 16
+pm = 6
+caracteristiques = SubResource("stats")
+sorts = Array[ExtResource("3")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5")])
+teinte = Color(0.29411764705882354, 0.4980392156862745, 0.20784313725490197, 1)

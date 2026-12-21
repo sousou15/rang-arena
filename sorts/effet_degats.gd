@@ -94,7 +94,7 @@ func appliquer(lanceur: Entite, cible: Entite) -> Coup:
 		lanceur, cible, jet, critique
 	)
 
-	var absorbes := cible.recevoir_degats(degats)
+	var absorbes := cible.recevoir_degats(degats,lanceur)
 
 	var coup := Coup.new(
 		cible,
@@ -106,6 +106,8 @@ func appliquer(lanceur: Entite, cible: Entite) -> Coup:
 
 	coup.bouclier_absorbe = absorbes
 	if vol_vie > 0:
+		var avant := lanceur.pv
 		lanceur.pv = mini(lanceur.pv_max, lanceur.pv + roundi(float(degats - absorbes) * vol_vie / 100.0))
 
+		lanceur.bilan[1]+=lanceur.pv-avant
 	return coup

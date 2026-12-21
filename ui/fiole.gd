@@ -118,3 +118,12 @@ func afficher(valeur: int, maximum: int):
 func appliquer_niveau(valeur: float):
 	niveau = valeur
 	materiau.set_shader_parameter("niveau", valeur)
+
+static func ornement(parent: Node, x: float, y: float, hauteur: float, teinte := LIQUIDE_VIE):
+	var flacon := Fiole.new()
+	flacon.echelle = hauteur / REGION.size.y
+	flacon.couleur_liquide = teinte
+	flacon.couleur_clair = teinte.lightened(0.42)
+	flacon.niveau = 0.72
+	flacon.position = Vector2(x, y)
+	parent.add_child(flacon)

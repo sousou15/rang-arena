@@ -1,7 +1,17 @@
-# Rang Arena — prototype 0.1
+# Rang Arena — prototype 0.3
 
 Projet Godot autonome issu du moteur de combat de Rang. L'ancien projet n'est pas nécessaire.
 Aucune exploration, aucun niveau de puissance, pas de compte en ligne ni de Docker.
+
+## Lancer sous Ubuntu
+
+Décompresse dans un nouveau dossier, importe project.godot et attends la fin de l’import. Depuis le dossier contenant project.godot, lance le serveur dans un terminal.
+
+```bash
+~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -- --serveur
+```
+
+F5 lance le client. Pour un second client, ouvre un autre terminal dans le même dossier et lance `~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 --path .`. Les clients locaux partagent les profils et les options du même utilisateur. Utilise deux noms différents. Le serveur est nécessaire même contre l’IA.
 
 ## Lancer sous Windows
 
@@ -17,7 +27,7 @@ $godot = "C:\chemin\Godot_v4.7.2-stable_win64.exe"
 Si PowerShell bloque le script, autoriser uniquement pour cette session :
 `Set-ExecutionPolicy -Scope Process Bypass`, puis relancer le script.
 Le serveur reste dans cette fenêtre. Ctrl+C pour l'arrêter.
-Si le port est occupé, utiliser `-Port 7778` et entrer 7778 dans le menu Salons de chaque client.
+Si le port est occupé, utiliser `-Port 7778` et entrer 7778 dans Paramètres → Général de chaque client.
 
 4. **F5** dans Godot : le menu client s'ouvre. Tu peux aussi ouvrir d'autres clients dans un autre PowerShell :
 
@@ -43,9 +53,10 @@ Sur un LAN, les amis utilisent l'IP locale du serveur. Pour Internet, un serveur
 
 | Besoin | Ressource |
 |---|---|
-| Statistiques et sorts de classe | `donnees/classes/*.tres` |
-| 30 sorts de classe + 6 communs | `donnees/sorts/*.tres` |
-| Icônes de sorts (provisoires) | `assets/*.svg`, champ `icone` |
+| Statistiques et sorts de classe | `personnages/<id>/classe.tres` |
+| 30 sorts de classe | `personnages/<id>/sorts/*.tres` |
+| 6 communs | `donnees/sorts/*.tres` |
+| Icônes de sorts (provisoires) | `ui/rang/art/` et `assets/*.svg`, champ `icone` |
 | Portraits | Champ `portrait` de la classe |
 | Plan 21 × 21, A/B placement, # obstacle, . sol | `donnees/grand_theatre.tres` |
 | Fond peint | `assets/theatre.png` |
@@ -56,10 +67,15 @@ Sur un LAN, les amis utilisent l'IP locale du serveur. Pour Internet, un serveur
 
 ### Modèles 3D
 
-Dans Godot, importer ton GLB/GLTF, créer une scène avec une racine Node3D dotée de `vue/entite_vue.gd` et instancier ton modèle en enfant. Placer les pieds sur Y=0, centrer sur X/Z, hauteur indicative 1,65 à 1,9 unités. Le modèle regarde vers +Z par défaut ; régler `decalage_rotation` sinon.
-Dans la ressource de classe correspondante, renseigner `scene` avec cette scène. Sans scène, le personnage utilise un mannequin 3D coloré.
-Un matériau StandardMaterial3D nommé exactement `personnalisable` peut recevoir la couleur choisie dans le menu. Le matériau est dupliqué par personnage.
-Dans l'Inspecteur de la racine, configurer les noms exacts des clips de l'AnimationPlayer : `anim_repos`, `anim_marche`, `anim_lancer`, `anim_degats`, `anim_mort`, `anim_victoire` puis `son_degats` et `son_mort`. AnimationPlayer doit être un descendant nommé AnimationPlayer. Les clips absents sont ignorés (mannequin animé de manière minimale). Les personnages décédés sont retirés après le clip de mort.
+Chaque sous-dossier de personnages contient une classe.tres détectée au lancement. Pour créer une classe, ajoute une fiche avec un identifiant de dossier unique, son ordre, son rôle, ses six sorts et ses trois textures. Les références Godot doivent viser les nouvelles ressources. Le serveur et les clients doivent avoir les mêmes fiches. Garde flambeur comme classe par défaut.
+
+Dans illustrations, portrait.webp est la carte de sélection, miniature.webp sert au combat et illustration.webp est la silhouette de secours sur le socle. Les champs correspondants sont portrait_selection, portrait et illustration.
+
+Pour le Lieur, dépose le GLB dans personnages/lieur/modeles puis glisse-le dans le champ Scene de classe.tres. Utilise une racine Node3D simple avec un AnimationPlayer descendant. Une scène .tscn peut également assembler le modèle et des bibliothèques d’animations externes. Le dossier animations sert au rangement, les clips doivent être reliés au lecteur. Place les pieds à Y=0, face à +Z. Règle séparément taille, rotation en degrés et position dans les groupes Accueil et Combat.
+
+Le menu cherche idle_classe, puis idle_combat, puis laisse la pose statique. Glisse la souris sur le modèle pour le tourner. Sans modèle, une illustration apparaît sur le socle et un mannequin coloré sert en combat. La sélection conserve les portraits.
+
+Le personnage fournit les clips compatibles avec son squelette. Renseigne marche, idle_combat, reaction (hit), mort, victoire, vitesse et sons sur la classe. Les sorts choisissent attack_horizontal, cast_pull, cast_buff, run, cast_one_hand, cast_two_hands ou cast_throw. Si le geste manque, le lecteur essaie lancer_defaut puis une impulsion visuelle. Pour une bibliothèque nommée, indique le nom complet bibliothèque/clip. Les effets et sons restent facultatifs.
 
 ### Sorts, animations, VFX et sons
 
@@ -85,3 +101,14 @@ Les ressources sont déjà reliées à la présentation du combat ; les modèles
 Tests de règles : 36 sorts, statistiques, carte symétrique, placement à 10, validation de commandes, déplacements, dégâts et soins, buff, poison, entraves. Des scènes de test client et serveur local sont dans `tests/` (les scénarios automatisés réseau utilisent des fichiers temporaires Linux ; ne pas les lancer pour jouer sous Windows).
 
 **Limites** : modèles provisoires, icônes génériques, animations et sons définitifs à intégrer, IA simple, aucune persistance de comptes sur le serveur. Les profils sont enregistrés localement dans `user://personnages.json`. Les parties vivent en mémoire serveur ; les reconnexions de la session sont possibles pendant un délai de 60 s, sans garantie de reprise après fermeture du jeu.
+
+## Interface 0.3
+
+Utilise cette version sur le serveur et chaque client. Les messages réseau incluent les statistiques du combat et les retraits de PA et PM.
+
+- La roue dentée ouvre les paramètres. Les volumes se préécoutent directement. Appliquer enregistre le tout dans `user://options.cfg`. Réinitialiser modifie le formulaire avant application. Le jeu est en français.
+- Dans Commandes, clique une touche puis presse la nouvelle. Deux raccourcis identiques s’échangent. Par défaut, G ouvre le grimoire hors combat et hors salon. C ouvre la fiche détaillée depuis les menus hors salon et en combat. Échap ferme la fiche.
+- Choisis quatre sorts communs en plus des six sorts de classe. Enregistre le profil avant de créer ou rejoindre un salon.
+- En combat, survole un personnage pour lire sa fiche rapide, un portrait dans la frise pour ses effets et une icône pour le détail du sort. Le bilan compte les pertes effectives de PV, les soins effectifs et les points de bouclier accordés. Le premier retour au salon y ramène le groupe.
+- Le guide GUIDE_AUDIO.md détaille les emplacements et les boucles. Les pistes et modèles définitifs restent à fournir.
+- La scène tests/captures.tscn génère des captures de démonstration avec des participants et des résultats simulés. Les PNG vont dans `user://` ou le dossier existant défini par RANG_CAPTURES.

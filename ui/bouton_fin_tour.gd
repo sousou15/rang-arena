@@ -96,7 +96,7 @@ func mettre_a_jour(
 	actif = p_actif
 
 	if actif:
-		tooltip_text = "Fin de tour (F1)"
+		tooltip_text = "Fin de tour (%s)" % OS.get_keycode_string(Preferences.options.touches[10])
 	else:
 		tooltip_text = "Tour de %s" % nom_actif
 
@@ -323,9 +323,9 @@ func mettre_a_jour_placement(
 
 	if p_pret:
 		texte_placement = "PRÊT"
-		tooltip_text = "Annuler la préparation (F1)"
+		tooltip_text = "Annuler la préparation (%s)" % OS.get_keycode_string(Preferences.options.touches[10])
 	else:
-		texte_placement = "F1 : PRÊT"
-		tooltip_text = "Se déclarer prêt (F1)"
+		texte_placement = "%s : PRÊT" % OS.get_keycode_string(Preferences.options.touches[10])
+		tooltip_text = "Se déclarer prêt (%s)" % OS.get_keycode_string(Preferences.options.touches[10])
 
 	queue_redraw()

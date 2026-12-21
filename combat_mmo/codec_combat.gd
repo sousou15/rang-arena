@@ -1,7 +1,7 @@
 extends RefCounted
 # Les instantanés ne contiennent que des valeurs, jamais des objets Godot.
 
-const POINTS := ["pv", "pv_max", "pa", "pa_max", "pm", "pm_max"]
+const POINTS := ["pv", "pv_max", "pa", "pa_max", "pm", "pm_max","retrait_pa","retrait_pm"]
 const POISON := ["nom", "degats_min", "degats_max", "couleur", "tours_restants",
 	"moment", "multiplicateur", "bonus_aura"]
 const ZONE := ["nom", "type", "visibilite", "cellules", "round_expiration",
@@ -43,6 +43,7 @@ static func encoder(e: Entite, id: int, reference: String, niveau: int) -> Dicti
 	var d := lire(e, POINTS)
 	d.merge({"id": id, "reference": reference, "nom": e.nom, "niveau": niveau,
 		"cellule": e.cellule, "equipe": e.equipe})
+	d["bilan"]=e.bilan.duplicate()
 	d["caracteristiques"] = lire(e.caracteristiques, Caracteristiques.PROPRIETES)
 	d["lancers"] = encoder_sorties(e, e.lancers_ce_tour)
 	d["relances"] = encoder_sorties(e, e.relances)
@@ -63,6 +64,7 @@ static func encoder(e: Entite, id: int, reference: String, niveau: int) -> Dicti
 
 static func appliquer(e: Entite, d: Dictionary) -> void:
 	ecrire(e, d, POINTS)
+	e.bilan=d.get("bilan",[0,0,0,0])
 	e.nom = d["nom"]
 	e.cellule = d["cellule"]
 	ecrire(e.caracteristiques, d["caracteristiques"], Caracteristiques.PROPRIETES)

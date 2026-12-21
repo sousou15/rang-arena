@@ -1,7 +1,7 @@
 class_name FicheTactique
 extends PanelContainer
 
-const LARGEUR := 390.0
+const LARGEUR := 512.0
 const ECART_HUD := 12.0
 
 const FOND := InfobulleSort.FOND
@@ -53,7 +53,11 @@ func _ready() -> void:
 	style.shadow_size = 5
 	style.shadow_offset = Vector2(0, 3)
 
-	add_theme_stylebox_override("panel", style)
+	var cadre := StyleBoxTexture.new()
+	cadre.texture=preload("res://ui/rang/cadre.png")
+	cadre.set_texture_margin_all(70)
+	cadre.set_content_margin_all(25)
+	add_theme_stylebox_override("panel",cadre)
 
 	var contenu := VBoxContainer.new()
 	contenu.add_theme_constant_override("separation", 7)
@@ -83,7 +87,7 @@ func creer_entete(parent: VBoxContainer) -> void:
 
 	portrait = TextureRect.new()
 
-	portrait.custom_minimum_size = Vector2(46, 46)
+	portrait.custom_minimum_size = Vector2(62, 62)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 
@@ -327,7 +331,7 @@ func afficher(
 
 	cadre_reference = cadre
 
-	titre.text = entite.nom
+	titre.text = entite.nom+(" · "+definition.nom if definition else "")
 
 	# Afficher le portrait lorsqu'il existe.
 	portrait.texture = (

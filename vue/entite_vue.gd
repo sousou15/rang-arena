@@ -29,7 +29,10 @@ var lecteur: AnimationPlayer
 
 
 func _ready():
-	lecteur = find_child("AnimationPlayer", true, false) as AnimationPlayer
+	for player in find_children("*","AnimationPlayer",true,false):
+		lecteur = player
+		if lecteur.has_animation(anim_repos):
+			break
 	var aucun: Array[Etat] = []
 	jouer_repos(aucun)
 	# Temporaire : pour vérifier la hauteur calculée (à retirer quand c'est bon)
@@ -74,9 +77,14 @@ func regarder(direction: Vector2i):
 func _jouer(clip: String, vitesse: float):
 	if lecteur == null or not lecteur.has_animation(clip):
 		return
-	if lecteur.is_playing() and lecteur.current_animation == clip:
+	if clip == anim_repos or clip == anim_marche:
+		lecteur.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	if lecteur.is_playing() and lecteur.current_animation == clip and clip in [anim_repos,anim_marche]:
 		return
 	lecteur.play(clip, duree_fondu, vitesse)
+
+func lancer_sort(clip: String, duree: float) -> void:
+	jouer_action(clip if lecteur and lecteur.has_animation(clip) else anim_lancer,duree)
 
 func jouer_action(clip: String,duree: float) -> void:
 	action_jusqua = Time.get_ticks_msec() + int(duree * 1000)

@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="Sort" format=3]
 [ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
 [ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://assets/vigilance.svg" id="icon"]
+[ext_resource type="Texture2D" path="res://ui/rang/art/vigilance.png" id="icon"]
 [ext_resource type="Script" path="res://sorts/effet_caracteristique.gd" id="caracteristique"]
 
 [sub_resource type="Resource" id="e0"]
@@ -13,6 +13,7 @@ filtre = 1
 
 [resource]
 script = ExtResource("sort")
+animation_lanceur = "cast_buff"
 identifiant = "vigilance"
 nom = "Vigilance"
 description = ""

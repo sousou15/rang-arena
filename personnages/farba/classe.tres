@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3]
+[ext_resource type="Script" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" path="res://combat/caracteristiques.gd" id="2"]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Resource" path="res://personnages/farba/sorts/chaos.tres" id="s0"]
+[ext_resource type="Resource" path="res://personnages/farba/sorts/dissonance.tres" id="s1"]
+[ext_resource type="Resource" path="res://personnages/farba/sorts/pesanteur.tres" id="s2"]
+[ext_resource type="Resource" path="res://personnages/farba/sorts/echo.tres" id="s3"]
+[ext_resource type="Resource" path="res://personnages/farba/sorts/distorsion.tres" id="s4"]
+[ext_resource type="Resource" path="res://personnages/farba/sorts/voile.tres" id="s5"]
+[ext_resource type="Texture2D" path="res://personnages/farba/illustrations/miniature.webp" id="miniature"]
+[ext_resource type="Texture2D" path="res://personnages/farba/illustrations/portrait.webp" id="portrait"]
+[ext_resource type="Texture2D" path="res://personnages/farba/illustrations/illustration.webp" id="illustration"]
+[sub_resource type="Resource" id="stats"]
+script = ExtResource("2")
+intensite = 1500
+critique = 10
+amplification = 25
+emprise = 1
+entrave = 1
+[resource]
+script = ExtResource("1")
+ordre = 40
+role = "Entrave · Distance"
+portrait = ExtResource("miniature")
+portrait_selection = ExtResource("portrait")
+illustration = ExtResource("illustration")
+nom = "Farba"
+pv = 10000
+pa = 16
+pm = 6
+caracteristiques = SubResource("stats")
+sorts = Array[ExtResource("3")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5")])
+teinte = Color(0.47058823529411764, 0.26666666666666666, 0.6509803921568628, 1)

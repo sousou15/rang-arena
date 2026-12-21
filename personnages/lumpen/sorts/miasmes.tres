@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="Sort" format=3]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" path="res://assets/miasmes.svg" id="icon"]
+[ext_resource type="Script" path="res://sorts/effet_zone_persistante.gd" id="zone_persistante"]
+[ext_resource type="Script" path="res://sorts/effet_poison.gd" id="poison"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("poison")
+nom = "Miasmes"
+degats_min = 14
+degats_max = 18
+couleur = 3
+duree = 2
+moment = 1
+cumulable = false
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("zone_persistante")
+nom = "Miasmes"
+type = 1
+visibilite = 1
+duree = 2
+declencheurs = 1
+cibles = 0
+effets_associes = Array[ExtResource("ef")]([SubResource("e0")])
+
+[resource]
+script = ExtResource("sort")
+animation_lanceur = "cast_throw"
+identifiant = "miasmes"
+nom = "Miasmes"
+description = "Flaque de deux rounds, poison sur entrée."
+icone = ExtResource("icon")
+cout_pa = 5
+portee_min = 2
+portee_max = 5
+portee_flexible = true
+lancers_par_tour = 1
+relance = 3
+ciblage = 0
+lancer_en_ligne = false
+ligne_de_vue = true
+rayon_zone = 1
+effets = Array[ExtResource("ef")]([SubResource("e1")])
