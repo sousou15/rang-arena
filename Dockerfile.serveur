@@ -17,10 +17,14 @@ RUN apt-get update \
     && mkdir -p /donnees && chown rang:rang /donnees
 WORKDIR /jeu
 COPY --chown=rang:rang . .
+RUN chown rang:rang /jeu
 USER rang
+
 # user:// (résultats en attente, journal des combats) vit dans le volume /donnees.
 ENV XDG_DATA_HOME=/donnees
-RUN godot --headless --path /jeu --import
+RUN godot --headless --path /jeu --import \
+    && test -s /jeu/.godot/global_script_class_cache.cfg \
+    && test -d /jeu/.godot/imported
 EXPOSE 7777/udp
 VOLUME /donnees
 ENTRYPOINT ["godot", "--headless", "--path", "/jeu", "--", "--serveur"]
