@@ -4,6 +4,11 @@ extends RefCounted
 # Reseau fournit deux Callable (envoyer à un pair, expulser un pair) et
 # relaie les commandes reçues. Les tests l'utilisent sans réseau.
 #
+# Comptes (v0.6) : avec une PasserelleBackend, l'identité vient d'un ticket validé
+# par l'API et chaque personnage est lu dans l'API, jamais dans la fiche du client.
+# Les résultats officiels partent par la FileResultats. Sans passerelle
+# (--sans-compte), le comportement anonyme de la v0.4 est conservé.
+#
 # Règles de présence : un joueur n'est jamais retiré d'un salon ni d'un combat
 # parce qu'il s'est déconnecté. Il ne quitte un salon que volontairement, et
 # jamais pendant un combat. Seul le cas où plus aucun humain n'est connecté
@@ -27,12 +32,27 @@ var num_combat := 1
 var _envoyer_pair: Callable
 var _expulser_pair: Callable
 var _prochain_menage := 0
+## null = mode sans compte (développement).
+var passerelle: PasserelleBackend
+var file: FileResultats
+## Horloges injectables (les tests simulent le temps).
+var horloge: Callable = Time.get_ticks_msec
+var horloge_unix: Callable = Time.get_unix_time_from_system
+var _tickets_en_cours := {}
+var _entrees_en_cours := {}
 
 
-func _init(p_config: ConfigServeur, envoyer: Callable, expulser: Callable) -> void:
+func _init(p_config: ConfigServeur, envoyer: Callable, expulser: Callable,
+		p_passerelle: PasserelleBackend = null, p_file: FileResultats = null) -> void:
 	config = p_config if p_config != null else ConfigServeur.new()
 	_envoyer_pair = envoyer
 	_expulser_pair = expulser
+	passerelle = p_passerelle
+	file = p_file
+
+
+func avec_comptes() -> bool:
+	return passerelle != null
 
 
 # --- Entrées du transport -------------------------------------------------
@@ -76,6 +96,7 @@ func recevoir(pair: int, type: String, d: Dictionary, maintenant: int) -> void:
 
 
 func connexion_perdue(pair: int, maintenant: int) -> void:
+	_tickets_en_cours.erase(pair)
 	var id := sessions.deconnecter(pair, maintenant)
 	if id != 0:
 		_presence(id, false, maintenant)
@@ -92,6 +113,8 @@ func actualiser(maintenant: int) -> void:
 		if s.combat != null and s.combat.actualiser(maintenant):
 			_diffuser_combat(s, maintenant)
 			_verifier_fin(s, maintenant)
+	if file != null:
+		file.actualiser(maintenant)
 	if maintenant >= _prochain_menage:
 		_prochain_menage = maintenant + INTERVALLE_MENAGE_MS
 		sessions.expirer(maintenant, config.expiration_session_ms,
@@ -117,7 +140,40 @@ func _bonjour(pair: int, d: Dictionary, maintenant: int) -> void:
 	if deja != 0:
 		_accueillir(deja, maintenant)
 		return
-	var r := sessions.ouvrir(d.get("jeton"), pair, maintenant)
+	# Reprise par le jeton de session : reconnexion sans repasser par l'API.
+	var r := sessions.reprendre(d.get("jeton"), pair, maintenant)
+	if r.is_empty() and not avec_comptes():
+		r = sessions.ouvrir(d.get("jeton"), pair, maintenant)
+	if not r.is_empty():
+		_ouvrir(r, maintenant)
+		return
+	var ticket: Variant = d.get("ticket")
+	if not ticket is String or ticket.length() < 40 or ticket.length() > 128:
+		var raison := "session" if Protocole.jeton_valide(d.get("jeton")) else "authentification"
+		_refuser_pair(pair, raison, "Session expirée : reconnecte-toi." if raison == "session"
+			else "Connecte-toi avec ton compte Rang Arena.")
+		return
+	if _tickets_en_cours.has(pair):
+		return
+	_tickets_en_cours[pair] = true
+	passerelle.valider_ticket(ticket, _ticket_valide.bind(pair))
+
+
+func _ticket_valide(reponse: Dictionary, pair: int) -> void:
+	if not _tickets_en_cours.has(pair):
+		return
+	_tickets_en_cours.erase(pair)
+	if not reponse.get("ok", false):
+		if reponse.get("indisponible", false):
+			_refuser_pair(pair, "indisponible", "Service des comptes indisponible : réessaie dans un instant.")
+		else:
+			_refuser_pair(pair, "ticket", "Ticket de connexion invalide ou expiré.")
+		return
+	var maintenant: int = horloge.call()
+	_ouvrir(sessions.ouvrir_compte(reponse.compte, reponse.get("nom", ""), pair, maintenant), maintenant)
+
+
+func _ouvrir(r: Dictionary, maintenant: int) -> void:
 	if r.remplace > 0:
 		_envoyer_pair.call(r.remplace, "remplace",
 			{"message": "Session reprise depuis un autre client."})
@@ -125,9 +181,15 @@ func _bonjour(pair: int, d: Dictionary, maintenant: int) -> void:
 	_accueillir(r.session.id, maintenant)
 
 
+func _refuser_pair(pair: int, raison: String, message: String) -> void:
+	_envoyer_pair.call(pair, "refus", {"raison": raison, "message": message})
+	_expulser_pair.call(pair)
+
+
 func _accueillir(id: int, maintenant: int) -> void:
 	var engage := salon_par_joueur.has(id)
-	var d := {"id": id, "jeton": sessions.jeton_de(id), "engage": engage}
+	var d := {"id": id, "jeton": sessions.jeton_de(id), "engage": engage,
+		"comptes": avec_comptes(), "compte": sessions.nom_compte_de(id)}
 	d.merge(Protocole.descripteur())
 	_envoyer(id, "bonjour", d)
 	if engage:
@@ -196,10 +258,33 @@ func _verifier_hote(s: Dictionary) -> void:
 # --- Salons ---------------------------------------------------------------
 
 func _entrer(id: int, type: String, d: Dictionary, maintenant: int) -> void:
+	if salon_par_joueur.has(id) or _entrees_en_cours.has(id):
+		_refus(id, "Quitte d’abord ton salon.")
+		return
+	if not avec_comptes():
+		_entrer_avec_fiche(id, type, d, d.get("fiche"), maintenant)
+		return
+	# Le personnage vient de l'API : le client ne désigne que son identifiant.
+	_entrees_en_cours[id] = true
+	passerelle.lire_personnage(sessions.compte_de(id), str(d.get("personnage", "")),
+		func(r: Dictionary):
+			_entrees_en_cours.erase(id)
+			if not sessions.existe(id):
+				return
+			var fiche := PasserelleBackend.fiche_depuis_api(r.get("personnage", {})) if r.get("ok", false) else {}
+			if r.get("indisponible", false):
+				_refus(id, "Service des comptes indisponible : réessaie dans un instant.")
+			elif fiche.is_empty():
+				_refus(id, "Personnage introuvable ou invalide.")
+			else:
+				_entrer_avec_fiche(id, type, d, fiche, horloge.call()))
+
+
+func _entrer_avec_fiche(id: int, type: String, d: Dictionary, fiche_recue: Variant, maintenant: int) -> void:
 	if salon_par_joueur.has(id):
 		_refus(id, "Quitte d’abord ton salon.")
 		return
-	if not d.get("fiche") is Dictionary or not CatalogueArena.fiche_valide(d.fiche):
+	if not fiche_recue is Dictionary or not CatalogueArena.fiche_valide(fiche_recue):
 		_refus(id, "Personnage ou sorts invalides.")
 		return
 	var classe_ia := ""
@@ -231,7 +316,7 @@ func _entrer(id: int, type: String, d: Dictionary, maintenant: int) -> void:
 		_refus(id, "Équipes complètes.")
 		return
 	salons[s.code] = s
-	var fiche: Dictionary = d.fiche.duplicate(true)
+	var fiche: Dictionary = fiche_recue.duplicate(true)
 	fiche.nom = fiche.nom.strip_edges()
 	fiche.equipe = equipe
 	fiche.pret = false
@@ -244,7 +329,8 @@ func _entrer(id: int, type: String, d: Dictionary, maintenant: int) -> void:
 		s.membres[ID_IA] = {"nom": "Entraînement", "classe": classe_ia,
 			"communs": CatalogueArena.COMMUNS.slice(0, 4), "equipe": 1, "pret": true,
 			"connecte": true, "etape": ETAPE_SALON}
-		_demarrer(s, maintenant)
+		# Fiche lue à l'instant dans l'API : pas de seconde vérification.
+		_demarrer(s, maintenant, true)
 	else:
 		_diffuser_salon(s)
 
@@ -272,7 +358,7 @@ func _commande_salon(id: int, s: Dictionary, type: String, d: Dictionary, mainte
 	_diffuser_salon(s)
 
 
-func _demarrer(s: Dictionary, maintenant: int) -> void:
+func _demarrer(s: Dictionary, maintenant: int, verifie := false) -> void:
 	if _effectif(s, 0) != _effectif(s, 1) or _effectif(s, 0) == 0:
 		_refus(s.hote, "Il faut deux équipes de même taille.")
 		return
@@ -290,6 +376,9 @@ func _demarrer(s: Dictionary, maintenant: int) -> void:
 			else:
 				_refus(s.hote, "Tous les joueurs doivent être prêts.")
 				return
+	if avec_comptes() and not verifie:
+		_verifier_personnages(s)
+		return
 	var c := InstanceCombatMMO.new()
 	c.id = num_combat
 	c.grace_absent_ms = config.grace_tour_absent_ms
@@ -297,11 +386,49 @@ func _demarrer(s: Dictionary, maintenant: int) -> void:
 	if not c.initialiser(s.membres, maintenant):
 		_refus(s.hote, "Placement invalide.")
 		return
+	c.debut_unix = horloge_unix.call()
 	s.resultats = {}
 	s.combat = c
 	for id in _humains(s):
 		s.membres[id].etape = ETAPE_COMBAT
+	if file != null:
+		file.ouvrir_journal(ResultatCombat.construire(c, "cancelled", c.debut_unix))
 	_diffuser_combat(s, maintenant)
+
+
+## Au lancement, chaque personnage est relu dans l'API : une modification
+## (sorts, couleurs) faite entre-temps est prise en compte, un personnage
+## supprimé bloque le lancement. La fiche est ensuite figée pour le combat.
+func _verifier_personnages(s: Dictionary) -> void:
+	if s.get("verification", false):
+		return
+	s.verification = true
+	var restants := {"n": _humains(s).size(), "erreur": ""}
+	for id in _humains(s):
+		var membre: Dictionary = s.membres[id]
+		passerelle.lire_personnage(sessions.compte_de(id), str(membre.get("personnage", "")),
+			func(r: Dictionary):
+				var fiche := PasserelleBackend.fiche_depuis_api(r.get("personnage", {})) if r.get("ok", false) else {}
+				if fiche.is_empty() and restants.erreur.is_empty():
+					restants.erreur = "Service des comptes indisponible." if r.get("indisponible", false) \
+						else "Le personnage de %s n’est plus disponible." % membre.nom
+				elif not fiche.is_empty():
+					for cle in ["nom", "classe", "communs", "teinte", "couleurs"]:
+						membre[cle] = fiche[cle]
+				restants.n -= 1
+				if restants.n == 0:
+					_fin_verification(s, restants.erreur))
+
+
+func _fin_verification(s: Dictionary, erreur: String) -> void:
+	s.verification = false
+	if not salons.has(s.code) or s.combat != null:
+		return
+	if erreur:
+		_refus(s.hote, erreur)
+		_diffuser_salon(s)
+		return
+	_demarrer(s, horloge.call(), true)
 
 
 func _retour(id: int, s: Dictionary) -> void:
@@ -332,6 +459,8 @@ func _quitter(id: int, s: Dictionary, maintenant: int) -> void:
 
 ## Cas exceptionnel : personne n'est revenu pendant delai_tous_absents_ms.
 func _dissoudre(s: Dictionary) -> void:
+	if s.combat != null and file != null:
+		file.ajouter(ResultatCombat.construire(s.combat, "cancelled", horloge_unix.call()))
 	for id in _humains(s):
 		salon_par_joueur.erase(id)
 	_supprimer(s)
@@ -353,6 +482,8 @@ func _verifier_fin(s: Dictionary, maintenant: int) -> void:
 	# chaque joueur consulte ses statistiques aussi longtemps qu'il veut.
 	s.resultats = combat.instantane(maintenant, false)
 	s.combat = null
+	if file != null:
+		file.ajouter(ResultatCombat.construire(combat, "completed", horloge_unix.call()))
 	for id in _humains(s):
 		s.membres[id].etape = ETAPE_RESULTATS
 		s.membres[id].pret = false

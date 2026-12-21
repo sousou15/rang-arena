@@ -31,6 +31,11 @@ var debut_tour := 0
 var absents := {}
 ## Instant du gel quand plus aucun humain n'est connecté, -1 sinon.
 var suspendu_depuis := -1
+## Identifiant durable du combat (résultat officiel), date UTC de création
+## et personnage de l'API de chaque joueur (vide sans compte).
+var uuid := Protocole.nouvel_uuid()
+var debut_unix := Time.get_unix_time_from_system()
+var personnages := {}
 
 func initialiser(membres: Dictionary, maintenant: int) -> bool:
 	var compte := [0,0]
@@ -57,6 +62,7 @@ func initialiser(membres: Dictionary, maintenant: int) -> bool:
 		references[cle] = fiche.classe
 		niveaux[cle] = 1
 		teintes[cle] = fiche.get("teinte",Color.WHITE)
+		personnages[cle] = str(fiche.get("personnage",""))
 		ids[e] = cle
 		participants.append(e)
 	etat = EtatCombat.new(Grille.new(carte),participants)

@@ -1,6 +1,10 @@
 param(
     [string]$Godot = $env:GODOT,
-    [ValidateRange(1,65535)][int]$Port = 7777
+    [ValidateRange(1,65535)][int]$Port = 7777,
+    # Adresse de l'API ; vide = celle des Parametres du jeu.
+    [string]$Api = '',
+    # Client de developpement sans compte (serveur lance avec -SansCompte).
+    [switch]$SansCompte
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Godot) {
@@ -11,4 +15,7 @@ if (-not $Godot) {
     }
     $Godot = $cmd.Source
 }
-Start-Process -FilePath $Godot -ArgumentList @('--path', ('"' + $PSScriptRoot + '"'), '--', "--port=$Port")
+$arguments = @('--path', ('"' + $PSScriptRoot + '"'), '--', "--port=$Port")
+if ($Api) { $arguments += "--api=$Api" }
+if ($SansCompte) { $arguments += '--sans-compte' }
+Start-Process -FilePath $Godot -ArgumentList $arguments

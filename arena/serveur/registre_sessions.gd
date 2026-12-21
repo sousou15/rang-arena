@@ -1,9 +1,11 @@
 class_name RegistreSessions
 extends RefCounted
 # Identités des joueurs côté serveur.
-# Aujourd'hui une identité naît d'un jeton anonyme émis par le serveur.
-# Avec de vrais comptes, seule ouvrir() changera : la session sera créée
-# après authentification, le reste du serveur ne voit que des identifiants.
+# Avec les comptes (v0.6), une session naît d'un ticket validé par l'API :
+# une seule session par compte, retrouvée à chaque nouveau ticket.
+# Le jeton de la session sert ensuite de jeton de reprise pour les
+# reconnexions sans repasser par l'API.
+# Sans compte (--sans-compte, développement), la session naît d'un jeton anonyme.
 
 class Session:
 	extends RefCounted
@@ -11,6 +13,9 @@ class Session:
 	var jeton := ""
 	var pair := 0
 	var deconnexion_ms := -1
+	## UUID du compte de l'API, vide en mode sans compte.
+	var compte := ""
+	var nom_compte := ""
 
 	func connectee() -> bool:
 		return pair > 0
@@ -18,7 +23,36 @@ class Session:
 var _par_id := {}
 var _par_jeton := {}
 var _par_pair := {}
+var _par_compte := {}
 var _prochain_id := 10
+
+
+## Reprend une session connue par son jeton de reprise ; {} si le jeton est inconnu.
+func reprendre(jeton: Variant, pair: int, maintenant: int) -> Dictionary:
+	if not Protocole.jeton_valide(jeton) or not _par_jeton.has(jeton):
+		return {}
+	return ouvrir(jeton, pair, maintenant)
+
+
+## Session du compte authentifié par un ticket : reprise si elle existe déjà
+## (même identité, même salon, même combat), créée sinon.
+func ouvrir_compte(compte: String, nom: String, pair: int, maintenant: int) -> Dictionary:
+	var session: Session = _par_compte.get(compte)
+	var r := ouvrir(session.jeton if session != null else "", pair, maintenant)
+	r.session.compte = compte
+	r.session.nom_compte = nom
+	_par_compte[compte] = r.session
+	return r
+
+
+func nom_compte_de(id: int) -> String:
+	var session: Session = _par_id.get(id)
+	return session.nom_compte if session != null else ""
+
+
+func compte_de(id: int) -> String:
+	var session: Session = _par_id.get(id)
+	return session.compte if session != null else ""
 
 
 ## Ouvre ou reprend une session pour le pair qui vient de se connecter.
@@ -89,6 +123,8 @@ func fermer(id: int) -> void:
 		return
 	_par_id.erase(id)
 	_par_jeton.erase(session.jeton)
+	if session.compte:
+		_par_compte.erase(session.compte)
 	if session.pair > 0:
 		_par_pair.erase(session.pair)
 

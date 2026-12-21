@@ -1,6 +1,8 @@
 extends Node
 # Transport ENet. Côté serveur, relaie tout à ServeurArena.
 # Côté client, gère la connexion, la reprise de session et la reconnexion.
+# v0.6 : première connexion avec un ticket de l'API (Api.ticket()), puis
+# reconnexions avec le jeton de reprise de la session, sans repasser par l'API.
 # Seules deux RPC existent (commande et recevoir) : voir Protocole.
 
 signal message_recu(type: String, data: Dictionary)
@@ -28,6 +30,13 @@ var session_locale: SessionLocale
 var _prochaine_tentative := -1.0
 var _limite_bonjour := 0
 var _fermeture := false
+## Ticket de l'API à présenter au prochain bonjour (usage unique).
+var _ticket := ""
+## Le serveur fonctionne avec des comptes (réponse du bonjour).
+var serveur_comptes := false
+## Partie en cours enregistrée pour cet emplacement, reprise après connexion au compte.
+var partie_a_reprendre := false
+var nom_compte := ""
 
 
 func _ready() -> void:
@@ -50,12 +59,19 @@ func _ready() -> void:
 		return
 	jeton = sauvegarde.jeton
 	if sauvegarde.engage:
-		# Le jeu a été fermé pendant un salon ou un combat : reprise automatique.
 		hote = sauvegarde.adresse
 		port = sauvegarde.port
-		engage = true
-		_passer(Connexion.RECONNEXION)
-		_prochaine_tentative = 0.0
+		# Avec les comptes, la reprise immédiate n'a lieu que pour un compte mémorisé
+		# (« Se souvenir de moi ») : sinon on attend que le joueur se connecte,
+		# pour ne jamais afficher la partie d'un autre compte de cet emplacement.
+		var compte_memorise: bool = "--sans-compte" in OS.get_cmdline_user_args() \
+			or str(session_locale.lire().get("rafraichissement", "")) != ""
+		if compte_memorise:
+			engage = true
+			_passer(Connexion.RECONNEXION)
+			_prochaine_tentative = 0.0
+		else:
+			partie_a_reprendre = true
 
 
 func _exit_tree() -> void:
@@ -93,9 +109,49 @@ func _demarrer_serveur() -> void:
 		get_tree().quit(1)
 		return
 	multiplayer.multiplayer_peer = peer
-	arena = ServeurArena.new(config, _transmettre, _expulser)
+	var args := OS.get_cmdline_user_args()
+	var passerelle: PasserelleBackend = null
+	var file: FileResultats = null
+	if "--sans-compte" in args:
+		print("Mode sans compte (développement) : identités anonymes, aucun résultat officiel.")
+	else:
+		var url := OS.get_environment("RANG_API_URL") if OS.get_environment("RANG_API_URL") else "http://127.0.0.1:8000"
+		var dossier := "user://serveur_%d" % port
+		for arg in args:
+			if arg.begins_with("--api="):
+				url = arg.get_slice("=", 1)
+			if arg.begins_with("--donnees="):
+				dossier = arg.substr(arg.find("=") + 1)
+		var cle := OS.get_environment("RANG_SERVER_KEY")
+		if cle.length() < 32:
+			push_error("RANG_SERVER_KEY absente ou trop courte : définis la clé serveur de l'API " +
+				"(SERVER_API_KEY) dans l'environnement, ou lance avec --sans-compte.")
+			get_tree().quit(1)
+			return
+		passerelle = PasserelleHttp.new(self, url, cle)
+		file = FileResultats.new(dossier, passerelle)
+		var repris := file.recuperer(Time.get_unix_time_from_system())
+		print("API des comptes : %s · résultats : %s · %d en attente (%d combats interrompus annulés)" % [
+			url, ProjectSettings.globalize_path(dossier), file.en_attente(), repris])
+		_verifier_catalogue(passerelle)
+	arena = ServeurArena.new(config, _transmettre, _expulser, passerelle, file)
 	print("Rang Arena %s serveur UDP %d (protocole %d)" % [Protocole.VERSION_JEU, port,
 		Protocole.VERSION_PROTOCOLE])
+
+
+## Le serveur refuse de tourner si l'API ne décrit pas les mêmes classes et sorts.
+func _verifier_catalogue(passerelle: PasserelleBackend) -> void:
+	passerelle.lire_catalogue(func(r: Dictionary):
+		if not r.get("ok", false):
+			print("API injoignable pour vérifier le catalogue : nouvel essai dans 15 s.")
+			get_tree().create_timer(15.0).timeout.connect(_verifier_catalogue.bind(passerelle))
+			return
+		var ecarts := PasserelleBackend.ecarts_catalogue(r.catalogue)
+		if ecarts.is_empty():
+			print("Catalogue de l'API conforme (version %s)." % r.catalogue.get("catalogue_version", "?"))
+		else:
+			push_error("Catalogue de l'API différent du jeu : " + ", ".join(ecarts))
+			get_tree().quit(1))
 
 
 func _pair_connecte(pair: int) -> void:
@@ -140,6 +196,39 @@ func commande(type: String, d: Dictionary) -> void:
 
 
 # --- Client -----------------------------------------------------------------
+
+## Connexion avec un ticket de l'API (comptes).
+func rejoindre_avec_ticket(adresse: String, ticket: String) -> void:
+	_ticket = ticket
+	rejoindre(adresse)
+
+
+## Change de compte : la session de jeu de l'ancien compte est oubliée ici
+## (le serveur la garde pour ce compte-là).
+func oublier_session_jeu() -> void:
+	var affichee := engage or etat != Connexion.HORS_LIGNE
+	_prochaine_tentative = -1.0
+	_fermer_transport()
+	engage = false
+	partie_a_reprendre = false
+	jeton = ""
+	identite = 0
+	if session_locale != null:
+		session_locale.ecrire({"jeton": null, "engage": false})
+	_passer(Connexion.HORS_LIGNE)
+	if affichee:
+		message_recu.emit("sortie", {})
+
+
+## Après connexion au compte : retour dans le salon ou le combat enregistré.
+func reprendre_partie(ticket: String) -> void:
+	partie_a_reprendre = false
+	engage = true
+	_ticket = ticket
+	tentative = 0
+	_passer(Connexion.RECONNEXION)
+	_prochaine_tentative = 0.0
+
 
 ## Connexion demandée par le joueur (menu).
 func rejoindre(adresse: String) -> void:
@@ -207,6 +296,9 @@ func _fermer_transport() -> void:
 func _connecte() -> void:
 	_limite_bonjour = Time.get_ticks_msec() + DELAI_BONJOUR_MS
 	var d := {"jeton": jeton if Protocole.jeton_valide(jeton) else Protocole.nouveau_jeton()}
+	if _ticket:
+		d.ticket = _ticket
+		_ticket = ""
 	d.merge(Protocole.descripteur())
 	commande.rpc_id(1, "bonjour", d)
 
@@ -225,7 +317,7 @@ func _echec_connexion() -> void:
 
 
 func _serveur_perdu() -> void:
-	if serveur or _fermeture or etat in [Connexion.INCOMPATIBLE, Connexion.REMPLACEE]:
+	if serveur or _fermeture or etat in [Connexion.INCOMPATIBLE, Connexion.REMPLACEE, Connexion.HORS_LIGNE]:
 		return
 	if etat != Connexion.CONNECTE:
 		# Coupure d'une tentative en cours : même traitement qu'un échec.
@@ -268,14 +360,28 @@ func recevoir(type: String, d: Dictionary) -> void:
 			identite = d.id
 			jeton = d.jeton
 			engage = d.get("engage", false)
+			serveur_comptes = d.get("comptes", false)
+			nom_compte = str(d.get("compte", ""))
 			tentative = 0
 			_passer(Connexion.CONNECTE)
 			_sauver()
 			statut.emit("Connecté")
 		"refus":
-			if d.get("raison") == "version":
-				_incompatible()
-				return
+			match d.get("raison"):
+				"version":
+					_incompatible()
+					return
+				"session":
+					# Jeton de reprise inconnu (serveur redémarré) : nouveau ticket si
+					# le compte est connecté, la tentative suivante le présentera.
+					if etat == Connexion.RECONNEXION and Api.actif and Api.etat != Api.Etat.HORS_LIGNE:
+						_ticket_de_reprise()
+					else:
+						_arreter(str(d.get("message", "")))
+					return
+				"authentification", "ticket", "indisponible":
+					_arreter(str(d.get("message", "")))
+					return
 		"remplace":
 			engage = false
 			_prochaine_tentative = -1.0
@@ -290,6 +396,23 @@ func recevoir(type: String, d: Dictionary) -> void:
 			engage = false
 			_sauver()
 	message_recu.emit(type, d)
+
+
+func _ticket_de_reprise() -> void:
+	var ticket: String = await Api.ticket() if await Api.attendre_connexion() else ""
+	if ticket:
+		_ticket = ticket
+	else:
+		_arreter("Impossible d’obtenir un ticket de connexion.")
+
+
+## Refus d'authentification : plus aucun essai automatique.
+func _arreter(message: String) -> void:
+	_prochaine_tentative = -1.0
+	engage = false
+	_passer(Connexion.HORS_LIGNE)
+	_sauver()
+	statut.emit(message if message else "Connexion refusée.")
 
 
 func _incompatible() -> void:

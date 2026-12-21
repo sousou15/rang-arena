@@ -27,16 +27,24 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--scenario="):
 			filtre = a.get_slice("=", 1)
-	for nom in SCENARIOS:
+	for nom in liste_scenarios():
 		if filtre and nom != filtre:
 			continue
 		_reinitialiser()
 		var avant := erreurs
 		await call(nom)
 		print("%s %s" % ["PASS" if erreurs == avant else "FAIL", nom])
-	print("LOGIQUE : %s (%d vérifications, %d échecs)" % [
+	print("%s : %s (%d vérifications, %d échecs)" % [titre_rapport(),
 		"OK" if erreurs == 0 else "ÉCHEC", verifications, erreurs])
 	get_tree().quit(1 if erreurs else 0)
+
+
+func liste_scenarios() -> Array:
+	return SCENARIOS
+
+
+func titre_rapport() -> String:
+	return "LOGIQUE"
 
 
 func verifie(ok: bool, texte: String) -> void:

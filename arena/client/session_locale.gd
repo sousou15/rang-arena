@@ -1,7 +1,11 @@
 class_name SessionLocale
 extends RefCounted
-# Persistance locale temporaire de la session réseau (en attendant les comptes).
-# Fichier : user://sessions/emplacement_N.cfg (jeton, serveur, port, engagé).
+# Persistance locale de la session, par emplacement de client.
+# Fichier : user://sessions/emplacement_N.cfg
+#   jeu    : jeton de reprise, serveur, port, engagé dans un salon ou un combat
+#   compte : adresse de l'API, compte, jeton de renouvellement si « Se souvenir de moi »
+# Le jeton de renouvellement est en clair en attendant le lanceur, qui utilisera
+# le coffre sécurisé du système (Windows Credential Manager, trousseau…).
 #
 # Plusieurs clients peuvent tourner sur le même ordinateur et partagent user://.
 # Chaque client réserve donc un emplacement par un verrou renouvelé toutes les
@@ -64,15 +68,12 @@ func liberer() -> void:
 	emplacement = -1
 
 
+## Session de jeu à reprendre ; {} si aucune n'est valide.
 func charger() -> Dictionary:
-	if emplacement < 0:
-		return {}
-	var cfg := ConfigFile.new()
-	if cfg.load(_chemin(emplacement, "cfg")) != OK:
-		return {}
+	var brut := lire()
 	var d := {}
 	for cle in ["jeton", "adresse", "port", "engage"]:
-		d[cle] = cfg.get_value("session", cle, null)
+		d[cle] = brut.get(cle)
 	if not Protocole.jeton_valide(d.jeton) or not d.adresse is String or not d.port is int:
 		return {}
 	d.engage = d.engage == true
@@ -80,13 +81,34 @@ func charger() -> Dictionary:
 
 
 func enregistrer(jeton: String, adresse: String, port: int, engage: bool) -> void:
+	ecrire({"jeton": jeton, "adresse": adresse, "port": port, "engage": engage})
+
+
+## Toutes les valeurs de l'emplacement.
+func lire() -> Dictionary:
+	var d := {}
+	if emplacement < 0:
+		return d
+	var cfg := ConfigFile.new()
+	if cfg.load(_chemin(emplacement, "cfg")) != OK:
+		return d
+	for cle in cfg.get_section_keys("session") if cfg.has_section("session") else []:
+		d[cle] = cfg.get_value("session", cle)
+	return d
+
+
+## Met à jour certaines valeurs ; null efface la clé.
+func ecrire(valeurs: Dictionary) -> void:
 	if emplacement < 0:
 		return
 	var cfg := ConfigFile.new()
-	cfg.set_value("session", "jeton", jeton)
-	cfg.set_value("session", "adresse", adresse)
-	cfg.set_value("session", "port", port)
-	cfg.set_value("session", "engage", engage)
+	cfg.load(_chemin(emplacement, "cfg"))
+	for cle in valeurs:
+		if valeurs[cle] == null:
+			if cfg.has_section_key("session", cle):
+				cfg.erase_section_key("session", cle)
+		else:
+			cfg.set_value("session", cle, valeurs[cle])
 	cfg.save(_chemin(emplacement, "cfg"))
 
 

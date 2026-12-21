@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rang Arena — batterie de tests sous Ubuntu.
+# Rang Arena — batterie de tests sous Ubuntu (sans API : mode --sans-compte).
+# Les tests avec l'API réelle sont dans tests/e2e_comptes.sh.
 #   GODOT=~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 ./tests/lancer_tests.sh
 # Options : PORT=7791 (port UDP de test), COMPLET=1 (salon 5v5 à 10 clients).
 # Les données user:// (sessions, options) sont isolées dans un dossier
@@ -25,7 +26,7 @@ resultat() { # nom code
 }
 
 serveur() { # fichier_log
-	"$GODOT" --headless --path . -- --serveur "--port=$PORT" > "$1" 2>&1 &
+	"$GODOT" --headless --path . -- --serveur --sans-compte "--port=$PORT" > "$1" 2>&1 &
 	SERVEUR=$!
 	PIDS+=("$SERVEUR")
 	sleep 2
@@ -34,7 +35,7 @@ serveur() { # fichier_log
 client() { # scène log arguments...
 	local scene=$1 log=$2
 	shift 2
-	"$GODOT" --headless --path . "res://tests/$scene.tscn" -- "--port=$PORT" "$@" > "$log" 2>&1 &
+	"$GODOT" --headless --path . "res://tests/$scene.tscn" -- --sans-compte "--port=$PORT" "$@" > "$log" 2>&1 &
 	DERNIER=$!
 	PIDS+=("$DERNIER")
 }
@@ -59,6 +60,12 @@ timeout 900 "$GODOT" --headless --path . res://tests/reseau_logique.tscn > "$TMP
 code=$?
 grep -E "^(PASS|FAIL) " "$TMP/logique.log" | sed 's/^/    /'
 grep -q "LOGIQUE : OK" "$TMP/logique.log" && [ $code -eq 0 ]; resultat "reseau_logique" $?
+
+echo "== Serveur avec comptes en mémoire (API simulée, 14 scénarios)"
+timeout 900 "$GODOT" --headless --path . res://tests/comptes_logique.tscn > "$TMP/comptes.log" 2>&1
+code=$?
+grep -E "^(PASS|FAIL) " "$TMP/comptes.log" | sed 's/^/    /'
+grep -q "COMPTES : OK" "$TMP/comptes.log" && [ $code -eq 0 ]; resultat "comptes_logique" $?
 
 echo "== ENet : duel joueur contre joueur (existant)"
 D="$TMP/duel"; mkdir -p "$D"

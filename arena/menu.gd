@@ -42,7 +42,11 @@ func _ready() -> void:
 	add_child(bandeau)
 	bandeau.menu_demande.connect(_menu_hors_ligne)
 	Reseau.etat_connexion.connect(_etat_connexion)
-	lire_profils()
+	if Api.actif:
+		# Les personnages viennent du compte : les profils locaux ne sont plus lus.
+		Api.etat_change.connect(_compte_change)
+	else:
+		lire_profils()
 	theme = Theme.new()
 	theme.default_font_size = 24
 	for type in ["Button","LineEdit","PanelContainer","CheckBox","ColorPickerButton"]:
@@ -60,6 +64,8 @@ func _ready() -> void:
 	theme.set_stylebox("panel","PanelContainer",style(FOND,12))
 	afficher("Accueil")
 	_etat_connexion(Reseau.etat,Reseau.tentative)
+	if Api.actif and Api.connecte():
+		_compte_change()
 
 func style(c: Color,r: int = 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -74,6 +80,11 @@ func style(c: Color,r: int = 8) -> StyleBoxFlat:
 	return s
 
 func afficher(nom: String) -> void:
+	if Api.actif and not Api.connecte() and nom not in ["Connexion","Paramètres","Salon"]:
+		nom = "Connexion"
+	if nom == "Historique" and onglet != nom:
+		hist_cache = false
+		hist_decalage = 0
 	if nom == "Personnages" and onglet != nom:
 		debut = maxi(0,CatalogueArena.CLASSES.find(profil.classe)-4)
 	onglet = nom
@@ -106,6 +117,8 @@ func afficher(nom: String) -> void:
 		"Salons": guichet()
 		"Paramètres": options_page()
 		"Salon": salle()
+		"Connexion": connexion_page()
+		"Historique": historique_page()
 
 func texte(parent: Node, contenu: String, taille := 24,couleur := TEXTE) -> Label:
 	var l := Label.new()
@@ -219,11 +232,14 @@ func entete() -> void:
 		image_ui(load("res://ui/rang/"+icones[i]+".png"),b.position.x+(14 if i<4 else 20),24,40,40)
 		if i<4:
 			b.text = "     "+tab
-		b.disabled=onglet=="Salon" and i!=5
+		b.disabled=(onglet=="Salon" and i!=5) or (onglet=="Connexion" and i<4)
 		if tab == onglet or (tab=="Salons" and onglet=="Salon"):
 			b.add_theme_color_override("font_color",Color("ffcc55"))
 			plaque(b.position.x+25,81,240,5)
-	statut_label = titre(statut if statut else ("Connecté au serveur" if connecte else "Serveur local · non connecté"),34,1024,1850,46,23,OR)
+	var defaut := "Connecté au serveur" if connecte else "Serveur local · non connecté"
+	if Api.connecte():
+		defaut = Api.nom_public()+"  ·  "+defaut
+	statut_label = titre(statut if statut else defaut,34,1024,1850,46,23,OR)
 	statut_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 func accueil() -> void:
@@ -244,11 +260,18 @@ func accueil() -> void:
 	action("Jouer avec des amis",afficher.bind("Salons"),1080,448,675,112,true,"amis")
 	action("Entraînement contre l’IA",choisir_adversaire,1080,578,675,98,false,"ia")
 	action("Préparer mes sorts",afficher.bind("Sorts"),1080,694,675,98,false,"livre")
-	titre("16 PA     ✦     6 PM",1130,801,575,50,29,OR)
+	if Api.actif:
+		action("Historique et statistiques",afficher.bind("Historique"),1080,800,675,74)
+	else:
+		titre("16 PA     ✦     6 PM",1130,801,575,50,29,OR)
 
 func choisir(id:String) -> void:
+	if Api.actif and profil.get("id","") and id != profil.classe:
+		# La classe d'un personnage du compte ne change pas : nouveau personnage.
+		profil = brouillon_personnage(id)
 	profil.classe = id
-	profil.teinte = Color.WHITE
+	if not Api.actif:
+		profil.teinte = Color.WHITE
 	afficher("Personnages")
 
 func feuille(delta:int) -> void:
@@ -256,6 +279,9 @@ func feuille(delta:int) -> void:
 	afficher("Personnages")
 
 func enregistrer() -> void:
+	if Api.actif:
+		enregistrer_compte()
+		return
 	if not profil.nom.strip_edges():
 		_statut("Choisis un nom.")
 	elif not CatalogueArena.fiche_valide(profil):
@@ -301,38 +327,66 @@ func personnages() -> void:
 	titre(fiche.nom+"    ◆    "+fiche.role,182,835,1560,60,32,OR).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var selection := OptionButton.new()
 	interface.add_child(selection)
-	placer(selection,179,909,390,64)
+	placer(selection,179,909,350 if Api.actif else 390,64)
 	selection.clip_text = true
-	selection.add_item("Personnages enregistrés")
+	selection.add_item("Nouveau personnage" if Api.actif else "Personnages enregistrés")
 	for f in profils:
 		selection.add_item(f.nom+" · "+f.classe)
+		if Api.actif and f.id == profil.get("id",""):
+			selection.select(selection.item_count-1)
 	selection.disabled = profils.is_empty()
 	selection.item_selected.connect(func(i):
 		if i>0:
 			charger_profil(profils[i-1])
-			debut = maxi(0,ids.find(profil.classe)-4)
-			afficher("Personnages"))
-	nom_edit = entree(interface,"Nom du personnage",profil.nom,410)
-	placer(nom_edit,590,908,410,66)
-	nom_edit.max_length = 24
+			if Api.actif:
+				Api.selectionner_personnage(profil.id)
+		elif Api.actif:
+			profil = brouillon_personnage(profil.classe)
+		debut = maxi(0,ids.find(profil.classe)-4)
+		afficher("Personnages"))
+	var nouveau: bool = Api.actif and not profil.get("id","")
+	nom_edit = entree(interface,"Nom du personnage",profil.nom,340 if Api.actif else 410)
+	placer(nom_edit,545 if Api.actif else 590,908,340 if Api.actif else 410,66)
+	nom_edit.max_length = 20 if Api.actif else 24
+	nom_edit.editable = nouveau or not Api.actif
 	nom_edit.text_changed.connect(func(t): profil.nom = t)
 	nom_edit.text_submitted.connect(func(_t): enregistrer())
-	action("Enregistrer",enregistrer,1026,903,270,77)
-	action("Choisir les sorts",func(): sauver_profil(); afficher("Sorts"),1320,895,420,91,true)
+	if Api.actif:
+		action("Couleurs",editeur_couleurs,900,903,190,77)
+		action("Créer" if nouveau else "Enregistrer",enregistrer,1100,903,230,77)
+		action("Choisir les sorts",afficher.bind("Sorts"),1345,895,400,91,true)
+		if not nouveau:
+			action("Supprimer",confirmer.bind("Supprimer définitivement %s ?" % profil.nom,supprimer_personnage),1560,830,200,56)
+	else:
+		action("Enregistrer",enregistrer,1026,903,270,77)
+		action("Choisir les sorts",func(): sauver_profil(); afficher("Sorts"),1320,895,420,91,true)
 
 func lancer(type: String,code := "",extra := {}) -> void:
+	if Api.actif and not profil.get("id",""):
+		afficher("Personnages")
+		_statut("Crée ou choisis un personnage de ton compte.")
+		return
 	if not CatalogueArena.fiche_valide(profil):
 		afficher("Personnages")
 		_statut("Enregistre un nom et choisis exactement quatre sorts communs.")
 		return
 	sauver_profil()
-	var d := {"fiche":profil.duplicate(true),"code":code}
+	# Avec un compte, le serveur ne lit que l'identifiant du personnage (fiche de l'API).
+	var d := {"fiche":profil.duplicate(true),"code":code,"personnage":profil.get("id","")}
 	d.merge(extra)
 	if not connecte:
 		pending = type
 		pending_data = d
 		Reseau.port=port
-		Reseau.rejoindre(adresse)
+		if Api.actif:
+			var ticket: String = await Api.ticket()
+			if not ticket:
+				pending = ""
+				_statut("Impossible d’obtenir un ticket de connexion au serveur de jeu.")
+				return
+			Reseau.rejoindre_avec_ticket(adresse,ticket)
+		else:
+			Reseau.rejoindre(adresse)
 	else:
 		Reseau.envoyer(type,d)
 
@@ -484,7 +538,7 @@ func charger_profil(f: Dictionary) -> void:
 		profil={"nom":"","classe":"flambeur","communs":CatalogueArena.COMMUNS.slice(0,4),"teinte":Color.WHITE}
 
 func sauver_profil() -> void:
-	if not CatalogueArena.fiche_valide(profil):
+	if Api.actif or not CatalogueArena.fiche_valide(profil):
 		return
 	var f := profil.duplicate(true)
 	f.teinte = profil.teinte.to_html()
@@ -571,6 +625,17 @@ func equip(id:String):
 	afficher("Sorts")
 
 func valider_sorts():
+	if Api.actif:
+		if not profil.get("id",""):
+			afficher("Personnages")
+			_statut("Crée le personnage pour enregistrer ces sorts.")
+			return
+		var r: Dictionary = await Api.modifier_personnage(profil.id,{"spells":sorts_api(profil)})
+		_statut("Sorts enregistrés." if r.ok else Api.message(r))
+		if r.ok:
+			_remplacer_profil(r.data)
+			afficher("Accueil")
+		return
 	if not profil.nom.strip_edges():
 		afficher("Personnages")
 		_statut("Entre un nom pour enregistrer ces sorts.")
@@ -718,7 +783,14 @@ func options_page():
 				var e := entree(interface,"",str(brouillon[k]),487)
 				placer(e,1100,464+85*i,487,68)
 				e.text_changed.connect(func(t): brouillon[k]=t)
-			action("Tester la connexion",tester_reseau,1100,730,490,71)
+			gauche("Adresse API",610,634,404,58,30)
+			var api_edit := entree(interface,"",str(brouillon.get("api",Api.url)),487)
+			placer(api_edit,1100,634,487,68)
+			api_edit.text_changed.connect(func(t): brouillon.api=t)
+			if Api.connecte():
+				gauche("Compte : "+Api.nom_public(),610,724,480,60,26,OR)
+				action("Se déconnecter",func(): await Api.deconnexion(); _statut("Compte déconnecté."),1100,724,240,66)
+			action("Tester le serveur",tester_reseau,1350,724,240,66)
 	action("Réinitialiser",func(): brouillon=Preferences.DEFAUT.duplicate(true); Preferences.volume(brouillon); option_page(tab_options),606,862,465,85)
 	action("Appliquer",appliquer_options,1108,862,493,85,true)
 	Fiole.ornement(interface,145,894,124)
@@ -777,6 +849,9 @@ func appliquer_options():
 	adresse=brouillon.adresse
 	port=brouillon.port
 	Reseau.port=port
+	if Api.actif:
+		brouillon.api=str(brouillon.get("api",Api.url)).strip_edges()
+		Api.changer_url(brouillon.api)
 	var ok := Preferences.appliquer(brouillon)
 	_statut("Paramètres enregistrés." if ok else "Impossible d’enregistrer les paramètres.")
 
@@ -807,3 +882,257 @@ func fiche_complete():
 	if profil.nom:
 		e.nom=profil.nom
 	preload("res://ui/rang/fiche.gd").ouvrir(self,e,c)
+
+# --- Compte Rang Arena (v0.6) -------------------------------------------------
+
+const COULEURS := ["color_1","color_2","color_3","color_4","color_5"]
+var email_edit: LineEdit
+var mdp_edit: LineEdit
+var souvenir := true
+var hist_cache := false
+var hist_decalage := 0
+var hist_page := {}
+var hist_stats := {}
+var hist_stats_perso := {}
+
+## Connexion, reprise ou perte de la session du compte.
+func _compte_change() -> void:
+	if Api.connecte():
+		if Reseau.partie_a_reprendre:
+			var ticket: String = await Api.ticket()
+			if ticket:
+				Reseau.reprendre_partie(ticket)
+		await charger_personnages()
+		if onglet == "Connexion":
+			afficher("Accueil")
+		else:
+			entete()
+	elif Api.etat == Api.Etat.HORS_LIGNE:
+		profils.clear()
+		profil = brouillon_personnage("flambeur")
+		if salon.is_empty() and not is_instance_valid(combat):
+			afficher("Connexion")
+
+func charger_personnages() -> void:
+	var r: Dictionary = await Api.personnages()
+	if not r.ok:
+		_statut(Api.message(r))
+		return
+	profils = r.data.characters.map(profil_api)
+	var dernier = r.data.get("last_character_id")
+	profil = brouillon_personnage(profil.get("classe","flambeur"))
+	for f in profils:
+		if f.id == dernier or (dernier == null and profil.id == ""):
+			profil = f.duplicate(true)
+
+static func profil_api(c: Dictionary) -> Dictionary:
+	var couleurs: Dictionary = c.get("colors",{})
+	return {"id":str(c.id),"nom":c.name,"classe":c.class_id,"communs":c.spells.slice(6),
+		"teinte":Color.from_string(str(couleurs.get("color_1","#FFFFFF")),Color.WHITE),"couleurs":couleurs.duplicate()}
+
+static func brouillon_personnage(classe: String) -> Dictionary:
+	var couleurs := {}
+	for cle in COULEURS:
+		couleurs[cle] = "#FFFFFF"
+	return {"id":"","nom":"","classe":classe,"communs":CatalogueArena.COMMUNS.slice(0,4),"teinte":Color.WHITE,"couleurs":couleurs}
+
+## Ordre fixe de Godot : six sorts de classe puis les quatre communs.
+static func sorts_api(f: Dictionary) -> Array:
+	var liste: Array = CatalogueArena.classe(f.classe).sorts.map(func(s): return s.identifiant)
+	liste.append_array(f.communs)
+	return liste
+
+func _remplacer_profil(donnees: Dictionary) -> void:
+	profil = profil_api(donnees)
+	for i in profils.size():
+		if profils[i].id == profil.id:
+			profils[i] = profil.duplicate(true)
+			return
+	profils.append(profil.duplicate(true))
+
+func enregistrer_compte() -> void:
+	if not profil.communs.size() == 4:
+		_statut("Choisis quatre sorts communs dans Sorts.")
+		return
+	var r: Dictionary
+	if profil.id:
+		r = await Api.modifier_personnage(profil.id,{"colors":profil.couleurs,"spells":sorts_api(profil)})
+	else:
+		if profil.nom.strip_edges().length() < 3:
+			_statut("Choisis un nom de 3 à 20 caractères.")
+			return
+		r = await Api.creer_personnage(profil.nom,profil.classe,profil.couleurs)
+		if r.ok and profil.communs != CatalogueArena.COMMUNS.slice(0,4):
+			var id: String = r.data.id
+			r = await Api.modifier_personnage(id,{"spells":sorts_api(profil)})
+	if not r.ok:
+		_statut(Api.message(r,"nom"))
+		return
+	_remplacer_profil(r.data)
+	Api.selectionner_personnage(profil.id)
+	_statut("Personnage enregistré.")
+	afficher("Personnages")
+
+func supprimer_personnage() -> void:
+	var r: Dictionary = await Api.supprimer_personnage(profil.id)
+	if not r.ok:
+		_statut(Api.message(r))
+		return
+	_statut("%s a été supprimé." % profil.nom)
+	await charger_personnages()
+	afficher("Personnages")
+
+## Fenêtre par-dessus la page courante (voile, plaque, boutons).
+func fenetre(largeur: int,hauteur: int,intitule: String) -> Vector2:
+	var voile := ColorRect.new()
+	voile.color = Color(0.05,0.02,0.07,0.7)
+	voile.mouse_filter = Control.MOUSE_FILTER_STOP
+	interface.add_child(voile)
+	placer(voile,0,0,1920,1080)
+	var origine := Vector2((1920-largeur)/2,(1080-hauteur)/2)
+	plaque(origine.x,origine.y,largeur,hauteur,true)
+	titre(intitule,origine.x,origine.y+38,largeur,80,46,OR)
+	return origine
+
+func confirmer(texte_question: String,suite: Callable) -> void:
+	var o := fenetre(820,380,"Confirmation")
+	titre(texte_question,o.x+40,o.y+140,740,90,30)
+	action("Annuler",afficher.bind(onglet),o.x+70,o.y+250,320,80)
+	action("Confirmer",func(): afficher(onglet); suite.call(),o.x+430,o.y+250,320,80,true)
+
+func editeur_couleurs() -> void:
+	var o := fenetre(900,720,"Couleurs du personnage")
+	var choix_couleurs: Dictionary = profil.get("couleurs",brouillon_personnage(profil.classe).couleurs).duplicate()
+	for i in COULEURS.size():
+		var y := o.y+150+i*82
+		gauche("Couleur %d" % (i+1)+("  ·  teinte du modèle" if i==0 else ""),o.x+80,y,480,70,30,OR if i==0 else TEXTE)
+		var bouton_couleur := ColorPickerButton.new()
+		bouton_couleur.edit_alpha = false
+		bouton_couleur.color = Color.from_string(str(choix_couleurs.get(COULEURS[i],"#FFFFFF")),Color.WHITE)
+		interface.add_child(bouton_couleur)
+		placer(bouton_couleur,o.x+600,y+6,220,58)
+		var cle: String = COULEURS[i]
+		bouton_couleur.color_changed.connect(func(c): choix_couleurs[cle] = "#"+c.to_html(false).to_upper())
+	titre("Les couleurs 2 à 5 serviront aux futures zones de matériau.",o.x+40,o.y+560,820,40,22,OR)
+	action("Annuler",afficher.bind("Personnages"),o.x+90,o.y+610,330,80)
+	action("Valider",func():
+		profil.couleurs = choix_couleurs
+		profil.teinte = Color.from_string(str(choix_couleurs.color_1),Color.WHITE)
+		if profil.id:
+			var r: Dictionary = await Api.modifier_personnage(profil.id,{"colors":choix_couleurs})
+			_statut("Couleurs enregistrées." if r.ok else Api.message(r))
+			if r.ok:
+				_remplacer_profil(r.data)
+		afficher("Personnages"),o.x+480,o.y+610,330,80,true)
+
+## Écran de connexion provisoire : le lanceur le remplacera.
+func connexion_page() -> void:
+	plaque(560,170,800,760,true)
+	titre("Connexion",600,215,720,90,62,OR)
+	titre("Compte Rang Arena",600,300,720,45,28)
+	if Api.etat == Api.Etat.CONNEXION:
+		titre("Connexion en cours…",600,480,720,60,34,OR)
+		return
+	email_edit = entree(interface,"Adresse email",email_edit.text if is_instance_valid(email_edit) else "",640)
+	placer(email_edit,640,380,640,72)
+	mdp_edit = entree(interface,"Mot de passe","",640)
+	mdp_edit.secret = true
+	placer(mdp_edit,640,476,640,72)
+	var case := CheckBox.new()
+	case.text = "  Se souvenir de moi"
+	case.button_pressed = souvenir
+	case.toggled.connect(func(v): souvenir = v)
+	interface.add_child(case)
+	placer(case,640,568,640,56)
+	var valider := func():
+		_statut("Connexion…")
+		var erreur: String = await Api.connexion(email_edit.text,mdp_edit.text,souvenir)
+		if erreur:
+			_statut(erreur)
+	mdp_edit.text_submitted.connect(func(_t): valider.call())
+	action("Se connecter",valider,640,648,640,96,true)
+	titre("Pas encore de compte ? Crée-le dans l’API : %s/docs" % Api.url,580,770,760,44,21,OR)
+	titre("Adresse de l’API modifiable dans Paramètres › Général.",580,812,760,40,21)
+
+func historique_page() -> void:
+	plaque(60,120,640,880,true)
+	plaque(730,120,1130,880,true)
+	titre("Statistiques",80,150,600,70,46,OR)
+	titre("Historique",750,150,1090,70,46,OR)
+	if not hist_cache:
+		titre("Chargement…",750,480,1090,60,32,OR)
+		_charger_historique()
+		return
+	_bloc_stats(hist_stats,"Compte · "+Api.nom_public(),240)
+	if not hist_stats_perso.is_empty():
+		_bloc_stats(hist_stats_perso,"Personnage · "+profil.nom,610)
+	var matchs: Array = hist_page.get("matches",[])
+	if matchs.is_empty():
+		titre("Aucune partie enregistrée.",750,480,1090,60,30)
+	for i in matchs.size():
+		_ligne_match(matchs[i],765,240+i*96)
+	var total: int = hist_page.get("total",0)
+	if hist_decalage > 0:
+		action("‹ Plus récentes",func(): hist_decalage = maxi(0,hist_decalage-7); hist_cache = false; afficher("Historique"),770,915,300,66)
+	if hist_decalage+7 < total:
+		action("Plus anciennes ›",func(): hist_decalage += 7; hist_cache = false; afficher("Historique"),1520,915,300,66)
+	if total:
+		titre("%d–%d sur %d" % [hist_decalage+1,mini(total,hist_decalage+7),total],1090,920,400,56,24,OR)
+
+func _charger_historique() -> void:
+	var page: Dictionary = await Api.historique(hist_decalage,7)
+	var stats: Dictionary = await Api.statistiques()
+	var perso: Dictionary = await Api.statistiques(profil.id) if profil.get("id","") else {"ok":false}
+	if not page.ok or not stats.ok:
+		_statut(Api.message(page if not page.ok else stats))
+		return
+	hist_page = page.data
+	hist_stats = stats.data
+	hist_stats_perso = perso.data if perso.ok else {}
+	hist_cache = true
+	if onglet == "Historique":
+		afficher("Historique")
+
+func _bloc_stats(d: Dictionary,intitule: String,y: int) -> void:
+	gauche(intitule,100,y,560,50,28,OR)
+	var lignes := [["Parties",d.get("games",0)],["Victoires",d.get("wins",0)],["Défaites",d.get("losses",0)],
+		["Nuls",d.get("draws",0)],["Victoires (%)",d.get("win_rate",0)],["Dégâts infligés",d.get("damage_dealt",0)],
+		["Dégâts subis",d.get("damage_taken",0)],["Soins",d.get("healing_done",0)]]
+	for i in lignes.size():
+		var x := 100+(i%2)*290
+		var ly := y+56+(i/2)*72
+		gauche(lignes[i][0],x,ly,270,32,20)
+		var valeur: float = float(lignes[i][1])
+		gauche(("%.1f %%" % valeur) if i == 4 else str(int(valeur)),x,ly+28,270,40,30,TEXTE)
+
+func _ligne_match(m: Dictionary,x: int,y: int) -> void:
+	plaque(x,y,1060,86)
+	var moi: Dictionary = {}
+	for p in m.participants:
+		if p.character_id != null and p.character_id == m.get("own_character_id"):
+			moi = p
+	var resultat := "Annulé"
+	var couleur := Color("c9a6d6")
+	if m.status == "completed":
+		if m.winner_team == null:
+			resultat = "Nul"
+		elif not moi.is_empty() and int(m.winner_team) == int(moi.team):
+			resultat = "Victoire"
+			couleur = Color("afe18b")
+		else:
+			resultat = "Défaite"
+			couleur = Color("e58fa6")
+	gauche(_date_locale(str(m.ended_at)),x+20,y+4,190,40,22,OR)
+	gauche("Entraînement" if m.mode == "training" else "%dv%d" % [int(m.team_size),int(m.team_size)],x+20,y+42,190,38,22)
+	titre(resultat,x+210,y,180,86,32,couleur)
+	var nom: String = moi.get("name","—")
+	var classe := CatalogueArena.classe(str(moi.get("class_id","")))
+	gauche(nom+(" · "+classe.nom if classe else ""),x+400,y+4,360,40,26)
+	gauche("%d tours · %d min" % [int(m.turns),int(m.duration_seconds)/60],x+400,y+44,360,36,21,OR)
+	gauche("⚔ %d   ✚ %d" % [int(moi.get("damage_dealt",0)),int(moi.get("healing_done",0))],x+780,y,270,86,25)
+
+static func _date_locale(iso: String) -> String:
+	var unix := Time.get_unix_time_from_datetime_string(iso.substr(0,19))
+	unix += Time.get_time_zone_from_system().get("bias",0)*60
+	var d := Time.get_datetime_dict_from_unix_time(unix)
+	return "%02d/%02d  %02d:%02d" % [d.day,d.month,d.hour,d.minute]

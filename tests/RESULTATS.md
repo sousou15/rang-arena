@@ -1,5 +1,18 @@
 # Vérifications du prototype
 
+## 0.6 — Ubuntu (conteneur Linux), Godot 4.7.2 stable officiel, API 0.6 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `lancer_tests.sh` (mode `--sans-compte`) | import, règles, 17 scénarios 0.4, 14 scénarios comptes, duel ENet, IA, salon, kill -9 + reprise, gel 12 s, ancienne version | TOUS OK |
+| `comptes_logique.tscn` (API simulée) | ticket et identité · refus sans ticket / jeton inconnu · API coupée · même compte sur deux clients · personnage officiel (anti-triche, autre compte, identifiant invalide) · relecture au lancement et personnage supprimé · reprise sans API · résultat officiel complet · API coupée puis rétablie (file durable) · annulation par dissolution · redémarrage du serveur (journal) · entraînement officiel · refus définitif · contrôle du catalogue | 14/14 OK |
+| `e2e_comptes.sh` (API FastAPI + PostgreSQL réels, uvicorn local) | serveur sans clé refusé · catalogue vérifié · joueur1 contre joueur2 : connexion, personnalisation par l’API appliquée par le serveur, ticket, salon, combat · joueur2 tué (`kill -9`) puis relancé : reprise automatique du compte et de la partie · résultats officiels dans l’historique des deux comptes · entraînement de joueur3 | BOUT EN BOUT : OK |
+| PostgreSQL après E2E | 3 matchs (2 privés, 1 entraînement) avec vainqueur, tours, durée et dégâts par personnage ; 6 tickets, tous consommés une fois | Vérifié en SQL |
+
+Captures vérifiées sous Xvfb (rendu Compatibility) : connexion, accueil avec le compte, personnages du compte, éditeur de couleurs, historique et statistiques, paramètres (API, compte).
+
+Non testés ici : Windows, Docker (le registre Docker Hub est inaccessible depuis cet environnement : ni l’image de l’API ni `Dockerfile.serveur` n’ont été construites ; `docker compose config` est valide), Internet.
+
 ## 0.4 — Ubuntu (conteneur Linux), Godot 4.7.2 stable officiel, headless
 
 Commande : `COMPLET=1 GODOT=…/Godot_v4.7.2-stable_linux.x86_64 ./tests/lancer_tests.sh` — **TOUS LES TESTS : OK**.

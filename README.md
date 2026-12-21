@@ -1,53 +1,124 @@
-# Rang Arena — prototype 0.4
+# Rang Arena — prototype 0.6
 
-Projet Godot autonome issu du moteur de combat de Rang. L'ancien projet n'est pas nécessaire.
-Aucune exploration, aucun niveau de puissance, pas de compte en ligne ni de Docker.
+Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
+Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
+historique et statistiques sont gérés par l’API **rang-arena-backend** (FastAPI + PostgreSQL),
+un dépôt séparé. Le serveur Godot reste seul juge du combat et dépose lui-même les résultats.
 
-## Lancer sous Ubuntu
-
-Décompresse dans un nouveau dossier, importe project.godot et attends la fin de l’import. Depuis le dossier contenant project.godot, lance le serveur dans un terminal.
-
-```bash
-~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -- --serveur
+```
+Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
+     │                    ▲
+     └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
 
-F5 lance le client. Pour un second client, ouvre un autre terminal dans le même dossier et lance `~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 --path .`. Les clients locaux partagent les profils et les options du même utilisateur, mais chacun réserve sa propre session réseau (`user://sessions`). Utilise deux noms différents. Le serveur est nécessaire même contre l’IA.
+## Installation sous Windows (API + jeu)
 
-## Lancer sous Windows
+Prérequis : Godot 4.7.2 (`Godot_v4.7.2-stable_win64.exe`), Docker Desktop (conteneurs Linux, WSL 2), Git facultatif.
+Place les deux dépôts côte à côte, par exemple `C:\RangArena\rang-arena` et `C:\RangArena\rang-arena-backend`.
 
-1. Dézipper **dans un dossier vide** `rang-arena` (ne pas écraser Rang).
-2. Importer `project.godot` dans Godot et attendre la fin de l'import. Version cible : Godot 4.7.2 ; tests réalisés avec Godot 4.8 stable.
-3. Dans PowerShell, à la racine du dossier (avec ton chemin réel vers Godot) :
+**1. API et base de données** (PowerShell, dans `rang-arena-backend`) :
+
+```powershell
+Copy-Item .env.example .env          # seulement la première fois
+docker compose up -d --build --wait
+docker compose exec api python -m scripts.seed   # comptes joueur1..joueur10@rang.test
+```
+
+Swagger : http://localhost:8000/docs · emails de validation : http://localhost:8025.
+Mot de passe des comptes de démonstration : `RangTest123!`. Un vrai compte se crée dans Swagger
+(`POST /auth/register` puis le lien du mail dans Mailpit), voir le README du backend.
+Une base déjà en 0.5 est migrée automatiquement au démarrage (`alembic upgrade head`).
+
+**2. Projet Godot** : importe `rang-arena\project.godot` dans Godot et attends la fin de l’import.
+
+**3. Serveur de jeu** (PowerShell, dans `rang-arena`) :
 
 ```powershell
 $godot = "C:\chemin\Godot_v4.7.2-stable_win64.exe"
 .\lancer_serveur.ps1 -Godot $godot
 ```
 
-Si PowerShell bloque le script, autoriser uniquement pour cette session :
-`Set-ExecutionPolicy -Scope Process Bypass`, puis relancer le script.
-Le serveur reste dans cette fenêtre. Ctrl+C pour l'arrêter.
-Si le port est occupé, utiliser `-Port 7778` et entrer 7778 dans Paramètres → Général de chaque client.
+Le script donne au serveur l’adresse de l’API (`-Api`, par défaut http://127.0.0.1:8000) et la clé
+serveur par l’environnement : `RANG_SERVER_KEY` doit valoir `SERVER_API_KEY` du `.env` du backend
+(sinon la clé de développement du `.env.example` est utilisée). Au démarrage, il vérifie que
+l’API décrit les mêmes classes et sorts que le jeu. Si PowerShell bloque le script :
+`Set-ExecutionPolicy -Scope Process Bypass`.
 
-4. **F5** dans Godot : le menu client s'ouvre. Tu peux aussi ouvrir d'autres clients dans un autre PowerShell :
+Variante Docker : `docker compose --profile jeu up -d --build --wait` dans `rang-arena-backend`
+construit et lance aussi le serveur de jeu (UDP 7777 sur 127.0.0.1).
 
-```powershell
-.\lancer_client.ps1 -Godot $godot
-.\lancer_client.ps1 -Godot $godot
+**4. Clients** : F5 dans Godot, ou `.\lancer_client.ps1 -Godot $godot` pour chaque client
+supplémentaire. **Un compte par client** : connecte chaque fenêtre à un compte différent
+(joueur1, joueur2…). Une connexion au même compte depuis une autre fenêtre reprend sa place.
+
+## Lancer sous Ubuntu
+
+```bash
+cd rang-arena-backend && cp -n .env.example .env && docker compose up -d --build --wait
+docker compose exec api python -m scripts.seed
+cd ../rang-arena
+export RANG_SERVER_KEY=rang-local-result-key-not-for-production-2026   # = SERVER_API_KEY du .env
+~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -- --serveur
+~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 --path .            # un client par compte
 ```
 
-5. Dans chaque client : Personnages → nom + classe → Enregistrer → Sorts (4 communs) → Salons.
-   - En local : adresse **127.0.0.1**, port **7777**.
-   - Un joueur crée le salon, transmet son code aux autres.
-   - Les autres rejoignent ce code. Chacun choisit son équipe et se met prêt.
-   - L'hôte lance lorsque les équipes sont équilibrées (1v1, 2v2, 3v3, 4v4 ou 5v5).
-   - Placement sur ses cases colorées puis Prêt (F1). Choisir un sort, cliquer une case autorisée. F1 termine le tour. Échap ou clic hors cible annule un sort.
-   - Entraînement lance un duel contre l'IA sur ce même serveur.
+Options du serveur : `--port=7777`, `--api=http://…` (ou `RANG_API_URL`), `--donnees=user://…`
+(dossier des résultats en attente). Options du client : `--port=`, `--api=`.
+
+## Jouer
+
+1. **Connexion** avec l’email et le mot de passe du compte. « Se souvenir de moi » garde la session
+   sur ce poste (jeton de renouvellement en clair dans `user://sessions`, provisoire jusqu’au lanceur).
+2. **Personnages** : jusqu’à 10 par compte. Choisis une classe, un nom (3 à 20 lettres, chiffres,
+   - ou _, unique) puis **Créer**. La classe et le nom ne changent plus ensuite.
+   **Couleurs** : 5 couleurs enregistrées ; la couleur 1 teinte le modèle (les autres serviront aux
+   futures zones de matériau). **Choisir les sorts** : 4 communs ; la barre suit l’ordre fixe
+   (6 sorts de classe puis les 4 communs). **Supprimer** demande une confirmation.
+3. **Salons** : adresse et port du serveur dans Paramètres → Général. Crée un salon, donne le code,
+   prêts, lancement par l’hôte. **Entraînement** : choix de la classe adverse.
+4. **Historique et statistiques** (Accueil) : parties du compte, victoires, défaites, nuls, dégâts,
+   soins, pour le compte et pour le personnage choisi. Les entraînements apparaissent dans
+   l’historique mais pas dans les statistiques.
+
+Les règles de la 0.4 sont inchangées : pas d’abandon, aucun joueur retiré pour une déconnexion,
+reconnexion automatique, reprise après fermeture du jeu, résultats consultés indépendamment.
+
+## Comptes et sécurité (0.6)
+
+- Le client ne transmet au serveur de jeu qu’un **ticket** : code aléatoire à usage unique valable
+  60 s, demandé à l’API avec la session du compte. Le serveur le fait valider par l’API
+  (`X-Server-Key`) et obtient l’identité du compte. Ni mot de passe ni jeton d’API ne passent par ENet.
+- Le personnage (classe, sorts, couleurs) est lu par le serveur dans l’API, à l’entrée au salon puis
+  au lancement : un client ne peut ni utiliser le personnage d’un autre compte, ni modifier ses sorts.
+- Une seule session par compte sur le serveur : un compte ne joue qu’une partie à la fois.
+- Les reconnexions utilisent le jeton de reprise de la session, sans repasser par l’API : une coupure
+  de l’API ne gêne pas une partie en cours.
+- Résultats officiels : le serveur les écrit sur disque (`user://serveur_<port>/attente`) puis les
+  envoie à l’API, en réessayant (même UUID, même contenu) jusqu’à acceptation. Un combat interrompu
+  par l’arrêt du serveur est déclaré annulé au redémarrage (`journal/`). Un refus définitif est
+  conservé dans `rejetes/`.
+- La clé serveur ne quitte jamais le serveur : elle vient de l’environnement, pas du projet.
+- **Avant Internet** : HTTPS pour l’API, chiffrement DTLS pour ENet et revue de sécurité.
+  Aujourd’hui, tickets et jetons circulent en clair sur le réseau local.
+
+**Mode développement sans compte** : `--sans-compte` sur le serveur et les clients
+(`lancer_serveur.ps1 -SansCompte`, `lancer_client.ps1 -SansCompte`) rétablit le fonctionnement 0.4
+(profils locaux, aucun résultat officiel). Il sert aux tests et ne doit pas être utilisé en partie réelle.
+
+## Tests
+
+```bash
+GODOT=~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 ./tests/lancer_tests.sh   # sans API
+GODOT=~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 ./tests/e2e_comptes.sh     # avec l'API lancée et le seed
+```
+
+Résultats détaillés : `tests/RESULTATS.md`.
 
 ## Hébergement
 
 Le serveur Godot est autoritaire : il valide les actions, le placement, les tours, les coûts, les portées et les effets. Plusieurs salons peuvent exister sur le même serveur.
-Sur un LAN, les amis utilisent l'IP locale du serveur. Pour Internet, un serveur accessible à tous avec UDP 7777 autorisé et éventuellement redirigé est nécessaire. Le réseau utilise ENet. Docker, comptes, authentification, stockage serveur et matchmaking classé sont volontairement hors périmètre. Ce prototype n'est pas durci pour une exposition publique et n'a pas été testé sur Internet.
+Sur un LAN, les amis utilisent l'IP locale du serveur (Paramètres → Général) et l’adresse de l’API.
+Ce prototype n'est pas durci pour une exposition publique et n'a pas été testé sur Internet.
 
 ## Modifier le contenu sans réécrire le moteur
 

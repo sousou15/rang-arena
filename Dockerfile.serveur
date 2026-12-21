@@ -1,0 +1,27 @@
+# Serveur de jeu Rang Arena (Godot headless, ENet UDP).
+# Construit depuis le Compose de rang-arena-backend (profil « jeu ») ou seul :
+#   docker build -f Dockerfile.serveur -t rang-arena-serveur .
+#   docker run --rm -p 127.0.0.1:7777:7777/udp -e RANG_API_URL=http://host.docker.internal:8000 \
+#     -e RANG_SERVER_KEY=... rang-arena-serveur
+FROM debian:bookworm-slim
+ARG GODOT_VERSION=4.7.2
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip libfontconfig1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL -o /tmp/godot.zip \
+       "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" \
+    && unzip -q /tmp/godot.zip -d /tmp/godot \
+    && mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot \
+    && rm -rf /tmp/godot /tmp/godot.zip \
+    && useradd --system --create-home rang \
+    && mkdir -p /donnees && chown rang:rang /donnees
+WORKDIR /jeu
+COPY --chown=rang:rang . .
+USER rang
+# user:// (résultats en attente, journal des combats) vit dans le volume /donnees.
+ENV XDG_DATA_HOME=/donnees
+RUN godot --headless --path /jeu --import
+EXPOSE 7777/udp
+VOLUME /donnees
+ENTRYPOINT ["godot", "--headless", "--path", "/jeu", "--", "--serveur"]
+CMD ["--port=7777"]
