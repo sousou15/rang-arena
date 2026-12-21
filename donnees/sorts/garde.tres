@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="Sort" format=3]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" path="res://assets/garde.svg" id="icon"]
+[ext_resource type="Script" path="res://sorts/effet_bouclier.gd" id="bouclier"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("bouclier")
+points = 700
+duree = 1
+filtre = 1
+
+[resource]
+script = ExtResource("sort")
+identifiant = "garde"
+nom = "Garde liée"
+description = ""
+icone = ExtResource("icon")
+cout_pa = 3
+portee_min = 1
+portee_max = 3
+portee_flexible = false
+lancers_par_tour = 1
+relance = 2
+ciblage = 4
+lancer_en_ligne = false
+ligne_de_vue = true
+rayon_zone = 0
+effets = Array[ExtResource("ef")]([SubResource("e0")])

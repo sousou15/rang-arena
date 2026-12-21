@@ -1,0 +1,60 @@
+[gd_scene format=3 uid="uid://dlb6pueoctakg"]
+
+[ext_resource type="Script" path="res://combat_mmo/scene_combat_mmo.gd" id="1_ig7tw"]
+[ext_resource type="Script" uid="uid://dtc1gqu1r3mak" path="res://ui/hud.gd" id="2_0xm2m"]
+[ext_resource type="Script" uid="uid://djfudle2rddwx" path="res://ui/bouton_fin_tour.gd" id="2_lquwl"]
+[ext_resource type="Script" uid="uid://dfbwy0mwajish" path="res://ui/barre_sorts.gd" id="3_h2yge"]
+[ext_resource type="Script" uid="uid://btolox2mc2wjd" path="res://ui/timeline.gd" id="4_1bvp3"]
+[ext_resource type="Script" uid="uid://w2kjs1pr0hk3" path="res://ui/cadre_hud.gd" id="9_kek77"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_ig7tw")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.70710677, 0.70710677, 0, -0.70710677, 0.70710677, 0, 0, 0)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(0.70710677, -0.40860704, 0.5770964, 0, 0.8161376, 0.5778576, -0.70710677, -0.40860704, 0.5770964, 8, 8, 8)
+projection = 1
+size = 14.5
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="BoutonFinTour" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -92.0
+offset_top = -31.0
+grow_horizontal = 0
+grow_vertical = 0
+script = ExtResource("2_lquwl")
+
+[node name="Hud" type="HBoxContainer" parent="CanvasLayer"]
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("2_0xm2m")
+
+[node name="BarreSorts" type="HBoxContainer" parent="CanvasLayer"]
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("3_h2yge")
+
+[node name="Timeline" type="HBoxContainer" parent="CanvasLayer"]
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("4_1bvp3")
+
+[node name="CompteurTours" type="Label" parent="CanvasLayer"]
+offset_right = 40.0
+offset_bottom = 23.0
+
+[node name="CadreHud" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("9_kek77")

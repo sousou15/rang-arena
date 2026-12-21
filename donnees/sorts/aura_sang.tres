@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="Sort" format=3]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" path="res://assets/aura_sang.svg" id="icon"]
+[ext_resource type="Script" path="res://sorts/effet_etat.gd" id="etat"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("etat")
+nom = "Aura de Sang"
+duree = 1
+couleur = -1
+bonus_degats = 10
+filtre = 1
+
+[resource]
+script = ExtResource("sort")
+identifiant = "aura_sang"
+nom = "Aura de sang"
+description = "+10 dégâts de base à tous les sorts offensifs jusqu’au prochain tour."
+icone = ExtResource("icon")
+cout_pa = 2
+portee_min = 0
+portee_max = 0
+portee_flexible = false
+lancers_par_tour = 1
+relance = 4
+ciblage = 5
+lancer_en_ligne = false
+ligne_de_vue = false
+rayon_zone = 0
+effets = Array[ExtResource("ef")]([SubResource("e0")])

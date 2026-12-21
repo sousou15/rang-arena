@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="Sort" format=3]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" path="res://assets/sang_brulant.svg" id="icon"]
+[ext_resource type="Script" path="res://sorts/effet_degats.gd" id="degats"]
+[ext_resource type="Script" path="res://sorts/effet_deplacement.gd" id="deplacement"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("degats")
+degats_min = 26
+degats_max = 33
+couleur = 0
+bonus_sous_moitie = 0
+vol_vie = 0
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("deplacement")
+type_deplacement = 1
+nombre_cases = 1
+filtre = 0
+
+[resource]
+script = ExtResource("sort")
+identifiant = "sang_brulant"
+nom = "Sang brûlant"
+description = ""
+icone = ExtResource("icon")
+cout_pa = 3
+portee_min = 1
+portee_max = 3
+portee_flexible = false
+lancers_par_tour = 2
+relance = 0
+ciblage = 3
+lancer_en_ligne = true
+ligne_de_vue = true
+rayon_zone = 0
+effets = Array[ExtResource("ef")]([SubResource("e0"), SubResource("e1")])
