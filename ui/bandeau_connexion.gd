@@ -86,10 +86,10 @@ func actualiser(etat: int, tentative: int, menu: bool) -> void:
 	if etat != Reseau.Connexion.RECONNEXION:
 		hide()
 		return
-	_titre.text = "Connexion perdue"
-	_detail.text = "Tentative de reconnexion…"
+	_titre.text = "Reprise de session" if Reseau.reprise_initiale else "Connexion perdue"
+	_detail.text = "Recherche du salon ou du combat…" if Reseau.reprise_initiale else "Tentative de reconnexion…"
 	_tentative.text = "Tentative n° %d" % maxi(1, tentative)
 	_etat.text = "État : serveur injoignable, nouvel essai dans 3 s" \
-		if Reseau.attente_reconnexion() else "État : connexion au serveur en cours"
+		if tentative > 0 and Reseau.attente_reconnexion() else "État : connexion au serveur en cours"
 	_bouton.visible = menu
 	show()

@@ -36,6 +36,7 @@ var _ticket := ""
 var serveur_comptes := false
 ## Partie en cours enregistrée pour cet emplacement, reprise après connexion au compte.
 var partie_a_reprendre := false
+var reprise_initiale := false
 var nom_compte := ""
 
 
@@ -67,6 +68,7 @@ func _ready() -> void:
 		var compte_memorise: bool = "--sans-compte" in OS.get_cmdline_user_args() \
 			or str(session_locale.lire().get("rafraichissement", "")) != ""
 		if compte_memorise:
+			reprise_initiale = true
 			engage = true
 			_passer(Connexion.RECONNEXION)
 			_prochaine_tentative = 0.0
@@ -82,7 +84,8 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	var maintenant := Time.get_ticks_msec()
 	if serveur:
-		arena.actualiser(maintenant)
+		if arena != null:
+			arena.actualiser(maintenant)
 		return
 	session_locale.entretenir(delta)
 	if _prochaine_tentative >= 0.0:
@@ -222,6 +225,7 @@ func oublier_session_jeu() -> void:
 
 ## Après connexion au compte : retour dans le salon ou le combat enregistré.
 func reprendre_partie(ticket: String) -> void:
+	reprise_initiale = true
 	partie_a_reprendre = false
 	engage = true
 	_ticket = ticket
@@ -260,6 +264,10 @@ func interrompre_reconnexion() -> void:
 	_prochaine_tentative = -1.0
 	_fermer_transport()
 	engage = false
+	partie_a_reprendre = false
+	_ticket = ""
+	# Garder le jeton pour une reprise manuelle, sans nouvel essai au démarrage.
+	session_locale.ecrire({"engage": false})
 	_passer(Connexion.HORS_LIGNE)
 
 
@@ -337,6 +345,8 @@ func _serveur_perdu() -> void:
 
 
 func _passer(nouvel_etat: Connexion) -> void:
+	if nouvel_etat != Connexion.RECONNEXION:
+		reprise_initiale = false
 	etat = nouvel_etat
 	etat_connexion.emit(etat, tentative)
 
@@ -399,7 +409,15 @@ func recevoir(type: String, d: Dictionary) -> void:
 
 
 func _ticket_de_reprise() -> void:
-	var ticket: String = await Api.ticket() if await Api.attendre_connexion() else ""
+	if not await Api.attendre_connexion():
+		if en_reconnexion():
+			_arreter("Impossible d’obtenir un ticket de connexion.")
+		return
+	if not en_reconnexion():
+		return
+	var ticket: String = await Api.ticket()
+	if not en_reconnexion():
+		return
 	if ticket:
 		_ticket = ticket
 	else:

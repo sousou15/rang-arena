@@ -37,6 +37,8 @@ func _reinitialiser() -> void:
 func _vider(dossier: String) -> void:
 	for sous in ["journal", "attente", "rejetes"]:
 		var d := dossier.path_join(sous)
+		if not DirAccess.dir_exists_absolute(d):
+			continue
 		for f in DirAccess.get_files_at(d):
 			DirAccess.remove_absolute(d.path_join(f))
 

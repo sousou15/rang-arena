@@ -16,6 +16,7 @@ var connecte := false
 var adresse := "127.0.0.1"
 var port := 7777
 var statut := ""
+var _revision_compte := 0
 var onglet := "Accueil"
 var nom_edit: LineEdit
 var code_edit: LineEdit
@@ -80,6 +81,9 @@ func style(c: Color,r: int = 8) -> StyleBoxFlat:
 	return s
 
 func afficher(nom: String) -> void:
+	# La sortie réseau libère ces écrans avant de rendre la navigation au menu.
+	if is_instance_valid(combat) or (not salon.is_empty() and nom != "Salon"):
+		return
 	if Api.actif and not Api.connecte() and nom not in ["Connexion","Paramètres","Salon"]:
 		nom = "Connexion"
 	if nom == "Historique" and onglet != nom:
@@ -236,10 +240,8 @@ func entete() -> void:
 		if tab == onglet or (tab=="Salons" and onglet=="Salon"):
 			b.add_theme_color_override("font_color",Color("ffcc55"))
 			plaque(b.position.x+25,81,240,5)
-	var defaut := "Connecté au serveur" if connecte else "Serveur local · non connecté"
-	if Api.connecte():
-		defaut = Api.nom_public()+"  ·  "+defaut
-	statut_label = titre(statut if statut else defaut,34,1024,1850,46,23,OR)
+	statut_label = titre("",34,1024,1850,46,23,OR)
+	_actualiser_statut()
 	statut_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 func accueil() -> void:
@@ -380,6 +382,8 @@ func lancer(type: String,code := "",extra := {}) -> void:
 		Reseau.port=port
 		if Api.actif:
 			var ticket: String = await Api.ticket()
+			if not pending or is_instance_valid(combat) or not salon.is_empty() or Reseau.en_reconnexion():
+				return
 			if not ticket:
 				pending = ""
 				_statut("Impossible d’obtenir un ticket de connexion au serveur de jeu.")
@@ -402,7 +406,7 @@ func _message(type: String,d: Dictionary) -> void:
 				afficher("Accueil")
 				_statut("Ta partie précédente n’existe plus.")
 			else:
-				_statut("Connecté au serveur")
+				_statut("")
 			if not pending.is_empty():
 				Reseau.envoyer(pending,pending_data)
 				pending=""
@@ -421,10 +425,10 @@ func _message(type: String,d: Dictionary) -> void:
 				combat = preload("res://main.tscn").instantiate()
 				combat.configurer(CatalogueArena.CARTE,d,Reseau.identite)
 				add_child(combat)
-				interface.hide()
 			else:
 				combat.connexion_perdue = false
 				combat.appliquer_instantane(d)
+			interface.hide()
 			_etat_connexion(Reseau.etat,Reseau.tentative)
 		"presence":
 			if is_instance_valid(combat):
@@ -452,17 +456,36 @@ func retirer_combat() -> void:
 		combat.queue_free()
 		combat=null
 
+func _actualiser_statut() -> void:
+	if not is_instance_valid(statut_label):
+		return
+	var compte := "Mode local"
+	if Api.actif:
+		compte = "Compte déconnecté"
+		if Api.connecte():
+			compte = Api.nom_public() + " · Compte connecté"
+		elif Api.etat == Api.Etat.CONNEXION:
+			compte = "Connexion au compte…"
+	var jeu := "hors ligne"
+	match Reseau.etat:
+		Reseau.Connexion.CONNECTE: jeu = "connecté"
+		Reseau.Connexion.CONNEXION: jeu = "connexion…"
+		Reseau.Connexion.RECONNEXION: jeu = "reprise…" if Reseau.reprise_initiale else "reconnexion…"
+	statut_label.text = compte + "    |    Serveur de jeu · " + jeu
+	if statut:
+		statut_label.text += "    |    " + statut
+
 func _statut(t: String) -> void:
 	statut=t
 	if t.begins_with("Serveur déconnecté") or t.begins_with("Connexion impossible") \
 			or t == Protocole.MESSAGE_INCOMPATIBLE:
 		pending=""
-	if is_instance_valid(statut_label):
-		statut_label.text=t
+	_actualiser_statut()
 
 ## Suit l'état de Reseau : bandeau de reconnexion, blocage des actions en combat.
 func _etat_connexion(etat: int,tentative: int) -> void:
 	connecte = etat == Reseau.Connexion.CONNECTE
+	_actualiser_statut()
 	if is_instance_valid(bandeau):
 		bandeau.actualiser(etat,tentative,not is_instance_valid(combat))
 	if etat == Reseau.Connexion.RECONNEXION and is_instance_valid(combat):
@@ -897,16 +920,24 @@ var hist_stats_perso := {}
 
 ## Connexion, reprise ou perte de la session du compte.
 func _compte_change() -> void:
+	_revision_compte += 1
+	var revision := _revision_compte
+	_statut("")
 	if Api.connecte():
 		if Reseau.partie_a_reprendre:
 			var ticket: String = await Api.ticket()
-			if ticket:
+			if revision != _revision_compte:
+				return
+			if ticket and Reseau.partie_a_reprendre:
 				Reseau.reprendre_partie(ticket)
 		await charger_personnages()
+		# Une réponse HTTP peut arriver après le salon ou la scène de combat.
+		if revision != _revision_compte or is_instance_valid(combat) or not salon.is_empty():
+			return
 		if onglet == "Connexion":
 			afficher("Accueil")
 		else:
-			entete()
+			_actualiser_statut()
 	elif Api.etat == Api.Etat.HORS_LIGNE:
 		profils.clear()
 		profil = brouillon_personnage("flambeur")
@@ -914,7 +945,10 @@ func _compte_change() -> void:
 			afficher("Connexion")
 
 func charger_personnages() -> void:
+	var revision := _revision_compte
 	var r: Dictionary = await Api.personnages()
+	if revision != _revision_compte:
+		return
 	if not r.ok:
 		_statut(Api.message(r))
 		return
@@ -1045,7 +1079,8 @@ func connexion_page() -> void:
 	interface.add_child(case)
 	placer(case,640,568,640,56)
 	var valider := func():
-		_statut("Connexion…")
+		if Api.etat == Api.Etat.CONNEXION:
+			return
 		var erreur: String = await Api.connexion(email_edit.text,mdp_edit.text,souvenir)
 		if erreur:
 			_statut(erreur)

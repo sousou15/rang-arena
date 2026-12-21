@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="Sort" format=3]
 [ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
 [ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://assets/peau.svg" id="icon"]
+[ext_resource type="Texture2D" path="res://personnages/lumpen/icones/peau.png" id="icon"]
 [ext_resource type="Script" path="res://sorts/effet_poison.gd" id="poison"]
 
 [sub_resource type="Resource" id="e0"]

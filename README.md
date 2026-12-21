@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6
+# Rang Arena — prototype 0.6.1.5
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -105,7 +105,20 @@ reconnexion automatique, reprise après fermeture du jeu, résultats consultés 
 (`lancer_serveur.ps1 -SansCompte`, `lancer_client.ps1 -SansCompte`) rétablit le fonctionnement 0.4
 (profils locaux, aucun résultat officiel). Il sert aux tests et ne doit pas être utilisé en partie réelle.
 
+## Correctif 0.6.1.5
+
+Le client distingue la connexion au compte de celle au serveur de jeu.
+Une réponse tardive de la liste des personnages conserve le salon ou le combat en cours.
+Le bouton « Menu principal » interrompt aussi la reprise au prochain démarrage.
+Le protocole reste en version 6. Le backend 0.6.1 et sa base ne nécessitent aucune modification.
+Les 24 icônes de classe sont dans `personnages/<classe>/icones`.
+
 ## Tests
+
+Après import, lancer `bash tests/reprise_ui.sh` sous Linux. Deux clients ENet reprennent
+leur session sur le port 7796, avec une réponse de personnages volontairement retardée.
+Le test utilise des dossiers temporaires et simule la connexion au compte.
+Pour vérifier la pile complète, lancer également le test avec l’API réelle ci-dessous.
 
 ```bash
 GODOT=~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 ./tests/lancer_tests.sh   # sans API

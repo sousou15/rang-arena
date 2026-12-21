@@ -11,7 +11,7 @@ extends RefCounted
 # empêcherait même d'envoyer le refus de version. Toute nouveauté passe donc
 # par un nouveau type de message, jamais par une nouvelle RPC.
 
-const VERSION_JEU := "0.6.0"
+const VERSION_JEU := "0.6.1.5"
 const VERSION_PROTOCOLE := 6
 const MESSAGE_INCOMPATIBLE := "Version incompatible. Veuillez mettre votre jeu à jour."
 const LONGUEUR_JETON := 48
