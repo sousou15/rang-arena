@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.3
+# Rang Arena — prototype 0.4
 
 Projet Godot autonome issu du moteur de combat de Rang. L'ancien projet n'est pas nécessaire.
 Aucune exploration, aucun niveau de puissance, pas de compte en ligne ni de Docker.
@@ -11,7 +11,7 @@ Décompresse dans un nouveau dossier, importe project.godot et attends la fin de
 ~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . -- --serveur
 ```
 
-F5 lance le client. Pour un second client, ouvre un autre terminal dans le même dossier et lance `~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 --path .`. Les clients locaux partagent les profils et les options du même utilisateur. Utilise deux noms différents. Le serveur est nécessaire même contre l’IA.
+F5 lance le client. Pour un second client, ouvre un autre terminal dans le même dossier et lance `~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 --path .`. Les clients locaux partagent les profils et les options du même utilisateur, mais chacun réserve sa propre session réseau (`user://sessions`). Utilise deux noms différents. Le serveur est nécessaire même contre l’IA.
 
 ## Lancer sous Windows
 
@@ -100,7 +100,15 @@ Les ressources sont déjà reliées à la présentation du combat ; les modèles
 
 Tests de règles : 36 sorts, statistiques, carte symétrique, placement à 10, validation de commandes, déplacements, dégâts et soins, buff, poison, entraves. Des scènes de test client et serveur local sont dans `tests/` (les scénarios automatisés réseau utilisent des fichiers temporaires Linux ; ne pas les lancer pour jouer sous Windows).
 
-**Limites** : modèles provisoires, icônes génériques, animations et sons définitifs à intégrer, IA simple, aucune persistance de comptes sur le serveur. Les profils sont enregistrés localement dans `user://personnages.json`. Les parties vivent en mémoire serveur ; les reconnexions de la session sont possibles pendant un délai de 60 s, sans garantie de reprise après fermeture du jeu.
+Sous Ubuntu, la batterie complète (règles, logique serveur, ENet réel avec coupures et relance de client) :
+
+```bash
+GODOT=~/apps/godot/Godot_v4.7.2-stable_linux.x86_64 ./tests/lancer_tests.sh
+```
+
+`COMPLET=1` lance le salon à 10 clients, `PORT=7791` change le port de test. Les données `user://` des tests sont isolées dans `/tmp` : tes sessions de jeu ne sont pas touchées.
+
+**Limites** : modèles provisoires, icônes génériques, animations et sons définitifs à intégrer, IA d'entraînement encore simple, aucune persistance de comptes sur le serveur. Les profils sont enregistrés localement dans `user://personnages.json`. Les parties vivent en mémoire serveur : un redémarrage du serveur les efface.
 
 ## Interface 0.3
 
@@ -109,6 +117,21 @@ Utilise cette version sur le serveur et chaque client. Les messages réseau incl
 - La roue dentée ouvre les paramètres. Les volumes se préécoutent directement. Appliquer enregistre le tout dans `user://options.cfg`. Réinitialiser modifie le formulaire avant application. Le jeu est en français.
 - Dans Commandes, clique une touche puis presse la nouvelle. Deux raccourcis identiques s’échangent. Par défaut, G ouvre le grimoire hors combat et hors salon. C ouvre la fiche détaillée depuis les menus hors salon et en combat. Échap ferme la fiche.
 - Choisis quatre sorts communs en plus des six sorts de classe. Enregistre le profil avant de créer ou rejoindre un salon.
-- En combat, survole un personnage pour lire sa fiche rapide, un portrait dans la frise pour ses effets et une icône pour le détail du sort. Le bilan compte les pertes effectives de PV, les soins effectifs et les points de bouclier accordés. Le premier retour au salon y ramène le groupe.
+- En combat, survole un personnage pour lire sa fiche rapide, un portrait dans la frise pour ses effets et une icône pour le détail du sort. Le bilan compte les pertes effectives de PV, les soins effectifs et les points de bouclier accordés. Chacun consulte ses résultats aussi longtemps qu’il veut et revient au salon quand il le décide.
 - Le guide GUIDE_AUDIO.md détaille les emplacements et les boucles. Les pistes et modèles définitifs restent à fournir.
 - La scène tests/captures.tscn génère des captures de démonstration avec des participants et des résultats simulés. Les PNG vont dans `user://` ou le dossier existant défini par RANG_CAPTURES.
+
+## Multijoueur 0.4
+
+Le serveur et tous les clients doivent être en 0.4 (protocole 4, `arena/protocole.gd`). Un client d’une autre version est refusé avec « Version incompatible. Veuillez mettre votre jeu à jour. »
+
+- **Pas d’abandon** : dès le placement, personne ne peut quitter le combat avant sa fin (le serveur refuse aussi). On quitte librement le salon avant le combat et après les résultats.
+- **Déconnexion** : un joueur déconnecté n’est jamais retiré du salon ni du combat. Il reste sur sa case, peut être frappé, soigné, empoisonné ou déplacé, et meurt selon les règles normales. Quand son tour arrive, le serveur le passe après une grâce de 10 s avec tous les effets de début et de fin de tour. S’il ne revient pas, son équipe joue sans lui.
+- **Placement** : une déconnexion ne lance pas le combat ; il démarre à la fin du délai normal, l’absent garde sa case.
+- **Salon** : un absent garde sa place, son équipe et son personnage. Le combat ne peut pas être lancé tant qu’un joueur est déconnecté ou consulte encore ses résultats. Si l’hôte se déconnecte, le droit de lancer passe au premier joueur connecté.
+- **Reconnexion** : le client réessaie seul toutes les 3 s (« Connexion perdue · Tentative de reconnexion… ») et retrouve son identité, son personnage, son équipe et l’état exact du combat (PV, PA, PM, effets, relances, tour, temps restant). Un joueur mort pendant son absence revient en spectateur. Hors combat, le bouton « Menu principal » du bandeau arrête les essais sans perdre la place.
+- **Fermer et rouvrir le jeu** : la session est gardée dans `user://sessions` et la partie reprend automatiquement au lancement.
+- **Tout le monde déconnecté** : le combat est gelé. Si personne ne revient en 10 min, il est clos sans vainqueur et le salon libéré.
+- **Entraînement** : choix de l’adversaire (classes du catalogue ou Aléatoire). L’IA utilise attaques, soins, boucliers et renforts selon les effets des sorts.
+
+Les délais se règlent dans `donnees/config_serveur.tres` (grâce du tour d’un absent, délai quand tous sont absents, expiration des sessions, détection des coupures ENet). La logique serveur est dans `arena/serveur/` : `RegistreSessions` (identités) sera remplacé par l’authentification des comptes sans toucher aux salons ni aux combats.

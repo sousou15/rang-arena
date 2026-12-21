@@ -1,5 +1,28 @@
 # Vérifications du prototype
 
+## 0.4 — Ubuntu (conteneur Linux), Godot 4.7.2 stable officiel, headless
+
+Commande : `COMPLET=1 GODOT=…/Godot_v4.7.2-stable_linux.x86_64 ./tests/lancer_tests.sh` — **TOUS LES TESTS : OK**.
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| Import | `--import` du projet complet | OK |
+| `regles.gd` (existant) | 36 sorts, statistiques, carte, placement 5v5, commandes, dégâts, soins, buffs, poisons | OK |
+| `reseau_logique.tscn` (163 vérifications) | combat 1v1 jusqu’à la victoire · combat 2v2 · déconnexion au placement · déconnexion en combat (tour passé après la grâce, pas de fin automatique) · reconnexion pendant son tour (temps non réinitialisé) · reconnexion après plusieurs tours · reconnexion d’un mort (scène spectateur) · poison de fin de tour et buff d’un absent · déconnexion de l’hôte · reconnexion au salon et connexion fantôme remplacée · refus d’abandon · résultats indépendants · nettoyage des sessions, salons et combats sans personne · classes adverses · IA par classe · versions incompatibles · emplacements de session locale | 17/17 OK |
+| ENet réel (existant) | duel hôte/invité, entraînement IA, salon 10 clients | OK |
+| ENet réel (nouveau) | client tué (`kill -9`) en combat puis relancé : reprise automatique, retour signalé | OK |
+| ENet réel (nouveau) | client gelé 12 s (`SIGSTOP`) : bandeau, reconnexion automatique, même identité | OK |
+| ENet réel (nouveau) | client à l’ancien protocole : message « Version incompatible… » puis déconnexion | OK |
+
+IA d’entraînement observée (sorts utilisés en 400 pas de simulation, IA à 45 % de PV) :
+Flambeur (aura de sang, bandage, attaques), Lieur (halo, bandage, rondache, attaques), Siphon, Lumpen et Farba (soins communs et l’ensemble de leurs attaques).
+
+Captures vérifiées sous Xvfb (rendu Compatibility) : salon avec joueur déconnecté et joueur sur ses résultats, choix de l’adversaire, bandeau de reconnexion, frise d’initiative avec pastille « Hors ligne », absence du bouton d’abandon.
+
+Non testés : Windows, Internet réel (latence, NAT), longues sessions de plusieurs heures.
+
+## 0.3
+
 Moteur de test : Godot 4.8 stable, Linux, rendu OpenGL Compatibility.
 
 - Import du projet et démarrage du menu : OK.

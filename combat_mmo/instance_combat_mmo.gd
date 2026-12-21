@@ -6,6 +6,8 @@ const PREPARATION_MS := 30000
 const TOUR_MS := 60000
 const PAUSE_ACTION_MS := 350
 var id: int
+## Délai avant de passer le tour d'un joueur déconnecté (fixé par le serveur).
+var grace_absent_ms := 10000
 var carte: Carte = CatalogueArena.CARTE
 var joueurs: Dictionary = {}
 var entites: Dictionary = {}
@@ -24,6 +26,11 @@ var coups: Array = []
 var chemin: Array[Vector2i] = []
 var acteur_marche := 0
 var lancement := {}
+var debut_tour := 0
+## Identifiants des joueurs humains déconnectés -> instant de la déconnexion.
+var absents := {}
+## Instant du gel quand plus aucun humain n'est connecté, -1 sinon.
+var suspendu_depuis := -1
 
 func initialiser(membres: Dictionary, maintenant: int) -> bool:
 	var compte := [0,0]
@@ -43,7 +50,7 @@ func initialiser(membres: Dictionary, maintenant: int) -> bool:
 		e.nom = fiche.nom
 		e.sorts = CatalogueArena.sorts(fiche.classe,fiche.communs)
 		if cle < 0:
-			e.ia = IaAggressive.new()
+			e.ia = IaTactique.new()
 		else:
 			joueurs[cle] = true
 		entites[cle] = e
@@ -62,18 +69,45 @@ func initialiser(membres: Dictionary, maintenant: int) -> bool:
 	echeance = maintenant + PREPARATION_MS
 	return true
 
-func retirer(id_joueur: int, maintenant: int) -> void:
-	if not entites.has(id_joueur) or etat.phase == EtatCombat.Phase.TERMINE:
+## Le joueur reste dans le combat quoi qu'il arrive : seule sa présence change.
+func definir_connexion(id_joueur: int, connecte: bool, maintenant: int) -> void:
+	if not joueurs.has(id_joueur):
 		return
-	var e: Entite = entites[id_joueur]
-	var actif := etat.entite_active()
-	e.pv = 0
-	if etat.phase == EtatCombat.Phase.PLACEMENT:
-		etat.phase = EtatCombat.Phase.COMBAT
-	etat.retirer_entites_mortes()
-	if etat.phase == EtatCombat.Phase.COMBAT and actif == e:
-		etat.preparer_tour_actif()
-	_apres_action(actif,maintenant)
+	if connecte:
+		absents.erase(id_joueur)
+	elif not absents.has(id_joueur):
+		absents[id_joueur] = maintenant
+
+
+func est_absent(id_joueur: int) -> bool:
+	return absents.has(id_joueur)
+
+
+func termine() -> bool:
+	return etat.phase == EtatCombat.Phase.TERMINE
+
+
+## Gèle les minuteries quand plus aucun humain n'est connecté.
+func suspendre(maintenant: int) -> void:
+	if suspendu_depuis < 0:
+		suspendu_depuis = maintenant
+
+
+## Reprend là où le combat s'était arrêté : les minuteries sont décalées
+## de la durée du gel, jamais réinitialisées.
+func reprendre(maintenant: int) -> void:
+	if suspendu_depuis < 0:
+		return
+	var duree := maxi(0, maintenant - suspendu_depuis)
+	suspendu_depuis = -1
+	echeance += duree
+	prochaine_action += duree
+	debut_tour += duree
+	if debut >= 0:
+		debut += duree
+	for cle in absents:
+		absents[cle] += duree
+
 
 func _memoriser_coups(liste: Array[Coup]) -> void:
 	for coup in liste:
@@ -86,6 +120,7 @@ func demarrer(maintenant: int, forcer: bool = false) -> bool:
 	if joueurs.is_empty() or not etat.demarrer_combat(forcer):
 		return false
 	debut = maintenant
+	debut_tour = maintenant
 	echeance = maintenant + TOUR_MS
 	prochaine_action = maintenant + 700
 	actions_ia = 0
@@ -148,12 +183,15 @@ func _apres_action(ancien: Entite, maintenant: int) -> void:
 		if fin < 0:
 			fin = maintenant
 	elif ancien != etat.entite_active():
+		debut_tour = maintenant
 		echeance = maintenant + TOUR_MS
 		prochaine_action = maxi(prochaine_action, maintenant + 500)
 		actions_ia = 0
 
 
 func actualiser(maintenant: int) -> bool:
+	if suspendu_depuis >= 0:
+		return false
 	if etat.phase == EtatCombat.Phase.PLACEMENT:
 		return maintenant >= echeance and demarrer(maintenant, true)
 	if etat.phase != EtatCombat.Phase.COMBAT:
@@ -161,7 +199,9 @@ func actualiser(maintenant: int) -> bool:
 	var actif := etat.entite_active()
 	if actif == null:
 		return false
-	if maintenant >= echeance:
+	if maintenant >= _echeance_effective():
+		# Fin du temps ou joueur absent : fin de tour normale, avec poisons,
+		# zones et effets de début du tour suivant.
 		etat.fin_de_tour()
 		echeance = maintenant + TOUR_MS
 		actions_ia = 0
@@ -187,7 +227,24 @@ func actualiser(maintenant: int) -> bool:
 	return true
 
 
-func instantane(maintenant: int) -> Dictionary:
+## Fin effective du tour actif : l'échéance normale, ou plus tôt si le joueur
+## actif est déconnecté depuis la durée de grâce.
+func _echeance_effective() -> int:
+	if etat.phase != EtatCombat.Phase.COMBAT:
+		return echeance
+	var actif := etat.entite_active()
+	if actif == null:
+		return echeance
+	var cle: int = ids.get(actif, 0)
+	if not absents.has(cle):
+		return echeance
+	return mini(echeance, maxi(debut_tour, int(absents[cle])) + grace_absent_ms)
+
+
+## État complet du combat. Avec consommer = false, les événements en attente
+## (coups, lancer, marche) restent réservés à la prochaine diffusion commune :
+## sert à resynchroniser un seul joueur qui revient.
+func instantane(maintenant: int, consommer := true) -> Dictionary:
 	revision += 1
 	var participants := []
 	var ordre := []
@@ -210,13 +267,22 @@ func instantane(maintenant: int) -> Dictionary:
 			var d := CODEC.lire(z, CODEC.ZONE)
 			d["lanceur"] = ids[z.lanceur]
 			zones.append(d)
+	var reference := suspendu_depuis if suspendu_depuis >= 0 else maintenant
 	var resultat := {"id": id, "revision": revision, "carte": carte.nom,
 		"participants": participants, "ordre": ordre, "prets": prets, "zones": zones,
 		"phase": etat.phase, "index_tour": etat.index_tour, "numero_tour": etat.numero_tour,
-		"restant_ms": maxi(0, echeance - maintenant), "coups": coups.duplicate(true),
-		"action_ms": maxi(0, prochaine_action - maintenant),
-		"chemin": chemin.duplicate(), "acteur_marche": acteur_marche, "lancement": lancement.duplicate(),
-		"duree_combat": 0.0 if debut < 0 else float((fin if fin >= 0 else maintenant) - debut) / 1000.0}
+		"restant_ms": maxi(0, _echeance_effective() - reference),
+		"duree_tour_ms": TOUR_MS, "duree_placement_ms": PREPARATION_MS,
+		"absents": absents.keys(), "suspendu": suspendu_depuis >= 0,
+		"coups": [], "action_ms": maxi(0, prochaine_action - reference),
+		"chemin": [], "acteur_marche": 0, "lancement": {},
+		"duree_combat": 0.0 if debut < 0 else float((fin if fin >= 0 else reference) - debut) / 1000.0}
+	if not consommer:
+		return resultat
+	resultat["coups"] = coups.duplicate(true)
+	resultat["chemin"] = chemin.duplicate()
+	resultat["acteur_marche"] = acteur_marche
+	resultat["lancement"] = lancement.duplicate()
 	coups.clear()
 	lancement.clear()
 	chemin.clear()

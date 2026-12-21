@@ -15,11 +15,11 @@ var echeance_locale := 0
 var action_locale := 0
 var duree_reseau := 0.0
 var tween_marche: Tween
-var bouton_quitter: Button
-var confirmation: ConfirmationDialog
 var info: Label
 var fin_info := 0
 var connexion_perdue := false
+## Entités dont le joueur est déconnecté (marquées dans la frise).
+var deconnectes := {}
 
 
 func configurer(p_carte: Carte, donnees: Dictionary, joueur: int) -> void:
@@ -37,17 +37,8 @@ func _ready():
 		return
 	camera.make_current()
 	Preferences.contexte("combat")
-	bouton_quitter = Button.new()
-	bouton_quitter.text = "Abandonner"
-	bouton_quitter.custom_minimum_size = Vector2(128, 40)
-	bouton_quitter.size = bouton_quitter.custom_minimum_size
-	bouton_quitter.pressed.connect(_confirmer_sortie)
-	$CanvasLayer.add_child(bouton_quitter)
-	bouton_quitter.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 18)
-	confirmation = ConfirmationDialog.new()
-	confirmation.title = "Quitter le combat"
-	confirmation.confirmed.connect(terminer_combat)
-	add_child(confirmation)
+	# Aucun abandon volontaire : une fois le placement commencé, on ne quitte
+	# le combat qu'à sa fin (écran de résultats).
 	info = Label.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_theme_color_override("font_color", Color("#ffdaba"))
@@ -61,19 +52,26 @@ func _ready():
 	rafraichir()
 
 
-func _confirmer_sortie() -> void:
-	if not Preferences.options.confirmer:
-		terminer_combat()
-		return
-	confirmation.dialog_text = "Quitter la préparation ?" if etat.phase == EtatCombat.Phase.PLACEMENT \
-		else "Abandonner ce combat et retourner au menu ?"
-	confirmation.popup_centered()
-
-
+## Le bandeau de reconnexion du menu informe le joueur ; ici on bloque
+## seulement l'envoi d'actions jusqu'au prochain instantané.
 func signaler_deconnexion() -> void:
 	connexion_perdue = true
-	if info != null:
-		info.text = "Serveur déconnecté. Relance le client."
+
+
+## Mise à jour légère de la présence des joueurs (sans instantané complet).
+func appliquer_presence(d: Dictionary) -> void:
+	if d.get("id") != id_combat or etat == null:
+		return
+	_lire_absents(d.get("absents", []))
+	rafraichir()
+
+
+func _lire_absents(absents: Array) -> void:
+	deconnectes.clear()
+	for id in absents:
+		var e: Entite = entites_reseau.get(id)
+		if e != null:
+			deconnectes[e] = true
 
 
 func afficher_refus(message: String) -> void:
@@ -155,6 +153,7 @@ func _lire_etat(d: Dictionary) -> void:
 		z.lanceur = entites_reseau[ligne["lanceur"]]
 		etat.zones_persistantes.append(z)
 	etat.mettre_a_jour_obstacles()
+	_lire_absents(d.get("absents", []))
 	revision = d["revision"]
 	echeance_locale = Time.get_ticks_msec() + int(d["restant_ms"])
 	duree_reseau = d["duree_combat"]
@@ -272,8 +271,6 @@ func actualiser_apres_action() -> void:
 func afficher_resultats_combat() -> void:
 	if is_instance_valid(resultats_combat):
 		return
-	if is_instance_valid(bouton_quitter):
-		bouton_quitter.hide()
 	var gagnant := -1 if etat.entites.is_empty() else etat.entites[0].equipe
 	for e in etat.entites:
 		if noeuds.has(e) and e.equipe == gagnant:
@@ -308,16 +305,18 @@ func afficher_resultats_combat() -> void:
 var tour_signale := -1
 
 func rafraichir():
+	timeline.deconnectes = deconnectes
 	super.rafraichir()
 	if tour_du_joueur() and tour_signale!=etat.numero_tour:
 		tour_signale=etat.numero_tour
 		Preferences.jouer(Preferences.BANQUE.tour)
 
 func _input(e):
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode==Preferences.options.touches[12] and not has_node("Fiche") and not resultats_combat and not confirmation.visible:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==Preferences.options.touches[12] and not has_node("Fiche") and not resultats_combat:
 		get_viewport().set_input_as_handled()
 		preload("res://ui/rang/fiche.gd").ouvrir(self,joueur_local,definitions_participants[joueur_local])
 
+## Uniquement depuis l'écran de résultats : le serveur refuse pendant le combat.
 func terminer_combat() -> void:
 	Reseau.envoyer("quitter")
 

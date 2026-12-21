@@ -14,10 +14,13 @@ const COULEUR_ALLIE := Color(0.3, 0.55, 0.9)
 const COULEUR_ENNEMI := Color(0.85, 0.3, 0.3)
 const COULEUR_FOND_VIE := Color(0, 0, 0, 0.6)
 const DELAI_INFOBULLE := 0.25
+const COULEUR_TEXTE_DECONNECTE := Color("#eac18a")
 
 var infobulle: InfobulleEntite
 var entite_survolee: Entite = null
 var cases_entites := {}
+## Entités dont le joueur est déconnecté : portrait voilé et pastille « Hors ligne ».
+var deconnectes := {}
 
 var temps_survol := 0.0
 var actualiser_infobulle := true
@@ -111,7 +114,35 @@ func creer_case(entite: Entite, actif: bool, image: Texture2D) -> Panel:
 	vie.size = Vector2(LARGEUR_BARRE, taille * ratio)
 	fond_vie.add_child(vie)
 
+	if deconnectes.has(entite):
+		_marquer_deconnecte(case_entite, bord, taille)
+
 	return case_entite
+
+
+func _marquer_deconnecte(case_entite: Panel, bord: int, taille: int) -> void:
+	var voile := ColorRect.new()
+	voile.color = Color(0.1, 0.05, 0.13, 0.55)
+	voile.position = Vector2(bord, bord)
+	voile.size = Vector2(taille, taille)
+	voile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	case_entite.add_child(voile)
+	var pastille := Label.new()
+	pastille.text = "Hors ligne"
+	pastille.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pastille.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pastille.add_theme_font_size_override("font_size", 12)
+	pastille.add_theme_color_override("font_color", COULEUR_TEXTE_DECONNECTE)
+	var fond := StyleBoxFlat.new()
+	fond.bg_color = Color("#392740")
+	fond.border_color = COULEUR_BORD
+	fond.set_border_width_all(1)
+	fond.set_corner_radius_all(3)
+	pastille.add_theme_stylebox_override("normal", fond)
+	pastille.position = Vector2(bord + 2, bord + taille - 20)
+	pastille.size = Vector2(taille - 4, 18)
+	pastille.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	case_entite.add_child(pastille)
 
 
 func initialiser_infobulle(parent: Node) -> void:

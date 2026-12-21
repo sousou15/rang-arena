@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ConfigServeur" format=3]
+
+[ext_resource type="Script" path="res://arena/serveur/config_serveur.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+grace_tour_absent_ms = 10000
+delai_tous_absents_ms = 600000
+expiration_session_ms = 600000
+enet_timeout_limite = 32
+enet_timeout_min_ms = 3000
+enet_timeout_max_ms = 8000

@@ -22,6 +22,7 @@ var code_edit: LineEdit
 var choix_sorts: Label
 var pending := ""
 var pending_data := {}
+var bandeau: BandeauConnexion
 
 func _ready() -> void:
 	if Reseau.serveur:
@@ -32,9 +33,15 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--port="):
 			port=Reseau.port
-	Reseau.port=port
+	if not Reseau.en_reconnexion():
+		# Pendant une reprise automatique, Reseau garde le serveur de la session.
+		Reseau.port=port
 	Reseau.message_recu.connect(_message)
 	Reseau.statut.connect(_statut)
+	bandeau = BandeauConnexion.new()
+	add_child(bandeau)
+	bandeau.menu_demande.connect(_menu_hors_ligne)
+	Reseau.etat_connexion.connect(_etat_connexion)
 	lire_profils()
 	theme = Theme.new()
 	theme.default_font_size = 24
@@ -52,6 +59,7 @@ func _ready() -> void:
 	theme.set_stylebox("normal","LineEdit",style(Color("#1b1426"),8))
 	theme.set_stylebox("panel","PanelContainer",style(FOND,12))
 	afficher("Accueil")
+	_etat_connexion(Reseau.etat,Reseau.tentative)
 
 func style(c: Color,r: int = 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -234,7 +242,7 @@ func accueil() -> void:
 	titre("Le Grand Théâtre",1070,267,695,90,73,OR)
 	titre("◆     Combats de 1v1 à 5v5     ◆",1070,365,695,53,32)
 	action("Jouer avec des amis",afficher.bind("Salons"),1080,448,675,112,true,"amis")
-	action("Entraînement contre l’IA",lancer.bind("entrainement"),1080,578,675,98,false,"ia")
+	action("Entraînement contre l’IA",choisir_adversaire,1080,578,675,98,false,"ia")
 	action("Préparer mes sorts",afficher.bind("Sorts"),1080,694,675,98,false,"livre")
 	titre("16 PA     ✦     6 PM",1130,801,575,50,29,OR)
 
@@ -312,13 +320,14 @@ func personnages() -> void:
 	action("Enregistrer",enregistrer,1026,903,270,77)
 	action("Choisir les sorts",func(): sauver_profil(); afficher("Sorts"),1320,895,420,91,true)
 
-func lancer(type: String,code := "") -> void:
+func lancer(type: String,code := "",extra := {}) -> void:
 	if not CatalogueArena.fiche_valide(profil):
 		afficher("Personnages")
 		_statut("Enregistre un nom et choisis exactement quatre sorts communs.")
 		return
 	sauver_profil()
 	var d := {"fiche":profil.duplicate(true),"code":code}
+	d.merge(extra)
 	if not connecte:
 		pending = type
 		pending_data = d
@@ -331,7 +340,15 @@ func _message(type: String,d: Dictionary) -> void:
 	match type:
 		"bonjour":
 			connecte = true
-			_statut("Connecté au serveur")
+			if not d.get("engage",false) and (not salon.is_empty() or is_instance_valid(combat)):
+				# La partie a été dissoute pendant l'absence (personne n'était connecté).
+				salon.clear()
+				messages.clear()
+				retirer_combat()
+				afficher("Accueil")
+				_statut("Ta partie précédente n’existe plus.")
+			else:
+				_statut("Connecté au serveur")
 			if not pending.is_empty():
 				Reseau.envoyer(pending,pending_data)
 				pending=""
@@ -344,6 +361,8 @@ func _message(type: String,d: Dictionary) -> void:
 			retirer_combat()
 			afficher("Salon")
 		"combat":
+			if is_instance_valid(combat) and combat.id_combat != d.id:
+				retirer_combat()
 			if not is_instance_valid(combat):
 				combat = preload("res://main.tscn").instantiate()
 				combat.configurer(CatalogueArena.CARTE,d,Reseau.identite)
@@ -352,6 +371,10 @@ func _message(type: String,d: Dictionary) -> void:
 			else:
 				combat.connexion_perdue = false
 				combat.appliquer_instantane(d)
+			_etat_connexion(Reseau.etat,Reseau.tentative)
+		"presence":
+			if is_instance_valid(combat):
+				combat.appliquer_presence(d)
 		"sortie":
 			salon.clear()
 			messages.clear()
@@ -377,15 +400,74 @@ func retirer_combat() -> void:
 
 func _statut(t: String) -> void:
 	statut=t
-	if t.begins_with("Serveur déconnecté") or t.begins_with("Connexion impossible"):
-		connecte=false
+	if t.begins_with("Serveur déconnecté") or t.begins_with("Connexion impossible") \
+			or t == Protocole.MESSAGE_INCOMPATIBLE:
 		pending=""
-		if is_instance_valid(combat):
-			combat.signaler_deconnexion()
-			# Reconnexion au même serveur avec le jeton de session.
-			get_tree().create_timer(2.0).timeout.connect(func(): if not connecte: Reseau.rejoindre(adresse))
 	if is_instance_valid(statut_label):
 		statut_label.text=t
+
+## Suit l'état de Reseau : bandeau de reconnexion, blocage des actions en combat.
+func _etat_connexion(etat: int,tentative: int) -> void:
+	connecte = etat == Reseau.Connexion.CONNECTE
+	if is_instance_valid(bandeau):
+		bandeau.actualiser(etat,tentative,not is_instance_valid(combat))
+	if etat == Reseau.Connexion.RECONNEXION and is_instance_valid(combat):
+		combat.signaler_deconnexion()
+	if etat == Reseau.Connexion.REMPLACEE:
+		salon.clear()
+		messages.clear()
+		retirer_combat()
+		afficher("Accueil")
+
+## Bouton du bandeau hors combat : arrête les essais. Le serveur garde la place
+## du joueur, qu'il retrouvera à sa prochaine connexion.
+func _menu_hors_ligne() -> void:
+	Reseau.interrompre_reconnexion()
+	salon.clear()
+	messages.clear()
+	retirer_combat()
+	afficher("Accueil")
+	_statut("Hors ligne. Ta place est conservée sur le serveur.")
+
+func choisir_adversaire() -> void:
+	if not CatalogueArena.fiche_valide(profil):
+		lancer("entrainement")
+		return
+	var voile := ColorRect.new()
+	voile.color = Color(0.05,0.02,0.07,0.7)
+	voile.mouse_filter = Control.MOUSE_FILTER_STOP
+	interface.add_child(voile)
+	placer(voile,0,0,1920,1080)
+	var ids := CatalogueArena.CLASSES
+	var par_ligne := mini(6,ids.size()+1)
+	var lignes := ceili(float(ids.size()+1)/par_ligne)
+	var largeur := 60+par_ligne*230
+	var hauteur := 290+lignes*290
+	var x0 := (1920-largeur)/2
+	var y0 := maxi(100,(1080-hauteur)/2)
+	plaque(x0,y0,largeur,hauteur,true)
+	titre("Adversaire d’entraînement",x0,y0+40,largeur,80,50,OR)
+	for i in ids.size()+1:
+		var x := x0+40+(i%par_ligne)*230
+		var y := y0+140+(i/par_ligne)*290
+		var fond := style(Color("2a1223"),14)
+		fond.set_border_width_all(3)
+		plaque(x,y,210,270).add_theme_stylebox_override("panel",fond)
+		if i < ids.size():
+			var c := CatalogueArena.classe(ids[i])
+			var pic := image_ui(c.portrait_selection if c.portrait_selection else c.portrait,x+6,y+6,198,200)
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			titre(c.nom,x,y+208,210,56,30,OR)
+		else:
+			titre("?",x,y+20,210,170,120,OR)
+			titre("Aléatoire",x,y+208,210,56,30,OR)
+		var cle: String = ids[i] if i < ids.size() else "aleatoire"
+		var b := bouton(interface,"",func(): afficher(onglet); lancer("entrainement","",{"classe_ennemie":cle}),210,270)
+		b.position = Vector2(x,y)
+		b.flat = true
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.add_theme_stylebox_override("hover",style(Color(1,0.8,0.4,0.11)))
+	action("Annuler",afficher.bind(onglet),x0+largeur/2-170,y0+hauteur-110,340,76)
 
 func lire_profils() -> void:
 	if FileAccess.file_exists(SAUVEGARDE):
@@ -507,7 +589,7 @@ func guichet():
 	code_edit.text_submitted.connect(func(t): lancer("rejoindre",t))
 	action("Créer",lancer.bind("creer"),383,758,397,101,true)
 	action("Rejoindre",func(): lancer("rejoindre",code_edit.text),1140,758,405,101,true)
-	action("Entraînement contre l’IA",lancer.bind("entrainement"),621,916,680,94,false,"ia")
+	action("Entraînement contre l’IA",choisir_adversaire,621,916,680,94,false,"ia")
 	action("Paramètres réseau",func(): tab_options=3; afficher("Paramètres"),1500,934,351,68)
 
 func salle():
@@ -527,12 +609,21 @@ func salle():
 				continue
 			var c := CatalogueArena.classe(f.classe)
 			var y:int=328+comptes[eq]*72
+			var present:bool = f.get("connecte",true)
+			var disponible:bool = f.get("etape","salon")=="salon"
 			plaque(x+45,y,755,65)
-			image_ui(c.portrait,x+54,y+2,62,61)
+			var portrait := image_ui(c.portrait,x+54,y+2,62,61)
+			if not present:
+				portrait.modulate = Color(0.55,0.45,0.6)
 			gauche(("★  " if id==salon.hote else "")+f.nom,x+130,y,267,65,26,OR if id==Reseau.identite else TEXTE)
 			gauche(c.nom,x+408,y,190,65,23,couleur)
-			titre("Prêt" if f.pret else "En attente",x+590,y,205,65,24,Color("afe18b") if f.pret else OR)
-			prets=prets and f.pret
+			if not present:
+				titre("Déconnecté",x+590,y,205,65,24,Color("e58fa6"))
+			elif not disponible:
+				titre("Résultats",x+590,y,205,65,24,Color("c9a6d6"))
+			else:
+				titre("Prêt" if f.pret else "En attente",x+590,y,205,65,24,Color("afe18b") if f.pret else OR)
+			prets=prets and f.pret and present and disponible
 			comptes[eq]+=1
 		gauche(("Équipe azur" if eq==0 else "Équipe carmin")+"    ·    %d / 5"%comptes[eq],x+175,259,550,60,37,couleur)
 		for i in range(comptes[eq],5):
@@ -558,7 +649,7 @@ func salle():
 	if salon.hote==Reseau.identite:
 		var lancement := action("Lancer le combat",func(): Reseau.envoyer("demarrer"),984,844,824,92,true)
 		lancement.disabled=not prets or comptes[0]!=comptes[1]
-		lancement.tooltip_text="Les équipes doivent être équilibrées et tous les joueurs prêts."
+		lancement.tooltip_text="Les équipes doivent être équilibrées, tous les joueurs connectés et prêts."
 	else:
 		titre("En attente de l’hôte",990,847,810,89,29,OR)
 	action("Quitter le salon",func(): Reseau.envoyer("quitter"),1180,945,438,69)
@@ -627,7 +718,6 @@ func options_page():
 				var e := entree(interface,"",str(brouillon[k]),487)
 				placer(e,1100,464+85*i,487,68)
 				e.text_changed.connect(func(t): brouillon[k]=t)
-			interrupteur("Confirmer l’abandon","confirmer",639)
 			action("Tester la connexion",tester_reseau,1100,730,490,71)
 	action("Réinitialiser",func(): brouillon=Preferences.DEFAUT.duplicate(true); Preferences.volume(brouillon); option_page(tab_options),606,862,465,85)
 	action("Appliquer",appliquer_options,1108,862,493,85,true)
