@@ -133,6 +133,27 @@ func statistiques(personnage := "") -> Dictionary:
 		"/statistics/characters/" + personnage if personnage else "/statistics/me")
 
 
+## Amis (v0.6.3) : {friends, incoming, outgoing}.
+func amis() -> Dictionary:
+	return await requete(HTTPClient.METHOD_GET, "/friends")
+
+
+func demander_ami(tag: String) -> Dictionary:
+	return await requete(HTTPClient.METHOD_POST, "/friends/requests", {"tag": tag.strip_edges()})
+
+
+func accepter_ami(compte_id: String) -> Dictionary:
+	return await requete(HTTPClient.METHOD_POST, "/friends/%s/accept" % compte_id)
+
+
+func refuser_ami(compte_id: String) -> Dictionary:
+	return await requete(HTTPClient.METHOD_POST, "/friends/%s/decline" % compte_id)
+
+
+func retirer_ami(compte_id: String) -> Dictionary:
+	return await requete(HTTPClient.METHOD_DELETE, "/friends/" + compte_id)
+
+
 ## Ticket de connexion au serveur de jeu ("" en cas d'échec).
 func ticket() -> String:
 	if not connecte():
@@ -144,6 +165,15 @@ func ticket() -> String:
 ## Message français pour une réponse en erreur.
 static func message(r: Dictionary, contexte := "") -> String:
 	var detail := str(r.data.get("detail", "")) if r.data is Dictionary else ""
+	if contexte == "ami":
+		match int(r.code):
+			404:
+				return "Joueur introuvable."
+			409:
+				return "Déjà dans tes amis."
+			422:
+				return "Tu ne peux pas t’ajouter toi-même." if detail.contains("yourself") \
+					else "Format attendu : Nom#0042."
 	match int(r.code):
 		0:
 			return "Service des comptes injoignable."

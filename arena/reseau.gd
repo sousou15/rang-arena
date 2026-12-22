@@ -36,6 +36,11 @@ var _ticket := ""
 var serveur_comptes := false
 ## Partie en cours enregistrée pour cet emplacement, reprise après connexion au compte.
 var partie_a_reprendre := false
+## v0.6.3 : connexion permanente au serveur de jeu tant que le compte est connecté
+## (amis, présence, invitations). Hors salon et combat, une coupure ne bloque pas
+## le menu : nouvelles tentatives discrètes toutes les 3 s.
+var maintenir := false
+var _dernier_ticket_ms := -100000
 var reprise_initiale := false
 var nom_compte := ""
 
@@ -226,6 +231,33 @@ func oublier_session_jeu() -> void:
 
 
 ## Après connexion au compte : retour dans le salon ou le combat enregistré.
+## Ouvre (ou garde) la connexion du compte au serveur de jeu depuis le menu.
+func connecter_lobby(adresse: String, p_port: int) -> void:
+	if serveur or not Api.actif:
+		return
+	maintenir = true
+	if etat in [Connexion.CONNECTE, Connexion.CONNEXION, Connexion.RECONNEXION]:
+		return
+	hote = adresse.strip_edges()
+	port = p_port
+	tentative = 0
+	_prochaine_tentative = -1.0
+	_passer(Connexion.RECONNEXION)
+	_dernier_ticket_ms = Time.get_ticks_msec()
+	var ticket: String = await Api.ticket()
+	if not maintenir or etat != Connexion.RECONNEXION:
+		return
+	_ticket = ticket
+	_prochaine_tentative = 0.0
+
+
+## Déconnexion du compte : plus de connexion permanente.
+func deconnecter_lobby() -> void:
+	maintenir = false
+	if etat != Connexion.HORS_LIGNE:
+		oublier_session_jeu()
+
+
 func reprendre_partie(ticket: String) -> void:
 	reprise_initiale = true
 	partie_a_reprendre = false
@@ -322,8 +354,14 @@ func _echec_connexion() -> void:
 		_passer(Connexion.RECONNEXION)
 		return
 	_fermer_transport()
-	_passer(Connexion.HORS_LIGNE)
 	statut.emit("Connexion impossible : vérifier le serveur et le port.")
+	if maintenir:
+		# Le menu garde sa connexion permanente : nouvel essai discret.
+		tentative = 0
+		_prochaine_tentative = INTERVALLE_RECONNEXION_S
+		_passer(Connexion.RECONNEXION)
+	else:
+		_passer(Connexion.HORS_LIGNE)
 
 
 func _serveur_perdu() -> void:
@@ -334,12 +372,13 @@ func _serveur_perdu() -> void:
 		_fermer_transport()
 		_echec_connexion()
 		return
-	if engage:
+	if engage or maintenir:
 		tentative = 0
 		_passer(Connexion.RECONNEXION)
 		_fermer_transport()
 		_prochaine_tentative = 0.0
-		statut.emit("Connexion perdue")
+		if engage:
+			statut.emit("Connexion perdue")
 	else:
 		_fermer_transport()
 		_passer(Connexion.HORS_LIGNE)
@@ -383,19 +422,18 @@ func recevoir(type: String, d: Dictionary) -> void:
 				"version":
 					_incompatible()
 					return
-				"session":
-					# Jeton de reprise inconnu (serveur redémarré) : nouveau ticket si
-					# le compte est connecté, la tentative suivante le présentera.
+				"session", "authentification", "ticket", "indisponible":
+					# Jeton de reprise inconnu (serveur redémarré), ticket expiré ou API
+					# momentanément absente : nouveau ticket si le compte est connecté,
+					# la tentative suivante le présentera.
 					if etat == Connexion.RECONNEXION and Api.actif and Api.etat != Api.Etat.HORS_LIGNE:
 						_ticket_de_reprise()
 					else:
 						_arreter(str(d.get("message", "")))
 					return
-				"authentification", "ticket", "indisponible":
-					_arreter(str(d.get("message", "")))
-					return
 		"remplace":
 			engage = false
+			maintenir = false
 			_prochaine_tentative = -1.0
 			_passer(Connexion.REMPLACEE)
 			_fermer_transport()
@@ -411,6 +449,10 @@ func recevoir(type: String, d: Dictionary) -> void:
 
 
 func _ticket_de_reprise() -> void:
+	# Un ticket au plus toutes les 10 s (limite de l'API : 120 par heure).
+	if Time.get_ticks_msec() - _dernier_ticket_ms < 10000:
+		return
+	_dernier_ticket_ms = Time.get_ticks_msec()
 	if not await Api.attendre_connexion():
 		if en_reconnexion():
 			_arreter("Impossible d’obtenir un ticket de connexion.")
@@ -422,7 +464,7 @@ func _ticket_de_reprise() -> void:
 		return
 	if ticket:
 		_ticket = ticket
-	else:
+	elif not maintenir:
 		_arreter("Impossible d’obtenir un ticket de connexion.")
 
 

@@ -50,6 +50,12 @@ func nom_compte_de(id: int) -> String:
 	return session.nom_compte if session != null else ""
 
 
+## Session (identifiant interne) d'un compte, 0 si aucune.
+func id_de_compte(compte: String) -> int:
+	var session: Session = _par_compte.get(compte)
+	return session.id if session != null else 0
+
+
 func compte_de(id: int) -> String:
 	var session: Session = _par_id.get(id)
 	return session.compte if session != null else ""

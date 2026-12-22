@@ -83,7 +83,9 @@ func _ligne(parent: Control, texte: String, y: float, taille: int, couleur: Colo
 ## etat : valeur de Reseau.Connexion. menu : propose de revenir au menu
 ## (hors combat uniquement, sans quitter la partie côté serveur).
 func actualiser(etat: int, tentative: int, menu: bool) -> void:
-	if etat != Reseau.Connexion.RECONNEXION:
+	# Hors salon et combat (connexion permanente du menu), la reconnexion est
+	# discrète : seule la barre d'état l'indique.
+	if etat != Reseau.Connexion.RECONNEXION or not (Reseau.engage or Reseau.reprise_initiale):
 		hide()
 		return
 	_titre.text = "Reprise de session" if Reseau.reprise_initiale else "Connexion perdue"

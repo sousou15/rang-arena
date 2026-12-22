@@ -1,5 +1,20 @@
 # Vérifications du prototype
 
+## 0.6.3 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.3 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `comptes_logique.tscn` (API simulée) | 14 scénarios 0.6 + présence des amis (en ligne, en salon, en combat, hors ligne), invitation (refus hors salon, non-ami, ami absent ou déjà en salon ; expiration 60 s), mise à jour après ajout/retrait | 17/17 OK |
+| `reseau_logique.tscn`, `regles.gd`, duel ENet, entraînement IA, kill -9 + reprise, gel 12 s, ancienne version | inchangés | OK |
+| `salon_test` 10 clients | 11 processus Godot sur 2 cœurs : délais ENet dépassés en cascade (déconnexions/reconnexions), le test expire | ÉCHEC — identique sur la 0.6.2 non modifiée ; 4 clients OK ; 5v5 en mémoire OK |
+| `e2e_comptes.sh` (API réelle) | blocs 0.6 + connexion permanente dès le menu, demande d’ami acceptée (cloche), présence « en ligne », invitation reçue et salon rejoint, présence « en salon », serveur de jeu arrêté puis relancé au menu : indicateur discret sans bandeau, reconnexion avec un nouveau ticket | BOUT EN BOUT : OK |
+
+Captures vérifiées sous Xvfb : liste d’amis (en ligne, en salon, hors ligne, bouton Inviter),
+ajout par `Nom#0042`, demandes reçues, fenêtre d’invitation avec compte à rebours.
+
+Non testés ici : Windows, Docker.
+
+
 ## 0.6 — Ubuntu (conteneur Linux), Godot 4.7.2 stable officiel, API 0.6 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |

@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/version="0.6.2"
+config/version="0.6.3"
 config/name="Rang Arena"
 run/main_scene="res://arena/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")

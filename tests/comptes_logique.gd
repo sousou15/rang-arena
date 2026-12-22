@@ -8,7 +8,7 @@ const SCENARIOS_COMPTES := [
 	"ticket_identite", "sans_ticket_refuse", "api_indisponible", "meme_compte_deux_clients",
 	"personnage_officiel", "verification_au_lancement", "reprise_sans_api", "resultat_officiel",
 	"resultat_api_coupee", "annulation_dissolution", "redemarrage_serveur", "entrainement_officiel",
-	"refus_definitif", "controle_catalogue",
+	"refus_definitif", "controle_catalogue", "amis_presence", "amis_invitation", "amis_mise_a_jour",
 ]
 
 var api: PasserelleBackend
@@ -281,3 +281,88 @@ func controle_catalogue() -> void:
 	catalogue.classes[0].spells = ["inconnu"]
 	catalogue.common_spells = []
 	verifie(PasserelleBackend.ecarts_catalogue(catalogue).size() == 2, "écarts détectés")
+
+
+
+# --- Amis (v0.6.3) ----------------------------------------------------------------
+
+func _derniere_presence(pair: int, compte: String) -> String:
+	var liste: Array = boites.get(pair, [])
+	for i in range(liste.size() - 1, -1, -1):
+		var m: Array = liste[i]
+		if m[0] == "ami" and m[1].compte == compte:
+			return m[1].etat
+		if m[0] == "amis" and m[1].presences.has(compte):
+			return m[1].presences[compte]
+	return ""
+
+
+func amis_presence() -> void:
+	var a: String = api.nouveau_compte("A")
+	var b: String = api.nouveau_compte("B")
+	var c: String = api.nouveau_compte("C")
+	api.rendre_amis(a, b)
+	connecter_compte(2, a, "Ana#0001")
+	verifie(_derniere_presence(2, b) == "hors_ligne", "ami hors ligne à la connexion")
+	connecter_compte(3, b, "Bob#0002")
+	verifie(_derniere_presence(2, b) == "en_ligne", "ami connecté : en ligne")
+	verifie(_derniere_presence(3, a) == "en_ligne", "liste reçue par le nouvel arrivant")
+	connecter_compte(4, c, "Cleo#0003")
+	verifie(_derniere_presence(2, c) == "", "présence des non-amis jamais envoyée")
+	envoyer(3, "creer", {"personnage": api.personnage(b, "flambeur", "PB")})
+	verifie(_derniere_presence(2, b) == "en_salon", "en salon")
+	var code: String = dernier(3, "salon").code
+	envoyer(4, "rejoindre", {"personnage": api.personnage(c, "lieur", "PC"), "code": code})
+	envoyer(3, "pret")
+	envoyer(4, "pret")
+	envoyer(3, "demarrer")
+	verifie(_derniere_presence(2, b) == "en_combat", "en combat")
+	var nb := compter(2, "ami")
+	envoyer(3, "pret")
+	verifie(compter(2, "ami") == nb, "pas d'envoi sans changement d'état")
+	srv.connexion_perdue(3, t)
+	verifie(_derniere_presence(2, b) == "hors_ligne", "déconnecté : hors ligne")
+
+
+func amis_invitation() -> void:
+	var a: String = api.nouveau_compte("A")
+	var b: String = api.nouveau_compte("B")
+	var c: String = api.nouveau_compte("C")
+	api.rendre_amis(a, b)
+	connecter_compte(2, a, "Ana#0001")
+	connecter_compte(3, b, "Bob#0002")
+	connecter_compte(4, c, "Cleo#0003")
+	envoyer(2, "inviter", {"compte": b})
+	verifie(str(dernier(2, "refus").get("message")).contains("salon"), "il faut un salon pour inviter")
+	envoyer(2, "creer", {"personnage": api.personnage(a, "siphon", "PA")})
+	t += 3000
+	envoyer(2, "inviter", {"compte": c})
+	verifie(str(dernier(2, "refus").get("message")).contains("amis"), "seulement les amis")
+	verifie(dernier(4, "invitation").is_empty(), "rien envoyé au non-ami")
+	t += 3000
+	envoyer(2, "inviter", {"compte": b})
+	var inv := dernier(3, "invitation")
+	verifie(inv.get("de") == "Ana#0001" and inv.get("code") == dernier(2, "salon").code, "invitation reçue avec le code")
+	verifie(inv.get("duree_ms") == 60000 and not dernier(2, "invitation_envoyee").is_empty(), "durée et accusé")
+	envoyer(2, "inviter", {"compte": b})
+	verifie(compter(3, "invitation") == 1, "pas de rafale d'invitations")
+	envoyer(3, "rejoindre", {"personnage": api.personnage(b, "farba", "PB"), "code": inv.code})
+	verifie(dernier(2, "salon").membres.size() == 2, "l'ami rejoint le salon")
+	t += 3000
+	envoyer(2, "inviter", {"compte": b})
+	verifie(str(dernier(2, "refus").get("message")).contains("déjà"), "ami déjà dans un salon")
+
+
+func amis_mise_a_jour() -> void:
+	var a: String = api.nouveau_compte("A")
+	var b: String = api.nouveau_compte("B")
+	connecter_compte(2, a, "Ana#0001")
+	connecter_compte(3, b, "Bob#0002")
+	verifie(not dernier(2, "amis").presences.has(b), "pas encore amis")
+	api.rendre_amis(a, b)
+	envoyer(2, "amis_maj", {"compte": b})
+	verifie(compter(3, "amis_maj") == 1, "l'autre compte est prévenu (cloche)")
+	verifie(dernier(2, "amis").presences.get(b) == "en_ligne", "présence du nouvel ami")
+	verifie(dernier(3, "amis").presences.get(a) == "en_ligne", "et réciproquement")
+	envoyer(2, "amis_maj", {"compte": "../x"})
+	verifie(compter(3, "amis_maj") == 1, "anti-rafale et identifiant invalide ignorés")

@@ -7,6 +7,8 @@ var resultats := {}
 var en_panne := false
 var refuser_resultats := false
 var envois := 0
+## compte -> [comptes amis]
+var amis := {}
 
 
 func nouveau_compte(nom: String) -> String:
@@ -59,6 +61,20 @@ func envoyer_resultat(r: Dictionary, rappel: Callable) -> void:
 	else:
 		resultats[r.id] = r.duplicate(true)
 		rappel.call({"ok": true})
+
+
+func lire_amis(compte: String, rappel: Callable) -> void:
+	if en_panne:
+		rappel.call({"ok": false, "indisponible": true})
+	else:
+		rappel.call({"ok": true, "amis": amis.get(compte, []).duplicate()})
+
+
+func rendre_amis(a: String, b: String) -> void:
+	for paire in [[a, b], [b, a]]:
+		if not amis.has(paire[0]):
+			amis[paire[0]] = []
+		amis[paire[0]].append(paire[1])
 
 
 func lire_catalogue(rappel: Callable) -> void:

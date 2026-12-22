@@ -39,6 +39,13 @@ var file: FileResultats
 var horloge: Callable = Time.get_ticks_msec
 var horloge_unix: Callable = Time.get_unix_time_from_system
 var _tickets_en_cours := {}
+## Amis connus de chaque session : id -> {compte: true}. Lus dans l'API à la
+## connexion puis à chaque « amis_maj » du client (ajout, retrait d'ami).
+var _amis := {}
+## Dernier état de présence diffusé par compte (évite les envois en double).
+var _presence_diffusee := {}
+## Anti-spam : id -> prochain instant autorisé, par commande.
+var _attente_commande := {}
 var _entrees_en_cours := {}
 
 
@@ -66,6 +73,15 @@ func recevoir(pair: int, type: String, d: Dictionary, maintenant: int) -> void:
 		return
 	if type in ["creer", "rejoindre", "entrainement"]:
 		_entrer(id, type, d, maintenant)
+		return
+	if type in ["amis_maj", "inviter"]:
+		var cle := "%d:%s" % [id, type]
+		if avec_comptes() and maintenant >= _attente_commande.get(cle, 0):
+			_attente_commande[cle] = maintenant + (1000 if type == "amis_maj" else 2000)
+			if type == "amis_maj":
+				_amis_modifies(id, str(d.get("compte", "")))
+			else:
+				_inviter(id, str(d.get("compte", "")))
 		return
 	var s := salon_de(id)
 	if s.is_empty():
@@ -112,6 +128,7 @@ func connexion_perdue(pair: int, maintenant: int) -> void:
 	var id := sessions.deconnecter(pair, maintenant)
 	if id != 0:
 		_presence(id, false, maintenant)
+		_notifier_presence(id)
 
 
 func actualiser(maintenant: int) -> void:
@@ -129,8 +146,11 @@ func actualiser(maintenant: int) -> void:
 		file.actualiser(maintenant)
 	if maintenant >= _prochain_menage:
 		_prochain_menage = maintenant + INTERVALLE_MENAGE_MS
-		sessions.expirer(maintenant, config.expiration_session_ms,
-			func(id: int) -> bool: return salon_par_joueur.has(id))
+		for id in sessions.expirer(maintenant, config.expiration_session_ms,
+				func(id: int) -> bool: return salon_par_joueur.has(id)):
+			_amis.erase(id)
+			_attente_commande.erase("%d:amis_maj" % id)
+			_attente_commande.erase("%d:inviter" % id)
 
 
 func salon_de(id: int) -> Dictionary:
@@ -206,6 +226,8 @@ func _accueillir(id: int, maintenant: int) -> void:
 	_envoyer(id, "bonjour", d)
 	if engage:
 		_presence(id, true, maintenant)
+	if avec_comptes():
+		_charger_amis(id)
 
 
 ## Met à jour la présence d'un membre et prévient les autres.
@@ -337,6 +359,7 @@ func _entrer_avec_fiche(id: int, type: String, d: Dictionary, fiche_recue: Varia
 	s.membres[id] = fiche
 	salon_par_joueur[id] = s.code
 	_maj_absence(s, maintenant)
+	_notifier_presence(id)
 	if type == "entrainement":
 		s.membres[ID_IA] = {"nom": "Entraînement", "classe": classe_ia,
 			"communs": CatalogueArena.COMMUNS.slice(0, 4), "equipe": 1, "pret": true,
@@ -406,6 +429,8 @@ func _demarrer(s: Dictionary, maintenant: int, verifie := false) -> void:
 	if file != null:
 		file.ouvrir_journal(ResultatCombat.construire(c, "cancelled", c.debut_unix))
 	_diffuser_combat(s, maintenant)
+	for id in _humains(s):
+		_notifier_presence(id)
 
 
 ## Au lancement, chaque personnage est relu dans l'API : une modification
@@ -458,6 +483,7 @@ func _retour(id: int, s: Dictionary) -> void:
 func _quitter(id: int, s: Dictionary, maintenant: int) -> void:
 	salon_par_joueur.erase(id)
 	s.membres.erase(id)
+	_notifier_presence(id)
 	_envoyer(id, "sortie", {})
 	if _humains(s).is_empty():
 		_supprimer(s)
@@ -498,6 +524,7 @@ func _verifier_fin(s: Dictionary, maintenant: int) -> void:
 		file.ajouter(ResultatCombat.construire(combat, "completed", horloge_unix.call()))
 	for id in _humains(s):
 		s.membres[id].etape = ETAPE_RESULTATS
+		_notifier_presence(id)
 		s.membres[id].pret = false
 	_verifier_hote(s)
 	_maj_absence(s, maintenant)
@@ -564,3 +591,87 @@ func _envoyer(id: int, type: String, d: Dictionary) -> void:
 
 func _refus(id: int, message: String) -> void:
 	_envoyer(id, "refus", {"message": message})
+
+
+# --- Amis, présence et invitations (v0.6.3) --------------------------------------
+# Les amitiés vivent dans l'API ; le serveur ne fait que lire la liste d'amis
+# de chaque session connectée pour lui envoyer la présence de ses amis et
+# n'autoriser que les invitations entre amis.
+
+const PRESENCE_HORS_LIGNE := "hors_ligne"
+const PRESENCE_EN_LIGNE := "en_ligne"
+const PRESENCE_SALON := "en_salon"
+const PRESENCE_COMBAT := "en_combat"
+const DUREE_INVITATION_MS := 60000
+
+
+func presence_de(compte: String) -> String:
+	var id := sessions.id_de_compte(compte)
+	if id == 0 or not sessions.est_connecte(id):
+		return PRESENCE_HORS_LIGNE
+	var s := salon_de(id)
+	if s.is_empty():
+		return PRESENCE_EN_LIGNE
+	return PRESENCE_COMBAT if s.membres[id].etape == ETAPE_COMBAT else PRESENCE_SALON
+
+
+func _charger_amis(id: int) -> void:
+	var compte := sessions.compte_de(id)
+	passerelle.lire_amis(compte, func(r: Dictionary):
+		if not sessions.existe(id) or not r.get("ok", false):
+			return
+		var amis := {}
+		for ami in r.amis:
+			amis[ami] = true
+		_amis[id] = amis
+		var presences := {}
+		for ami in amis:
+			presences[ami] = presence_de(ami)
+		_envoyer(id, "amis", {"presences": presences})
+		_presence_diffusee.erase(compte)
+		_notifier_presence(id))
+
+
+## Prévient les amis connectés quand l'état d'un compte change.
+func _notifier_presence(id: int) -> void:
+	var compte := sessions.compte_de(id)
+	if compte.is_empty():
+		return
+	var etat := presence_de(compte)
+	if _presence_diffusee.get(compte) == etat:
+		return
+	_presence_diffusee[compte] = etat
+	for autre in _amis:
+		if autre != id and _amis[autre].has(compte) and sessions.est_connecte(autre):
+			_envoyer(autre, "ami", {"compte": compte, "etat": etat})
+
+
+## Le client a changé une amitié dans l'API (demande, acceptation, retrait) :
+## relecture de sa liste et de celle de l'autre compte s'il est connecté,
+## qui reçoit « amis_maj » pour rafraîchir son menu Amis (cloche comprise).
+func _amis_modifies(id: int, autre_compte: String) -> void:
+	_charger_amis(id)
+	var autre := sessions.id_de_compte(autre_compte) if Protocole.uuid_valide(autre_compte) else 0
+	if autre != 0 and autre != id and sessions.est_connecte(autre):
+		_charger_amis(autre)
+		_envoyer(autre, "amis_maj", {})
+
+
+func _inviter(id: int, compte_invite: String) -> void:
+	var s := salon_de(id)
+	if s.is_empty() or s.entrainement or s.combat != null or s.membres[id].etape != ETAPE_SALON:
+		_refus(id, "Crée d’abord un salon pour inviter.")
+		return
+	if not _amis.get(id, {}).has(compte_invite):
+		_refus(id, "Tu ne peux inviter que tes amis.")
+		return
+	var invite := sessions.id_de_compte(compte_invite)
+	if invite == 0 or not sessions.est_connecte(invite):
+		_refus(id, "Ton ami n’est pas connecté.")
+		return
+	if salon_par_joueur.has(invite):
+		_refus(id, "Ton ami est déjà dans un salon.")
+		return
+	_envoyer(invite, "invitation", {"de": sessions.nom_compte_de(id), "compte": sessions.compte_de(id),
+		"code": s.code, "duree_ms": DUREE_INVITATION_MS})
+	_envoyer(id, "invitation_envoyee", {"compte": compte_invite})

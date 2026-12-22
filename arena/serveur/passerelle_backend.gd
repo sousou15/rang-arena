@@ -23,6 +23,11 @@ func envoyer_resultat(_resultat: Dictionary, rappel: Callable) -> void:
 	rappel.call({"ok": false, "definitif": false})
 
 
+## Amis (amitiés acceptées) d'un compte. Réponse : {ok, amis: [uuid…]}.
+func lire_amis(_compte: String, rappel: Callable) -> void:
+	rappel.call({"ok": false, "indisponible": true})
+
+
 ## Catalogue des classes et sorts de l'API. Réponse : {ok, catalogue}.
 func lire_catalogue(rappel: Callable) -> void:
 	rappel.call({"ok": false, "indisponible": true})

@@ -73,6 +73,39 @@ echo "== Entraînement de joueur3 contre un Farba"
 XDG_DATA_HOME="$TMP/donnees_entrainement" client "$TMP/entrainement.log" --mode=entrainement --email=joueur3@rang.test; wait $DERNIER
 grep -q "PASS HISTORIQUE" "$TMP/entrainement.log"; resultat "entraînement enregistré (hors statistiques)" $?
 
+echo "== Amis : joueur9 ajoute joueur10, présence, invitation et salon (v0.6.3)"
+ami() { # log arguments...
+	local log=$1
+	shift
+	"$GODOT" --headless --path . res://tests/e2e_amis_test.tscn -- "--port=$PORT" "--api=$API_URL" "--dossier=$TMP" "$@" > "$log" 2>&1 &
+	DERNIER=$!
+	PIDS+=("$DERNIER")
+}
+rm -f "$TMP/tag_ami"
+XDG_DATA_HOME="$TMP/donnees_ami_invite" ami "$TMP/ami_invite.log" --mode=invite --email=joueur10@rang.test; INVITE=$DERNIER
+XDG_DATA_HOME="$TMP/donnees_ami_hote" ami "$TMP/ami_hote.log" --mode=hote --email=joueur9@rang.test; HOTE=$DERNIER
+wait $HOTE; c1=$?
+wait $INVITE; c2=$?
+grep -q "PASS LOBBY" "$TMP/ami_hote.log" && grep -q "PASS LOBBY" "$TMP/ami_invite.log"
+resultat "connexion permanente au serveur de jeu dès le menu" $?
+grep -q "PASS ACCEPTATION" "$TMP/ami_invite.log"; resultat "demande d'ami reçue et acceptée (cloche)" $?
+grep -q "PASS PRESENCE en ligne" "$TMP/ami_hote.log"; resultat "présence « en ligne » de l'ami" $?
+grep -q "PASS INVITATION" "$TMP/ami_invite.log" && grep -q "PASS SALON_AMI" "$TMP/ami_invite.log" && [ $c2 -eq 0 ]
+resultat "invitation reçue et salon rejoint" $?
+grep -q "PASS PRESENCE en salon" "$TMP/ami_hote.log" && [ $c1 -eq 0 ]; resultat "présence « en salon » mise à jour" $?
+
+echo "== Serveur de jeu arrêté puis relancé pendant que joueur4 est au menu"
+XDG_DATA_HOME="$TMP/donnees_lobby" ami "$TMP/lobby.log" --mode=lobby --email=joueur4@rang.test; LOBBY=$DERNIER
+attendre "$TMP/lobby_pret" 60
+kill $SERVEUR 2>/dev/null; wait $SERVEUR 2>/dev/null
+sleep 6
+"$GODOT" --headless --path . -- --serveur "--port=$PORT" "--donnees=$TMP/serveur" > "$TMP/serveur2.log" 2>&1 &
+SERVEUR=$!
+PIDS+=("$SERVEUR")
+wait $LOBBY; c=$?
+grep -q "PASS COUPURE_DISCRETE" "$TMP/lobby.log"; resultat "coupure au menu : indicateur discret, pas de bandeau" $?
+grep -q "PASS LOBBY_RETABLI" "$TMP/lobby.log" && [ $c -eq 0 ]; resultat "reconnexion automatique avec un nouveau ticket" $?
+
 ls "$TMP/serveur/attente" 2>/dev/null | grep -q . && echo "  (résultats encore en attente côté serveur)"
 kill $SERVEUR 2>/dev/null
 echo

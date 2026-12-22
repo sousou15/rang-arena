@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.2
+# Rang Arena — prototype 0.6.3
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,27 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.6.3 — amis, présence et invitations
+
+Le protocole passe à **8** : mettre à jour le serveur et tous les clients ensemble. Le backend doit
+être en **0.6.3** (migration `0003`, appliquée par `alembic upgrade head`, comme au démarrage de
+l’API).
+
+- **Connexion permanente** : dès la connexion au compte, le client se connecte au serveur de jeu
+  (ticket de l’API). Au menu, une coupure n’affiche qu’un indicateur discret dans la barre d’état
+  (« Serveur de jeu · reconnexion… (tentative N) ») ; le bandeau plein écran reste réservé au salon
+  et au combat. Si le serveur de jeu est arrêté, personnages, historique et amis restent
+  utilisables par l’API.
+- **Liste d’amis** : icône silhouette dans l’en-tête. Le **+** ajoute un ami par `Nom#0042`,
+  la **cloche** affiche les demandes reçues (pastille avec le nombre), le **⋯** d’une ligne
+  propose de retirer l’ami. Les notifications d’amitié ne s’affichent que dans ce panneau.
+- **Statuts** : En ligne (rond vert), En salon (rond vert + « En salon »), En combat (épées
+  vertes), Hors ligne (gris).
+- **Invitations** : uniquement entre amis, vers son propre salon (créé automatiquement si besoin),
+  valables 60 s. Rejoindre fait choisir le personnage puis entrer dans le salon.
+- Règles des demandes (API) : une demande en attente par paire, demandes croisées = amitié
+  directe, refus sans délai d’attente, 30 demandes par heure. Pas de blocage pour l’instant.
 
 ## Mise à jour 0.6.2
 

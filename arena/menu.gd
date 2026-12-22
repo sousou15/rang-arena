@@ -24,6 +24,11 @@ var choix_sorts: Label
 var pending := ""
 var pending_data := {}
 var bandeau: BandeauConnexion
+## Menu Amis et invitations reçues (v0.6.3, comptes uniquement).
+var amis_panneau: PanneauAmis
+var invitations_amis: InvitationAmis
+## Ami à inviter dès que le salon créé pour lui arrive.
+var invitation_en_attente := ""
 
 func _ready() -> void:
 	if Reseau.serveur:
@@ -63,6 +68,14 @@ func _ready() -> void:
 		theme.set_stylebox(mode,"Button",style(c,8))
 	theme.set_stylebox("normal","LineEdit",style(Color("#1b1426"),8))
 	theme.set_stylebox("panel","PanelContainer",style(FOND,12))
+	if Api.actif:
+		# Créés après le thème : leurs boutons reprennent le style du menu.
+		amis_panneau = PanneauAmis.new(self)
+		add_child(amis_panneau)
+		amis_panneau.inviter.connect(inviter_ami)
+		invitations_amis = InvitationAmis.new(self)
+		add_child(invitations_amis)
+		invitations_amis.rejoindre.connect(rejoindre_invitation)
 	afficher("Accueil")
 	_etat_connexion(Reseau.etat,Reseau.tentative)
 	if Api.actif and Api.connecte():
@@ -240,6 +253,16 @@ func entete() -> void:
 		if tab == onglet or (tab=="Salons" and onglet=="Salon"):
 			b.add_theme_color_override("font_color",Color("ffcc55"))
 			plaque(b.position.x+25,81,240,5)
+	if Api.actif and Api.connecte():
+		# Menu Amis : silhouette façon MSN, à gauche des Paramètres.
+		var amis_b := bouton(interface,"",func(): amis_panneau.basculer(),80,70)
+		amis_b.position = Vector2(1600,9)
+		amis_b.flat = true
+		amis_b.tooltip_text = "Amis"
+		amis_b.disabled = onglet == "Connexion"
+		var silhouette := IconeAmis.creer(IconeAmis.Forme.PERSONNE,OR,Vector2(46,46))
+		silhouette.position = Vector2(17,12)
+		amis_b.add_child(silhouette)
 	statut_label = titre("",34,1024,1850,46,23,OR)
 	_actualiser_statut()
 	statut_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -418,6 +441,9 @@ func _message(type: String,d: Dictionary) -> void:
 				get_node("Fiche").free()
 			retirer_combat()
 			afficher("Salon")
+			if invitation_en_attente:
+				Reseau.envoyer("inviter",{"compte":invitation_en_attente})
+				invitation_en_attente = ""
 		"combat":
 			if is_instance_valid(combat) and combat.id_combat != d.id:
 				retirer_combat()
@@ -433,6 +459,21 @@ func _message(type: String,d: Dictionary) -> void:
 		"presence":
 			if is_instance_valid(combat):
 				combat.appliquer_presence(d)
+		"amis":
+			if amis_panneau:
+				amis_panneau.appliquer_presences(d)
+		"ami":
+			if amis_panneau:
+				amis_panneau.appliquer_presence(d)
+		"amis_maj":
+			if amis_panneau:
+				amis_panneau.rafraichir()
+		"invitation":
+			if invitations_amis and salon.is_empty() and not is_instance_valid(combat):
+				Preferences.signal_ui("notification")
+				invitations_amis.afficher(d)
+		"invitation_envoyee":
+			_statut("Invitation envoyée.")
 		"sortie":
 			salon.clear()
 			messages.clear()
@@ -473,7 +514,8 @@ func _actualiser_statut() -> void:
 	match Reseau.etat:
 		Reseau.Connexion.CONNECTE: jeu = "connecté"
 		Reseau.Connexion.CONNEXION: jeu = "connexion…"
-		Reseau.Connexion.RECONNEXION: jeu = "reprise…" if Reseau.reprise_initiale else "reconnexion…"
+		Reseau.Connexion.RECONNEXION:
+			jeu = "reprise…" if Reseau.reprise_initiale else "reconnexion… (tentative %d)" % maxi(1,Reseau.tentative)
 	statut_label.text = compte + "    |    Serveur de jeu · " + jeu
 	if statut:
 		statut_label.text += "    |    " + statut
@@ -937,6 +979,12 @@ func _compte_change() -> void:
 				return
 			if ticket and Reseau.partie_a_reprendre:
 				Reseau.reprendre_partie(ticket)
+				Reseau.maintenir = true
+		else:
+			# Connexion permanente au serveur de jeu : amis, présence, invitations.
+			Reseau.connecter_lobby(adresse,port)
+		if amis_panneau:
+			amis_panneau.rafraichir()
 		await charger_personnages()
 		# Une réponse HTTP peut arriver après le salon ou la scène de combat.
 		if revision != _revision_compte or is_instance_valid(combat) or not salon.is_empty():
@@ -948,6 +996,10 @@ func _compte_change() -> void:
 	elif Api.etat == Api.Etat.HORS_LIGNE:
 		profils.clear()
 		profil = brouillon_personnage("flambeur")
+		if amis_panneau:
+			amis_panneau.vider()
+		if salon.is_empty() and not is_instance_valid(combat):
+			Reseau.deconnecter_lobby()
 		if salon.is_empty() and not is_instance_valid(combat):
 			afficher("Connexion")
 
@@ -1178,3 +1230,40 @@ static func _date_locale(iso: String) -> String:
 	unix += Time.get_time_zone_from_system().get("bias",0)*60
 	var d := Time.get_datetime_dict_from_unix_time(unix)
 	return "%02d/%02d  %02d:%02d" % [d.day,d.month,d.hour,d.minute]
+
+
+# --- Amis (v0.6.3) ----------------------------------------------------------------
+
+## « Inviter » dans le menu Amis : invitation directe depuis un salon, sinon
+## création d'un salon puis invitation dès son arrivée.
+func inviter_ami(compte: String) -> void:
+	if not Reseau.connecte():
+		_statut("Serveur de jeu indisponible : invitation impossible.")
+		return
+	if salon.is_empty():
+		invitation_en_attente = compte
+		lancer("creer")
+	else:
+		Reseau.envoyer("inviter",{"compte":compte})
+
+## « Rejoindre » sur une invitation : choix du personnage s'il y en a plusieurs.
+func rejoindre_invitation(code: String) -> void:
+	if not salon.is_empty() or is_instance_valid(combat):
+		_statut("Quitte d’abord ton salon.")
+		return
+	if profils.is_empty():
+		afficher("Personnages")
+		_statut("Crée un personnage pour rejoindre ton ami.")
+		return
+	if profils.size() == 1:
+		charger_profil(profils[0])
+		lancer("rejoindre",code)
+		return
+	var o := fenetre(760,170+mini(profils.size(),6)*86,"Choisir un personnage")
+	for i in mini(profils.size(),6):
+		var f: Dictionary = profils[i]
+		var classe := CatalogueArena.classe(f.classe)
+		action(f.nom+"  ·  "+(classe.nom if classe else f.classe),func():
+			afficher(onglet)
+			charger_profil(f)
+			lancer("rejoindre",code),o.x+80,o.y+130+i*86,600,72,f.get("id","")==profil.get("id",""))

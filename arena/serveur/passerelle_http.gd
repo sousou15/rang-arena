@@ -47,6 +47,17 @@ func envoyer_resultat(resultat: Dictionary, rappel: Callable) -> void:
 			rappel.call({"ok": false, "definitif": definitif, "code": code, "detail": str(d)}))
 
 
+func lire_amis(compte: String, rappel: Callable) -> void:
+	if not Protocole.uuid_valide(compte):
+		rappel.call({"ok": false, "indisponible": false})
+		return
+	_appel(HTTPClient.METHOD_GET, "/internal/accounts/%s/friends" % compte, null, func(code: int, d: Variant):
+		if code == 200 and d is Dictionary and d.get("friends") is Array:
+			rappel.call({"ok": true, "amis": d.friends.map(func(x): return str(x))})
+		else:
+			rappel.call({"ok": false, "indisponible": code == 0 or code >= 500}))
+
+
 func lire_catalogue(rappel: Callable) -> void:
 	_appel(HTTPClient.METHOD_GET, "/characters/catalogue", null, func(code: int, d: Variant):
 		rappel.call({"ok": code == 200 and d is Dictionary, "catalogue": d if d is Dictionary else {},
