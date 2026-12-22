@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.1.5
+# Rang Arena — prototype 0.6.2
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,24 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.6.2
+
+Le protocole passe à **7**. Fermer les clients et terminer les combats avant de remplacer le serveur. Conserver les deux dépôts côte à côte. Le backend 0.6.1 et le schéma SQL restent inchangés.
+
+Avec le profil Docker déjà configuré, exécuter dans `rang-arena-backend` la commande `docker compose --profile jeu up -d --build --wait jeu`. Le service jeu écoute sur UDP 7777. Éviter de lancer une seconde instance du serveur sur ce port.
+
+Dans `rang-arena`, utiliser `.\lancer_client.ps1 -Godot $godot`. Le premier lancement vérifie les ressources et demande un import à Godot. Les lancements suivants comparent la liste des fichiers, leur taille et leur date de modification ainsi que l’exécutable. Le lanceur vérifie le cache des classes et les sorties des fichiers .import. Un verrou par projet sérialise les contrôles des lanceurs PowerShell. L’éditeur Godot lancé séparément ne prend pas ce verrou. L’option `-ForceImport` relance la passe d’import sans effacer le cache. En cas d’échec, le client reste fermé et le script indique le journal temporaire.
+
+### En combat
+
+- Entrée active la saisie ou envoie le message. Échap quitte la saisie. Général mélange les événements et les deux canaux autorisés. Équipe limite les échanges aux alliés. Combat affiche uniquement les événements. Déplacer le panneau par le bord supérieur et le redimensionner par le coin inférieur droit.
+- Les messages libres sont limités à 160 caractères, espacés de 600 ms et conservés localement dans la limite de 200 messages. La reconnexion récupère uniquement les 500 derniers événements numérotés du combat en cours. Aucun historique de discussion n’est envoyé à l’API.
+- Cliquer sur un portrait pour suivre ses effets, puis recliquer pour revenir au personnage local. Survoler les icônes pour voir les sources et durées. Au-delà de sept groupes, ouvrir la grille avec +N ou la molette.
+- C ouvre les caractéristiques, G le grimoire en lecture seule. Alt affiche les détails des sorts. Ctrl+F affiche la latence. Échap annule la sélection ou ferme la fenêtre active avant d’ouvrir le menu. Le combat continue pendant les réglages.
+- Le menu permet de régler les alertes sonores de début et de fin de tour, les effets, l’opacité, les commandes, les graphismes et le son. Quitter ferme le client après confirmation. Les règles de reprise restent en vigueur.
+
+Les tests réseau s’exécutent sous Linux avec `COMPLET=1 bash tests/lancer_tests.sh` puis `bash tests/reprise_ui.sh`. Pour vérifier l’interface avec un affichage graphique, définir RANG_CAPTURES sur un dossier existant et lancer `godot --path . res://tests/captures_combat.tscn -- --sans-compte`.
 
 ## Installation sous Windows (API + jeu)
 
@@ -29,7 +47,7 @@ Mot de passe des comptes de démonstration : `RangTest123!`. Un vrai compte se c
 (`POST /auth/register` puis le lien du mail dans Mailpit), voir le README du backend.
 Une base déjà en 0.5 est migrée automatiquement au démarrage (`alembic upgrade head`).
 
-**2. Projet Godot** : importe `rang-arena\project.godot` dans Godot et attends la fin de l’import.
+**2. Projet Godot** pour un serveur lancé manuellement ou un lancement depuis l’éditeur. Importe `rang-arena\project.godot` dans Godot et attends la fin de l’import.
 
 **3. Serveur de jeu** (PowerShell, dans `rang-arena`) :
 

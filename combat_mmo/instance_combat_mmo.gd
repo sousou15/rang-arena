@@ -36,6 +36,8 @@ var suspendu_depuis := -1
 var uuid := Protocole.nouvel_uuid()
 var debut_unix := Time.get_unix_time_from_system()
 var personnages := {}
+var prochain_message := {}
+var journal := preload("res://combat_mmo/journal.gd").new()
 
 func initialiser(membres: Dictionary, maintenant: int) -> bool:
 	var compte := [0,0]
@@ -71,6 +73,7 @@ func initialiser(membres: Dictionary, maintenant: int) -> bool:
 	for e in participants:
 		if e.ia != null:
 			etat.definir_pret(e,true)
+	journal.brancher(etat, ids)
 	etat.coups_infliges.connect(_memoriser_coups)
 	echeance = maintenant + PREPARATION_MS
 	return true
@@ -79,6 +82,8 @@ func initialiser(membres: Dictionary, maintenant: int) -> bool:
 func definir_connexion(id_joueur: int, connecte: bool, maintenant: int) -> void:
 	if not joueurs.has(id_joueur):
 		return
+	if connecte == absents.has(id_joueur):
+		journal.ajout("retour" if connecte else "absence", id_joueur)
 	if connecte:
 		absents.erase(id_joueur)
 	elif not absents.has(id_joueur):
@@ -116,6 +121,7 @@ func reprendre(maintenant: int) -> void:
 
 
 func _memoriser_coups(liste: Array[Coup]) -> void:
+	journal.impacts(liste)
 	for coup in liste:
 		var d := CODEC.lire(coup, CODEC.COUP)
 		d["cible"] = ids.get(coup.cible, 0)
@@ -188,6 +194,7 @@ func _apres_action(ancien: Entite, maintenant: int) -> void:
 	if etat.phase == EtatCombat.Phase.TERMINE:
 		if fin < 0:
 			fin = maintenant
+			journal.ajout("fin", 0, str(etat.entites[0].equipe if etat.entites else -1))
 	elif ancien != etat.entite_active():
 		debut_tour = maintenant
 		echeance = maintenant + TOUR_MS
@@ -206,6 +213,7 @@ func actualiser(maintenant: int) -> bool:
 	if actif == null:
 		return false
 	if maintenant >= _echeance_effective():
+		journal.ajout("auto", ids[actif])
 		# Fin du temps ou joueur absent : fin de tour normale, avec poisons,
 		# zones et effets de début du tour suivant.
 		etat.fin_de_tour()
@@ -252,6 +260,7 @@ func _echeance_effective() -> int:
 ## sert à resynchroniser un seul joueur qui revient.
 func instantane(maintenant: int, consommer := true) -> Dictionary:
 	revision += 1
+	journal.actualiser()
 	var participants := []
 	var ordre := []
 	var prets := []
@@ -260,6 +269,7 @@ func instantane(maintenant: int, consommer := true) -> Dictionary:
 		var noms := []
 		for sort in entites[cle].sorts:
 			noms.append(sort.identifiant)
+		fiche["effets"] = journal.fiche(entites[cle])
 		fiche["sorts"] = noms
 		fiche["teinte"] = teintes[cle]
 		participants.append(fiche)
@@ -283,6 +293,7 @@ func instantane(maintenant: int, consommer := true) -> Dictionary:
 		"coups": [], "action_ms": maxi(0, prochaine_action - reference),
 		"chemin": [], "acteur_marche": 0, "lancement": {},
 		"duree_combat": 0.0 if debut < 0 else float((fin if fin >= 0 else reference) - debut) / 1000.0}
+	resultat["journal"] = journal.diffusion() if consommer else ([] if termine() else journal.lignes.duplicate())
 	if not consommer:
 		return resultat
 	resultat["coups"] = coups.duplicate(true)

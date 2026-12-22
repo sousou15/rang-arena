@@ -154,9 +154,7 @@ func creer_restrictions(
 	lanceur: Entite,
 	etat: EtatCombat
 ) -> void:
-	var portee_max := etat.portee_max_effective(
-		sort, lanceur
-	)
+	var portee_max := etat.portee_max_effective(sort,lanceur) if etat else sort.portee_max
 
 	var grille := GridContainer.new()
 	grille.columns = 2
@@ -200,7 +198,7 @@ func creer_restrictions(
 			else "Relance : aucune"
 	)
 
-	if not etat.peut_lancer(lanceur, sort):
+	if etat and not etat.peut_lancer(lanceur, sort):
 		ajouter_info(
 			grille,
 			"Indisponible",
@@ -394,6 +392,8 @@ func creer_details(
 		]
 	)
 
+	if not etat:
+		return
 	if sort.portee_flexible:
 		ajouter_info(
 			parent,

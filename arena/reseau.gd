@@ -111,6 +111,8 @@ func _demarrer_serveur() -> void:
 		push_error("Port UDP %d indisponible (%s)." % [port, error_string(erreur)])
 		get_tree().quit(1)
 		return
+	# Les clients ne communiquent qu’avec le serveur, y compris pour le chat.
+	(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.multiplayer_peer = peer
 	var args := OS.get_cmdline_user_args()
 	var passerelle: PasserelleBackend = null

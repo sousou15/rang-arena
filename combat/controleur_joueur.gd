@@ -34,6 +34,10 @@ func preparer(p_scene: SceneCombat) -> void:
 
 
 func _unhandled_input(event):
+	if scene is SceneCombatMMO and scene.outils and scene.outils.fenetre:
+		return
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return
 	if animations.en_mouvement or etat == null:
 		return
 

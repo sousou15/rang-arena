@@ -6,7 +6,7 @@ extends Node
 
 const PAS_MS := 500
 const SCENARIOS := [
-	"combat_complet_1v1", "combat_complet_equipes", "deconnexion_placement",
+	"journal_et_discussion", "combat_complet_1v1", "combat_complet_equipes", "deconnexion_placement",
 	"deconnexion_combat", "reconnexion_tour_propre", "reconnexion_plusieurs_tours",
 	"reconnexion_mort", "poisons_buffs_absent", "hote_deconnecte", "reconnexion_salon",
 	"abandon_refuse", "resultats_independants", "nettoyage_sessions_salons",
@@ -451,6 +451,8 @@ func poisons_buffs_absent() -> void:
 	t += 1000
 	action(g.pairs[1], "sort", eb.cellule, aura)
 	verifie(not eb.etats.is_empty(), "buff posé")
+	var effets := c.journal.fiche(eb)
+	verifie(effets.any(func(d): return d.sort=="aura_sang" and d.source==b), "source de l’aura")
 	t += 1000
 	action(g.pairs[1], "tour")
 	verifie(id_actif(c) == a, "tour de A")
@@ -703,3 +705,33 @@ func session_locale() -> void:
 	c.liberer()
 	for fichier in DirAccess.get_files_at(dossier):
 		DirAccess.remove_absolute(dossier + "/" + fichier)
+
+func journal_et_discussion():
+	var g := salon(["flambeur","lieur","siphon","farba"])
+	var c := combat(g)
+	var p: int = g.pairs[0]
+	var msg := {"id":c.id,"canal":1,"texte":"secret","a":g.ids[1]}
+	envoyer(p,"discussion",msg)
+	for i in 4:
+		var recu := dernier(g.pairs[i],"discussion")
+		if c.entites[g.ids[i]].equipe == c.entites[g.ids[0]].equipe:
+			verifie(recu.get("a")==g.ids[0],"identité serveur et équipe")
+		else:
+			verifie(recu.is_empty(),"confidentialité du canal équipe")
+	envoyer(p,"discussion",msg)
+	verifie(compter(p,"discussion")==1,"limitation de fréquence")
+	t += 800
+	envoyer(p,"discussion",{"id":c.id,"canal":0,"texte":"z".repeat(161)})
+	verifie(compter(p,"discussion")==1,"longueur")
+	msg.canal = 0
+	envoyer(p,"discussion",msg)
+	verifie(dernier(g.pairs[1],"discussion").get("canal")==0,"général")
+	var ticket := jeton(p)
+	srv.connexion_perdue(p,t)
+	connecter(82,ticket)
+	var reprise := dernier(82,"combat")
+	var historique: Array = reprise.get("journal",[])
+	verifie(historique.any(func(d): return d.type=="absence"),"absence récupérée")
+	verifie(historique.any(func(d): return d.type=="retour"),"retour récupéré")
+	verifie(not str(reprise).contains("secret") and compter(82,"discussion")==0,"aucune conversation rejouée")
+	verifie(c.instantane(t).journal.is_empty(),"aucune répétition")

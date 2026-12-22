@@ -73,6 +73,18 @@ func recevoir(pair: int, type: String, d: Dictionary, maintenant: int) -> void:
 	var membre: Dictionary = s.membres[id]
 	var combat: InstanceCombatMMO = s.combat
 	match type:
+		"discussion":
+			if combat == null or membre.etape != ETAPE_COMBAT or d.get("id") != combat.id:
+				return
+			if not d.get("texte") is String or d.get("canal") not in [0,1]:
+				return
+			var texte: String = d.texte.strip_edges().replace("\n"," ").replace("\r"," ").replace("\t"," ")
+			if texte.is_empty() or texte.length() > 160 or maintenant < combat.prochain_message.get(id,0):
+				return
+			combat.prochain_message[id] = maintenant + 600
+			for j in s.membres:
+				if j > 0 and (d.canal == 0 or s.membres[j].equipe == membre.equipe):
+					_envoyer(j,"discussion",{"id":combat.id,"canal":d.canal,"a":id,"texte":texte})
 		"quitter":
 			if combat != null:
 				_refus(id, "Impossible de quitter un combat en cours.")
@@ -499,7 +511,7 @@ func _diffuser_combat(s: Dictionary, maintenant: int) -> void:
 
 func _diffuser_presence(s: Dictionary, sauf: int) -> void:
 	var combat: InstanceCombatMMO = s.combat
-	var d := {"id": combat.id, "absents": combat.absents.keys(),
+	var d := {"id": combat.id, "journal":combat.journal.diffusion(), "absents": combat.absents.keys(),
 		"suspendu": combat.suspendu_depuis >= 0}
 	for id in _membres_a_l_etape(s, ETAPE_COMBAT):
 		if id != sauf:

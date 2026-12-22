@@ -2,6 +2,7 @@ extends "res://arena/menu.gd"
 var numero := 0
 var taille := 10
 var fichier := "/tmp/arena_5v5"
+var test_discussion := false
 var inscrit := false
 var demarrage := false
 var pret_envoi := false
@@ -49,5 +50,15 @@ func _message(type: String,d: Dictionary) -> void:
 				push_error("TAILLE INCORRECTE")
 				get_tree().quit(1)
 			else:
-				print("PASS réseau ",taille," combattants, client ",numero)
-				get_tree().quit()
+				if not test_discussion:
+					test_discussion = true
+					if numero==0:
+						combat.outils.chat.soumettre("[b]Bonjour[/b]")
+	if type=="discussion" and test_discussion:
+		var lignes: Array = combat.outils.chat.lignes
+		if d.texte != "[b]Bonjour[/b]" or lignes.back() != d:
+			push_error("Discussion incorrecte")
+			get_tree().quit(1)
+			return
+		print("PASS réseau ",taille," combattants, client ",numero," · discussion ENet")
+		get_tree().quit()

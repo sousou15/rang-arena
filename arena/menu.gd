@@ -439,6 +439,9 @@ func _message(type: String,d: Dictionary) -> void:
 			discussion=""
 			retirer_combat()
 			afficher("Accueil")
+		"discussion":
+			if is_instance_valid(combat) and combat.id_combat == d.id and combat.outils:
+				combat.outils.chat.message(d)
 		"chat":
 			messages.append(d.message)
 			if messages.size()>80:
@@ -466,7 +469,7 @@ func _actualiser_statut() -> void:
 			compte = Api.nom_public() + " · Compte connecté"
 		elif Api.etat == Api.Etat.CONNEXION:
 			compte = "Connexion au compte…"
-	var jeu := "hors ligne"
+	var jeu := "Hors partie"
 	match Reseau.etat:
 		Reseau.Connexion.CONNECTE: jeu = "connecté"
 		Reseau.Connexion.CONNEXION: jeu = "connexion…"
@@ -595,6 +598,8 @@ func sorts_page():
 	titre("Grimoire du "+fiche.nom,490,118,940,102,58,OR)
 	Fiole.ornement(interface,1420,114,108)
 	var acteur := fiche.creer_entite(Vector2i.ZERO,0)
+	var bulle := preload("res://ui/survol_sort.gd").new()
+	interface.add_child(bulle)
 	for col in 2:
 		var x := 85+col*880
 		plaque(x,228,870,578,true)
@@ -610,7 +615,7 @@ func sorts_page():
 			for e in s.effets:
 				effets.append(str(e.infos_infobulle(acteur).get("texte","")).replace("\n"," · "))
 			var desc := " · ".join(effets)
-			b.tooltip_text=s.nom+"\n"+s.description+"\n"+desc+"\n%d lancer(s)/tour · Relance %d · Portée "%[s.lancers_par_tour,s.relance]+("modifiable" if s.portee_flexible else "fixe")
+			bulle.lier(b,s,acteur)
 			image_ui(s.icone,x+51,y+4,64,64)
 			gauche(s.nom,x+130,y,415,39,28)
 			gauche(desc,x+130,y+36,414,32,19)
@@ -629,8 +634,10 @@ func sorts_page():
 		liste.append(CatalogueArena.sort_id(id))
 	for i in 10:
 		var x := 330+i*99
-		plaque(x,860,78,78)
+		var slot := plaque(x,860,78,78)
 		if i<liste.size():
+			slot.mouse_filter = Control.MOUSE_FILTER_STOP
+			bulle.lier(slot,liste[i],acteur)
 			image_ui(liste[i].icone,x+2,862,74,74)
 		titre(OS.get_keycode_string(Preferences.options.touches[i]),x,940,78,35,22,OR)
 	action("Enregistrer",valider_sorts,1360,868,401,94,true).disabled=profil.communs.size()!=4

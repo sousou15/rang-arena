@@ -1,5 +1,6 @@
 class_name Timeline
 extends HBoxContainer
+signal inspecter(entite: Entite)
 
 const SHADER_DESATURATION := preload("res://ui/desaturation.gdshader")
 const TAILLE_NORMALE := 65
@@ -117,6 +118,12 @@ func creer_case(entite: Entite, actif: bool, image: Texture2D) -> Panel:
 	if deconnectes.has(entite):
 		_marquer_deconnecte(case_entite, bord, taille)
 
+	for enfant in case_entite.get_children():
+		enfant.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vie.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	case_entite.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			inspecter.emit(entite))
 	return case_entite
 
 

@@ -29,6 +29,11 @@ signal deplacement_force(
 	instantane: bool
 )
 
+signal sort_joue(acteur: Entite, sort: Sort)
+signal tour_commence(acteur: Entite, numero: int)
+signal poison_declenche(acteur: Entite, poison: Poison)
+signal retrait_applique(acteur: Entite, cible: Entite, origine: String, coup: Coup)
+signal effets_modifies(acteur: Entite, cible: Entite, origine: String)
 signal combat_acheve
 var phase: Phase = Phase.PLACEMENT
 var participants: Array[Entite] = []
@@ -633,6 +638,7 @@ func lancer_sort(sort: Sort, cellule: Vector2i) -> bool:
 		zones_persistantes.duplicate()
 	)
 
+	sort_joue.emit(lanceur, sort)
 	lanceur.pa -= sort.cout_pa
 
 	lanceur.lancers_ce_tour[sort] = (
@@ -652,7 +658,7 @@ func lancer_sort(sort: Sort, cellule: Vector2i) -> bool:
 	appliquer_effets_aux_entites(
 		lanceur,
 		touchees,
-		sort.effets
+		sort.effets, sort.identifiant
 	)
 
 	# Effets ciblant directement une case.
@@ -972,6 +978,7 @@ func declencher_poisons(
 			coefficient
 		)
 
+		poison_declenche.emit(entite, poison)
 		var absorbes := entite.recevoir_degats(degats,poison.auteur.get_ref() if poison.auteur else null)
 
 		if absorbes > 0:
@@ -1069,7 +1076,8 @@ func expirer_zones() -> void:
 func appliquer_effets_aux_entites(
 	lanceur: Entite,
 	cibles: Array[Entite],
-	effets: Array[Effet]
+	effets: Array[Effet],
+	origine := ""
 ) -> void:
 	var coups: Array[Coup] = []
 
@@ -1096,9 +1104,12 @@ func appliquer_effets_aux_entites(
 				cible
 			)
 
+			effets_modifies.emit(lanceur, cible, origine)
 			if coup == null:
 				continue
 
+			if coup.nature in [Coup.Nature.PA,Coup.Nature.PM] and not coup.gain and coup.valeur>0:
+				retrait_applique.emit(lanceur,cible,origine,coup)
 			if coup.bouclier_absorbe > 0:
 				var coup_bouclier := Coup.variation(
 					coup.cible,
@@ -1158,7 +1169,7 @@ func activer_zone(
 	appliquer_effets_aux_entites(
 		zone.lanceur,
 		cibles,
-		zone.effets
+		zone.effets, zone.nom
 	)
 
 	zone.en_declenchement = false
@@ -1378,6 +1389,7 @@ func preparer_tour_actif() -> void:
 
 		# Traitements existants : états, boucliers,
 		# caractéristiques et poisons.
+		tour_commence.emit(entite, numero_tour)
 		commencer_tour(entite)
 
 		if entite.pv > 0:

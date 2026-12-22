@@ -2,7 +2,9 @@ extends Node
 const BANQUE = preload("res://audio/banque.tres")
 const BUS = ["Master","Musique","Ambiances","Effets","Interface"]
 const FICHIER = "user://options.cfg"
-const DEFAUT = {"volumes":[80,60,50,90,70],"muet":false,"resolution":1,"plein":false,"vsync":true,"fps":60,"qualite":0,"adresse":"127.0.0.1","port":7777,"api":"http://127.0.0.1:8000","touches":[KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_F1,KEY_ESCAPE,KEY_C,KEY_G]}
+const DEFAUT = {"chat_opacite":85,"chat_position":Vector2(12,765),"chat_taille":Vector2(350,300),
+	"chat_reduit":false,"effets":true,"durees":true,"bulles":true,"son_tour":true,"son_fin":true,
+	"volumes":[80,60,50,90,70],"muet":false,"resolution":1,"plein":false,"vsync":true,"fps":60,"qualite":0,"adresse":"127.0.0.1","port":7777,"api":"http://127.0.0.1:8000","touches":[KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_F1,KEY_ESCAPE,KEY_C,KEY_G]}
 const TAILLES = [Vector2i(1024,576),Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(2560,1440)]
 var options := DEFAUT.duplicate(true)
 var pistes := {}
@@ -47,12 +49,13 @@ func appliquer(d:Dictionary,sauver:=true) -> bool:
 			win.size = TAILLES[d.resolution]
 			win.move_to_center()
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if d.vsync else DisplayServer.VSYNC_DISABLED)
-	if sauver:
-		var cfg := ConfigFile.new()
-		for cle in options:
-			cfg.set_value("options",cle,options[cle])
-		return cfg.save(FICHIER)==OK
-	return true
+	return enregistrer() if sauver else true
+
+func enregistrer() -> bool:
+	var cfg := ConfigFile.new()
+	for cle in options:
+		cfg.set_value("options",cle,options[cle])
+	return cfg.save(FICHIER)==OK
 
 func signal_ui(cle:String):
 	jouer(BANQUE.get(cle),"Interface")

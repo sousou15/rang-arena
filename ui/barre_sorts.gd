@@ -239,6 +239,9 @@ func initialiser_infobulle(parent: Node) -> void:
 	
 
 func _process(delta: float) -> void:
+	if not Preferences.options.bulles:
+		masquer_infobulle()
+		return
 	if infobulle == null:
 		return
 

@@ -94,7 +94,7 @@ func _verifier_etats() -> void:
 	Api._passer(Api.Etat.CONNECTE)
 	personnages_recus.emit()
 	ok = ok and onglet == "Accueil" and statut_label.text.contains("Compte connecté")
-	ok = ok and statut_label.text.contains("Serveur de jeu · hors ligne") and statut.is_empty()
+	ok = ok and statut_label.text.contains("Serveur de jeu · Hors partie") and statut.is_empty()
 	Reseau.jeton = Protocole.nouveau_jeton()
 	Reseau.session_locale.enregistrer(Reseau.jeton,"127.0.0.1",7777,true)
 	Reseau.reprendre_partie("test")

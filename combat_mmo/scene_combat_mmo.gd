@@ -15,6 +15,7 @@ var echeance_locale := 0
 var action_locale := 0
 var duree_reseau := 0.0
 var tween_marche: Tween
+var outils
 var info: Label
 var fin_info := 0
 var connexion_perdue := false
@@ -49,6 +50,10 @@ func _ready():
 	info.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 18)
 	info.offset_top = -95
 	info.offset_bottom = -68
+	info.position = Vector2(740,780)
+	outils = preload("res://ui/combat/outils.gd").new()
+	add_child(outils)
+	outils.recevoir(dernier_instantane)
 	rafraichir()
 
 
@@ -56,12 +61,15 @@ func _ready():
 ## seulement l'envoi d'actions jusqu'au prochain instantané.
 func signaler_deconnexion() -> void:
 	connexion_perdue = true
+	if outils:
+		outils.chat.oublier_messages()
 
 
 ## Mise à jour légère de la présence des joueurs (sans instantané complet).
 func appliquer_presence(d: Dictionary) -> void:
 	if d.get("id") != id_combat or etat == null:
 		return
+	outils.recevoir(d)
 	_lire_absents(d.get("absents", []))
 	rafraichir()
 
@@ -171,6 +179,8 @@ func appliquer_instantane(d: Dictionary) -> void:
 	if not _lire_participants(d):
 		return
 	_lire_etat(d)
+	dernier_instantane = d
+	outils.recevoir(d)
 	if is_instance_valid(get_node_or_null("Fiche")):
 		get_node("Fiche").free()
 		if etat.phase != EtatCombat.Phase.TERMINE and definitions_participants.has(joueur_local):
@@ -302,19 +312,10 @@ func afficher_resultats_combat() -> void:
 	f.bouton("Quitter",460,955,422,92,terminer_combat)
 	f.bouton("Retour au salon",989,955,481,92,func(): Reseau.envoyer("retour"),true)
 
-var tour_signale := -1
-
 func rafraichir():
 	timeline.deconnectes = deconnectes
 	super.rafraichir()
-	if tour_du_joueur() and tour_signale!=etat.numero_tour:
-		tour_signale=etat.numero_tour
-		Preferences.jouer(Preferences.BANQUE.tour)
-
-func _input(e):
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode==Preferences.options.touches[12] and not has_node("Fiche") and not resultats_combat:
-		get_viewport().set_input_as_handled()
-		preload("res://ui/rang/fiche.gd").ouvrir(self,joueur_local,definitions_participants[joueur_local])
+	compteur_tours.hide()
 
 ## Uniquement depuis l'écran de résultats : le serveur refuse pendant le combat.
 func terminer_combat() -> void:

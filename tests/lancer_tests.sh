@@ -55,7 +55,7 @@ echo "== Règles (existant)"
 timeout 300 "$GODOT" --headless --path . --script res://tests/regles.gd > "$TMP/regles.log" 2>&1
 grep -q "REGLES : OK" "$TMP/regles.log"; resultat "regles.gd" $?
 
-echo "== Logique serveur en mémoire (17 scénarios)"
+echo "== Logique serveur en mémoire (18 scénarios)"
 timeout 900 "$GODOT" --headless --path . res://tests/reseau_logique.tscn > "$TMP/logique.log" 2>&1
 code=$?
 grep -E "^(PASS|FAIL) " "$TMP/logique.log" | sed 's/^/    /'
