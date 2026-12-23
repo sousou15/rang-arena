@@ -102,8 +102,14 @@ func afficher(nom: String) -> void:
 	if nom == "Historique" and onglet != nom:
 		hist_cache = false
 		hist_decalage = 0
-	if nom == "Personnages" and onglet != nom:
-		debut = maxi(0,CatalogueArena.CLASSES.find(profil.classe)-4)
+	if nom != "Création":
+		creation = {}
+	if nom == "Personnages" and profils.is_empty() and not (Api.actif and not Api.connecte()):
+		# Aucun personnage : on passe directement à la création, comme Dofus.
+		preparer_creation("nouveau")
+		nom = "Création"
+	if nom == "Création" and creation.is_empty():
+		preparer_creation("nouveau")
 	onglet = nom
 	if is_instance_valid(interface):
 		remove_child(interface)
@@ -119,17 +125,21 @@ func afficher(nom: String) -> void:
 	interface.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.texture=preload("res://ui/rang/theatre.png")
-	if nom!="Accueil":
+	if nom in ["Personnages","Création"]:
+		# Rideau fermé et plancher : la scène de l'îlot se dessine par-dessus.
+		bg.texture=preload("res://ui/rang/scene/rideau.webp")
+	elif nom!="Accueil":
 		bg.modulate=Color(0.65,0.55,0.7)
 	touche=-1
 	if nom!="Paramètres":
 		brouillon={}
 		Preferences.volume(Preferences.options)
-	Preferences.contexte("selection" if nom=="Personnages" else "menu")
+	Preferences.contexte("selection" if nom in ["Personnages","Création"] else "menu")
 	entete()
 	match nom:
 		"Accueil": accueil()
 		"Personnages": personnages()
+		"Création": creation_page()
 		"Sorts": sorts_page()
 		"Salons": guichet()
 		"Paramètres": options_page()
@@ -183,7 +193,6 @@ func illustration(parent: Node,texture: Texture2D,h := 500) -> TextureRect:
 	return img
 
 const POLICE = preload("res://ui/rang/LiberationSerif-Bold.ttf")
-var debut := 0
 
 func placer(n: Control,x: float,y: float,w: float,h: float) -> void:
 	n.position = Vector2(x,y)
@@ -250,7 +259,7 @@ func entete() -> void:
 		if i<4:
 			b.text = "     "+tab
 		b.disabled=(onglet=="Salon" and i!=5) or (onglet=="Connexion" and i<4)
-		if tab == onglet or (tab=="Salons" and onglet=="Salon"):
+		if tab == onglet or (tab=="Salons" and onglet=="Salon") or (tab=="Personnages" and onglet=="Création"):
 			b.add_theme_color_override("font_color",Color("ffcc55"))
 			plaque(b.position.x+25,81,240,5)
 	if Api.actif and Api.connecte():
@@ -290,101 +299,8 @@ func accueil() -> void:
 	else:
 		titre("16 PA     ✦     6 PM",1130,801,575,50,29,OR)
 
-func choisir(id:String) -> void:
-	if Api.actif and profil.get("id","") and id != profil.classe:
-		# La classe d'un personnage du compte ne change pas : nouveau personnage.
-		profil = brouillon_personnage(id)
-	profil.classe = id
-	if not Api.actif:
-		profil.teinte = Color.WHITE
-	afficher("Personnages")
-
-func feuille(delta:int) -> void:
-	debut = clampi(debut+delta,0,maxi(CatalogueArena.CLASSES.size()-5,0))
-	afficher("Personnages")
-
-func enregistrer() -> void:
-	if Api.actif:
-		enregistrer_compte()
-		return
-	if not profil.nom.strip_edges():
-		_statut("Choisis un nom.")
-	elif not CatalogueArena.fiche_valide(profil):
-		_statut("Choisis quatre sorts communs dans Sorts.")
-	else:
-		sauver_profil()
-		_statut("Personnage enregistré.")
-		afficher("Personnages")
-
 func personnages() -> void:
-	titre("Choisir ton personnage",340,108,1240,94,62)
-	titre("━━━━━━   ◆   ━━━━━━",540,190,840,35,23,OR)
-	var ids := CatalogueArena.CLASSES
-	if debut>0:
-		action("‹",feuille.bind(-1),27,450,75,80)
-	if debut+5<ids.size():
-		action("›",feuille.bind(1),1818,450,75,80)
-	for i in mini(5,ids.size()-debut):
-		var id := ids[debut+i]
-		var c := CatalogueArena.classe(id)
-		var x := 130+334*i
-		var actif:bool = profil.classe == id
-		var fond := style(Color("2a1223"),18)
-		fond.border_color = Color("ffda63") if actif else Color("be8254")
-		fond.shadow_color = Color("ff9828") if actif else Color("160f20")
-		fond.shadow_size = 16 if actif else 6
-		fond.set_border_width_all(5)
-		plaque(x,247,316,531).add_theme_stylebox_override("panel",fond)
-		var pic := image_ui(c.portrait_selection if c.portrait_selection else c.portrait,x+8,255,300,403)
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		plaque(x+6,653,304,118)
-		titre(c.nom,x+8,657,300,59,40,OR if actif else TEXTE)
-		titre("♥  %s PV" % c.pv,x+8,716,300,44,27,OR)
-		var b := bouton(interface,"",choisir.bind(id),316,531)
-		b.position = Vector2(x,247)
-		b.flat = true
-		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.add_theme_stylebox_override("hover",style(Color(1,0.8,0.4,0.11)))
-		if actif:
-			titre("◆",x-12,211,85,90,70,Color("ffda63"))
-	plaque(111,815,1698,196,true)
-	var fiche := CatalogueArena.classe(profil.classe)
-	titre(fiche.nom+"    ◆    "+fiche.role,182,835,1560,60,32,OR).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var selection := OptionButton.new()
-	interface.add_child(selection)
-	placer(selection,179,909,350 if Api.actif else 390,64)
-	selection.clip_text = true
-	selection.add_item("Nouveau personnage" if Api.actif else "Personnages enregistrés")
-	for f in profils:
-		selection.add_item(f.nom+" · "+f.classe)
-		if Api.actif and f.id == profil.get("id",""):
-			selection.select(selection.item_count-1)
-	selection.disabled = profils.is_empty()
-	selection.item_selected.connect(func(i):
-		if i>0:
-			charger_profil(profils[i-1])
-			if Api.actif:
-				Api.selectionner_personnage(profil.id)
-		elif Api.actif:
-			profil = brouillon_personnage(profil.classe)
-		debut = maxi(0,ids.find(profil.classe)-4)
-		afficher("Personnages"))
-	var nouveau: bool = Api.actif and not profil.get("id","")
-	nom_edit = entree(interface,"Nom du personnage",profil.nom,340 if Api.actif else 410)
-	placer(nom_edit,545 if Api.actif else 590,908,340 if Api.actif else 410,66)
-	nom_edit.max_length = 20 if Api.actif else 24
-	nom_edit.editable = nouveau or not Api.actif
-	nom_edit.text_changed.connect(func(t): profil.nom = t)
-	nom_edit.text_submitted.connect(func(_t): enregistrer())
-	if Api.actif:
-		action("Couleurs",editeur_couleurs,900,903,190,77)
-		action("Créer" if nouveau else "Enregistrer",enregistrer,1100,903,230,77)
-		action("Choisir les sorts",afficher.bind("Sorts"),1345,895,400,91,true)
-		if not nouveau:
-			action("Supprimer",confirmer.bind("Supprimer définitivement %s ?" % profil.nom,supprimer_personnage),1560,830,200,56)
-	else:
-		action("Enregistrer",enregistrer,1026,903,270,77)
-		action("Choisir les sorts",func(): sauver_profil(); afficher("Sorts"),1320,895,420,91,true)
+	personnages_page()
 
 func lancer(type: String,code := "",extra := {}) -> void:
 	if Api.actif and not profil.get("id",""):
@@ -1093,31 +1009,6 @@ func confirmer(texte_question: String,suite: Callable) -> void:
 	action("Annuler",afficher.bind(onglet),o.x+70,o.y+250,320,80)
 	action("Confirmer",func(): afficher(onglet); suite.call(),o.x+430,o.y+250,320,80,true)
 
-func editeur_couleurs() -> void:
-	var o := fenetre(900,720,"Couleurs du personnage")
-	var choix_couleurs: Dictionary = profil.get("couleurs",brouillon_personnage(profil.classe).couleurs).duplicate()
-	for i in COULEURS.size():
-		var y := o.y+150+i*82
-		gauche("Couleur %d" % (i+1)+("  ·  teinte du modèle" if i==0 else ""),o.x+80,y,480,70,30,OR if i==0 else TEXTE)
-		var bouton_couleur := ColorPickerButton.new()
-		bouton_couleur.edit_alpha = false
-		bouton_couleur.color = Color.from_string(str(choix_couleurs.get(COULEURS[i],"#FFFFFF")),Color.WHITE)
-		interface.add_child(bouton_couleur)
-		placer(bouton_couleur,o.x+600,y+6,220,58)
-		var cle: String = COULEURS[i]
-		bouton_couleur.color_changed.connect(func(c): choix_couleurs[cle] = "#"+c.to_html(false).to_upper())
-	titre("Les couleurs 2 à 5 serviront aux futures zones de matériau.",o.x+40,o.y+560,820,40,22,OR)
-	action("Annuler",afficher.bind("Personnages"),o.x+90,o.y+610,330,80)
-	action("Valider",func():
-		profil.couleurs = choix_couleurs
-		profil.teinte = Color.from_string(str(choix_couleurs.color_1),Color.WHITE)
-		if profil.id:
-			var r: Dictionary = await Api.modifier_personnage(profil.id,{"colors":choix_couleurs})
-			_statut("Couleurs enregistrées." if r.ok else Api.message(r))
-			if r.ok:
-				_remplacer_profil(r.data)
-		afficher("Personnages"),o.x+480,o.y+610,330,80,true)
-
 ## Écran de connexion provisoire : le lanceur le remplacera.
 func connexion_page() -> void:
 	plaque(560,170,800,760,true)
@@ -1267,3 +1158,426 @@ func rejoindre_invitation(code: String) -> void:
 			afficher(onglet)
 			charger_profil(f)
 			lancer("rejoindre",code),o.x+80,o.y+130+i*86,600,72,f.get("id","")==profil.get("id",""))
+
+# --- Personnages et création façon Dofus 3 (v0.6.4) ---------------------------
+
+## Même limite que l'API (MAX_CHARACTERS) : le compteur l'affiche.
+const MAX_PERSONNAGES := 10
+const NOMS_ALEATOIRES := ["Ombrelune","Kraskor","Vellia","Brasier","Mordane","Tisseval",
+	"Gribouille","Azrok","Sélène","Torvald","Pimprenelle","Zéphyr","Corvina","Bastrok"]
+const ZONES := ["Teinte du modèle","Zone 2","Zone 3","Zone 4","Zone 5"]
+## Écran de création ouvert : mode « nouveau » ou « couleurs », classe, nom,
+## couleurs en cours et couleurs de départ (Réinitialiser), zone éditée.
+var creation := {}
+var creation_scene: ScenePersonnage
+var creation_zones: Array = []
+var creation_picker: ColorPicker
+static var _masque_rond: Shader
+
+func style_moderne(fond: Color,bord: Color,rayon := 12,epaisseur := 1) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = fond
+	s.border_color = bord
+	s.set_border_width_all(epaisseur)
+	s.set_corner_radius_all(rayon)
+	s.set_content_margin_all(10)
+	return s
+
+func panneau_moderne(x,y,w,h) -> Panel:
+	var n := Panel.new()
+	interface.add_child(n)
+	placer(n,x,y,w,h)
+	var s := style_moderne(Color("160b19f0"),Color(1,1,1,0.1),18)
+	s.shadow_color = Color(0,0,0,0.45)
+	s.shadow_size = 18
+	n.add_theme_stylebox_override("panel",s)
+	return n
+
+func etiquette(t: String,x,y,w,h,taille: int,couleur := TEXTE) -> Label:
+	var l := texte(interface,t,taille,couleur)
+	placer(l,x,y,w,h)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_color_override("font_shadow_color",Color(0,0,0,0.75))
+	l.add_theme_constant_override("shadow_offset_y",2)
+	return l
+
+## Bouton du style des panneaux modernes (genre : principal, secondaire,
+## danger ou pointille).
+func bouton_moderne(t: String,cb: Callable,x,y,w,h,genre := "secondaire") -> Button:
+	var b := bouton(interface,t,cb,w,h)
+	placer(b,x,y,w,h)
+	b.add_theme_font_size_override("font_size",26 if genre == "principal" else 21)
+	var fonds := {
+		"principal": [Color("c42f9c"),Color("dd4bb6"),Color("e98ad0")],
+		"secondaire": [Color("1c0f20e6"),Color("2c1a31f0"),Color(1,1,1,0.2)],
+		"danger": [Color("1c0f20e6"),Color("3a141cf0"),Color(1,0.47,0.47,0.4)],
+		"pointille": [Color(0,0,0,0),Color(0.94,0.72,0.35,0.1),Color(0.94,0.72,0.35,0.6)],
+	}
+	var f: Array = fonds[genre]
+	for etat in ["normal","hover","pressed","focus","disabled"]:
+		var s := style_moderne(f[1] if etat in ["hover","pressed"] else f[0],f[2],14,2 if genre == "pointille" else 1)
+		if etat == "focus":
+			s.border_color = OR
+		if etat == "disabled":
+			s.bg_color = Color(f[0],0.4)
+		b.add_theme_stylebox_override(etat,s)
+	var texte_couleur := TEXTE
+	if genre == "danger":
+		texte_couleur = Color("ffaaaa")
+	elif genre == "pointille":
+		texte_couleur = Color("f0b85a")
+	elif genre == "principal":
+		texte_couleur = Color.WHITE
+	for cle in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		b.add_theme_color_override(cle,texte_couleur)
+	return b
+
+## Portrait rond (têtes de classe, liste des personnages).
+func masque_rond() -> ShaderMaterial:
+	if _masque_rond == null:
+		_masque_rond = Shader.new()
+		_masque_rond.code = "shader_type canvas_item;\nvoid fragment() {\n\tCOLOR = texture(TEXTURE, UV);\n\tCOLOR.a *= 1.0 - smoothstep(0.47, 0.5, length(UV - vec2(0.5)));\n}\n"
+	var m := ShaderMaterial.new()
+	m.shader = _masque_rond
+	return m
+
+## Couleurs complètes d'une fiche (compte : couleurs de l'API ; local : la
+## teinte sert de couleur 1).
+static func couleurs_de(f: Dictionary) -> Dictionary:
+	var couleurs: Dictionary = f.get("couleurs",{}).duplicate()
+	var teinte: Color = f.get("teinte",Color.WHITE) if f.get("teinte") is Color else Color.WHITE
+	for i in COULEURS.size():
+		if not couleurs.has(COULEURS[i]):
+			couleurs[COULEURS[i]] = "#"+teinte.to_html(false).to_upper() if i == 0 else "#FFFFFF"
+	return couleurs
+
+func est_selectionne(f: Dictionary) -> bool:
+	if Api.actif:
+		return f.get("id","") != "" and f.get("id","") == profil.get("id","")
+	return f.nom == profil.nom and f.classe == profil.classe
+
+func personnages_page() -> void:
+	var c := CatalogueArena.classe(profil.classe)
+	var scene := ScenePersonnage.new()
+	interface.add_child(scene)
+	placer(scene,520,100,1400,820)
+	scene.installer(c,couleurs_de(profil))
+
+	panneau_moderne(40,112,460,896)
+	etiquette("Mes personnages",70,128,300,56,36)
+	var total := "%d / %d" % [profils.size(),MAX_PERSONNAGES] if Api.actif else str(profils.size())
+	etiquette(total,350,134,120,46,22,OR).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var defilement := ScrollContainer.new()
+	defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	interface.add_child(defilement)
+	placer(defilement,60,196,420,712)
+	var liste := VBoxContainer.new()
+	liste.add_theme_constant_override("separation",10)
+	liste.custom_minimum_size.x = 404
+	defilement.add_child(liste)
+	for f in profils:
+		liste.add_child(_ligne_personnage(f))
+	bouton_moderne("+   Créer un personnage",ouvrir_creation,60,924,420,68,"pointille")
+
+	etiquette("ÎLOT DU "+c.nom.to_upper(),560,112,800,30,17,c.teinte.lightened(0.5))
+	etiquette(profil.nom if profil.nom else c.nom,560,140,900,70,56)
+	etiquette("%s   ·   ♥ %s PV" % [c.role,c.pv],560,208,900,36,22,Color("f1dcc8"))
+	bouton_moderne("Jouer",jouer_personnage,1600,920,280,78,"principal")
+	bouton_moderne("Sorts",ouvrir_sorts,1446,929,140,60)
+	bouton_moderne("Couleurs",modifier_couleurs,1286,929,146,60)
+	if Api.actif:
+		bouton_moderne("Supprimer",confirmer.bind("Supprimer définitivement %s ?" % profil.nom,supprimer_personnage),1132,929,140,60,"danger")
+
+func _ligne_personnage(f: Dictionary) -> Button:
+	var c := CatalogueArena.classe(f.classe)
+	var actif := est_selectionne(f)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(404,92)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.tooltip_text = "%s · %s" % [f.nom,c.nom]
+	var fond := style_moderne(Color(0.94,0.72,0.35,0.14) if actif else Color(1,1,1,0.03),Color("f0b85a") if actif else Color(1,1,1,0.06),14,2)
+	b.add_theme_stylebox_override("normal",fond)
+	b.add_theme_stylebox_override("focus",style_moderne(Color(0,0,0,0),OR,14,2))
+	var survol := fond.duplicate() as StyleBoxFlat
+	survol.bg_color = Color(1,1,1,0.08) if not actif else fond.bg_color
+	b.add_theme_stylebox_override("hover",survol)
+	b.add_theme_stylebox_override("pressed",survol)
+	b.pressed.connect(selectionner_profil.bind(f))
+	var portrait := TextureRect.new()
+	portrait.texture = c.portrait
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(portrait)
+	placer(portrait,12,8,76,76)
+	var nom := Label.new()
+	nom.text = f.nom
+	nom.add_theme_font_size_override("font_size",24)
+	nom.add_theme_color_override("font_color",TEXTE)
+	nom.clip_text = true
+	nom.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(nom)
+	placer(nom,104,12,286,36)
+	var classe_l := Label.new()
+	classe_l.text = c.nom
+	classe_l.add_theme_font_size_override("font_size",18)
+	classe_l.add_theme_color_override("font_color",Color("f0b85a"))
+	classe_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(classe_l)
+	placer(classe_l,104,48,286,28)
+	return b
+
+func selectionner_profil(f: Dictionary) -> void:
+	if Api.actif:
+		profil = f.duplicate(true)
+		Api.selectionner_personnage(profil.id)
+	else:
+		charger_profil(f)
+	afficher("Personnages")
+
+func jouer_personnage() -> void:
+	if not Api.actif:
+		sauver_profil()
+	afficher("Accueil")
+
+func ouvrir_sorts() -> void:
+	if not Api.actif:
+		sauver_profil()
+	afficher("Sorts")
+
+func ouvrir_creation() -> void:
+	if Api.actif and profils.size() >= MAX_PERSONNAGES:
+		_statut("Tu as atteint la limite de %d personnages." % MAX_PERSONNAGES)
+		return
+	preparer_creation("nouveau")
+	afficher("Création")
+
+func modifier_couleurs() -> void:
+	preparer_creation("couleurs")
+	afficher("Création")
+
+func preparer_creation(mode: String) -> void:
+	var classe: String = profil.classe if profil.classe in CatalogueArena.CLASSES else CatalogueArena.CLASSES[0]
+	var couleurs: Dictionary = couleurs_de(profil) if mode == "couleurs" else brouillon_personnage(classe).couleurs
+	creation = {"mode":mode,"classe":classe,"nom":profil.nom if mode == "couleurs" else "",
+		"couleurs":couleurs.duplicate(),"initiales":couleurs.duplicate(),"zone":0}
+
+func creation_page() -> void:
+	var c := CatalogueArena.classe(creation.classe)
+	var nouveau: bool = creation.mode == "nouveau"
+	if not profils.is_empty():
+		bouton_moderne("‹   Mes personnages",afficher.bind("Personnages"),40,108,280,54)
+	etiquette("Création de personnage" if nouveau else "Couleurs de %s" % creation.nom,340,108,900,54,30)
+
+	creation_scene = ScenePersonnage.new()
+	interface.add_child(creation_scene)
+	placer(creation_scene,500,160,960,740)
+	creation_scene.installer(c,creation.couleurs)
+	etiquette("↻  Glisser sur le personnage pour le faire tourner",500,168,960,30,16,Color("e2d3de")).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_panneau_couleurs()
+	_panneau_classe(c,nouveau)
+	if nouveau:
+		_tetes_de_classe()
+
+func _panneau_couleurs() -> void:
+	panneau_moderne(40,176,440,790)
+	etiquette("COULEURS",64,190,300,32,16,Color("b9a6b6"))
+	creation_zones.clear()
+	for i in COULEURS.size():
+		var b := Button.new()
+		interface.add_child(b)
+		placer(b,62,228+i*58,396,52)
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.pressed.connect(_choisir_zone.bind(i))
+		var pastille := ColorRect.new()
+		pastille.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(pastille)
+		placer(pastille,12,10,32,32)
+		var nom := Label.new()
+		nom.text = "%d · %s" % [i+1,ZONES[i]]
+		nom.add_theme_font_size_override("font_size",18)
+		nom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(nom)
+		placer(nom,58,0,220,52)
+		nom.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var hexa := Label.new()
+		hexa.add_theme_font_size_override("font_size",16)
+		hexa.add_theme_color_override("font_color",Color("b9a6b6"))
+		hexa.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		hexa.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hexa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(hexa)
+		placer(hexa,270,0,112,52)
+		creation_zones.append({"bouton":b,"pastille":pastille,"hexa":hexa})
+	creation_picker = ColorPicker.new()
+	creation_picker.edit_alpha = false
+	creation_picker.picker_shape = ColorPicker.SHAPE_HSV_RECTANGLE
+	creation_picker.presets_visible = false
+	creation_picker.sliders_visible = false
+	creation_picker.sampler_visible = false
+	creation_picker.color_modes_visible = false
+	creation_picker.can_add_swatches = false
+	creation_picker.hex_visible = true
+	creation_picker.add_theme_constant_override("sv_width",340)
+	creation_picker.add_theme_constant_override("sv_height",220)
+	creation_picker.add_theme_constant_override("h_width",30)
+	interface.add_child(creation_picker)
+	creation_picker.position = Vector2(64,528)
+	creation_picker.color_changed.connect(_couleur_modifiee)
+	bouton_moderne("Aléatoire",_couleur_aleatoire,62,898,190,52)
+	bouton_moderne("Réinitialiser",_reinitialiser_couleur,268,898,190,52)
+	_choisir_zone(creation.zone)
+
+func _choisir_zone(i: int) -> void:
+	creation.zone = i
+	for j in creation_zones.size():
+		var z: Dictionary = creation_zones[j]
+		var choisi := j == i
+		var s := style_moderne(Color(0.94,0.72,0.35,0.12) if choisi else Color(1,1,1,0.03),Color("f0b85a") if choisi else Color(1,1,1,0.06),12,2)
+		for etat in ["normal","hover","pressed","focus"]:
+			z.bouton.add_theme_stylebox_override(etat,s)
+		var couleur := Color.from_string(str(creation.couleurs[COULEURS[j]]),Color.WHITE)
+		z.pastille.color = couleur
+		z.hexa.text = str(creation.couleurs[COULEURS[j]])
+	creation_picker.color = Color.from_string(str(creation.couleurs[COULEURS[i]]),Color.WHITE)
+
+func _couleur_modifiee(couleur: Color) -> void:
+	var i: int = creation.zone
+	var hexa := "#"+couleur.to_html(false).to_upper()
+	creation.couleurs[COULEURS[i]] = hexa
+	creation_zones[i].pastille.color = couleur
+	creation_zones[i].hexa.text = hexa
+	if is_instance_valid(creation_scene):
+		creation_scene.appliquer_couleurs(creation.couleurs)
+
+func _couleur_aleatoire() -> void:
+	var couleur := Color.from_hsv(randf(),randf_range(0.35,1.0),randf_range(0.35,1.0))
+	creation_picker.color = couleur
+	_couleur_modifiee(couleur)
+
+func _reinitialiser_couleur() -> void:
+	var couleur := Color.from_string(str(creation.initiales[COULEURS[creation.zone]]),Color.WHITE)
+	creation_picker.color = couleur
+	_couleur_modifiee(couleur)
+
+func _panneau_classe(c: ClassePersonnage,nouveau: bool) -> void:
+	panneau_moderne(1480,176,400,790)
+	etiquette(c.nom,1504,190,352,56,40)
+	etiquette(c.role,1504,246,352,30,19,Color("f0b85a"))
+	etiquette("♥  %s PV" % c.pv,1504,276,352,30,19,Color("e2d3de"))
+	etiquette("SORTS DE CLASSE",1504,320,352,28,15,Color("b9a6b6"))
+	for i in mini(6,c.sorts.size()):
+		var s: Sort = c.sorts[i]
+		var y := 354+i*56
+		image_ui(s.icone,1504,y,46,46)
+		etiquette(s.nom,1562,y,240,46,19)
+		etiquette("%d PA" % s.cout_pa,1800,y,60,46,16,Color("8fd0ff")).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	etiquette("NOM DU PERSONNAGE",1504,700,352,28,15,Color("b9a6b6"))
+	if nouveau:
+		nom_edit = entree(interface,"3 à 20 caractères" if Api.actif else "Nom du personnage",creation.nom,288)
+		placer(nom_edit,1504,732,288,56)
+		nom_edit.max_length = 20 if Api.actif else 24
+		nom_edit.text_changed.connect(func(t): creation.nom = t)
+		nom_edit.text_submitted.connect(func(_t): valider_creation())
+		var de := bouton_moderne("🎲",_nom_aleatoire,1800,732,56,56)
+		de.tooltip_text = "Nom au hasard"
+		bouton_moderne("Créer le personnage",valider_creation,1504,868,352,76,"principal")
+	else:
+		etiquette(creation.nom,1504,732,352,56,26)
+		bouton_moderne("Annuler",afficher.bind("Personnages"),1504,868,140,76)
+		bouton_moderne("Enregistrer",valider_creation,1656,868,200,76,"principal")
+
+func _nom_aleatoire() -> void:
+	creation.nom = NOMS_ALEATOIRES.pick_random()
+	if is_instance_valid(nom_edit):
+		nom_edit.text = creation.nom
+
+func _tetes_de_classe() -> void:
+	var ids := CatalogueArena.CLASSES
+	var largeur := ids.size()*96+(ids.size()-1)*22+48
+	var x0 := 980-largeur/2
+	panneau_moderne(x0,902,largeur,116)
+	for i in ids.size():
+		var c := CatalogueArena.classe(ids[i])
+		var choisi: bool = ids[i] == creation.classe
+		var t := 76 if choisi else 64
+		var x := x0+24+i*118+(96-t)/2
+		var y := 912+(76-t)/2
+		var anneau := Panel.new()
+		interface.add_child(anneau)
+		placer(anneau,x-4,y-4,t+8,t+8)
+		var bord := style_moderne(Color("160b19"),Color("f0b85a") if choisi else Color(1,1,1,0.25),(t+8)/2,4 if choisi else 2)
+		if choisi:
+			bord.shadow_color = Color(0.94,0.72,0.35,0.5)
+			bord.shadow_size = 14
+		anneau.add_theme_stylebox_override("panel",bord)
+		anneau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tete := image_ui(c.portrait,x,y,t,t)
+		tete.stretch_mode = TextureRect.STRETCH_SCALE
+		tete.material = masque_rond()
+		var nom := etiquette(c.nom,x0+24+i*118-12,992,120,24,16,Color("f0b85a") if choisi else Color("e2d3de"))
+		nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var b := bouton(interface,"",_choisir_classe.bind(ids[i]),96,96)
+		placer(b,x0+24+i*118,906,96,108)
+		b.flat = true
+		b.tooltip_text = "%s · %s" % [c.nom,c.role]
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+func _choisir_classe(id: String) -> void:
+	if id == creation.classe:
+		return
+	creation.classe = id
+	afficher("Création")
+
+func valider_creation() -> void:
+	if creation.mode == "couleurs":
+		await _enregistrer_couleurs()
+		return
+	var nom := str(creation.nom).strip_edges()
+	var teinte := Color.from_string(str(creation.couleurs.color_1),Color.WHITE)
+	if Api.actif:
+		if nom.length() < 3:
+			_statut("Choisis un nom de 3 à 20 caractères.")
+			return
+		var ancien := profil
+		profil = brouillon_personnage(creation.classe)
+		profil.nom = nom
+		profil.couleurs = creation.couleurs.duplicate()
+		profil.teinte = teinte
+		# Crée, sélectionne puis revient sur Mes personnages si l'API accepte.
+		await enregistrer_compte()
+		if not profil.get("id",""):
+			profil = ancien
+		return
+	if nom.is_empty():
+		_statut("Choisis un nom.")
+		return
+	for f in profils:
+		if f.nom == nom and f.classe == creation.classe:
+			_statut("Tu as déjà un personnage nommé %s." % nom)
+			return
+	profil = {"nom":nom,"classe":creation.classe,"communs":CatalogueArena.COMMUNS.slice(0,4),
+		"teinte":teinte,"couleurs":creation.couleurs.duplicate()}
+	sauver_profil()
+	_statut("Personnage créé.")
+	afficher("Personnages")
+
+func _enregistrer_couleurs() -> void:
+	var couleurs: Dictionary = creation.couleurs.duplicate()
+	if Api.actif:
+		var r: Dictionary = await Api.modifier_personnage(profil.id,{"colors":couleurs})
+		if not r.ok:
+			_statut(Api.message(r))
+			return
+		_remplacer_profil(r.data)
+	else:
+		profil.couleurs = couleurs
+		profil.teinte = Color.from_string(str(couleurs.color_1),Color.WHITE)
+		sauver_profil()
+	_statut("Couleurs enregistrées.")
+	afficher("Personnages")

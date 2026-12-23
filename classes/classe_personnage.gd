@@ -17,6 +17,14 @@ extends DefinitionCombattant
 @export var hauteur_camera := 1.18
 @export var lumiere := Color("#ffeacb")
 @export var rayon_ombre := 0.62
+## Îlot flottant des écrans Personnages et Création (v0.6.4). Sans scène,
+## un îlot générique aux couleurs de la classe le remplace. Un Marker3D
+## nommé « Emplacement » dans la scène indique où poser le personnage.
+@export_group("Îlot")
+@export var scene_ilot: PackedScene
+@export var taille_ilot := 1.0
+@export var position_ilot := Vector3.ZERO
+@export var rotation_ilot := Vector3.ZERO
 @export_group("Combat")
 @export var taille_combat := 1.0
 @export var position_combat := Vector3.ZERO
@@ -43,6 +51,21 @@ func modele(menu: bool) -> Node3D:
 	pivot.scale = Vector3.ONE * (taille_menu if menu else taille_combat)
 	pivot.position = position_menu if menu else position_combat
 	pivot.rotation_degrees = rotation_menu if menu else rotation_combat
+	return pivot
+
+## Îlot 3D de la classe, ou null si aucune scène valide n'est renseignée.
+func ilot() -> Node3D:
+	if not scene_ilot or not scene_ilot.can_instantiate():
+		return null
+	var enfant := scene_ilot.instantiate()
+	if not enfant is Node3D:
+		enfant.free()
+		return null
+	var pivot := Node3D.new()
+	pivot.add_child(enfant)
+	pivot.scale = Vector3.ONE * taille_ilot
+	pivot.position = position_ilot
+	pivot.rotation_degrees = rotation_ilot
 	return pivot
 
 func creer_vue() -> EntiteVue:

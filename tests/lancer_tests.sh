@@ -67,6 +67,12 @@ code=$?
 grep -E "^(PASS|FAIL) " "$TMP/comptes.log" | sed 's/^/    /'
 grep -q "COMPTES : OK" "$TMP/comptes.log" && [ $code -eq 0 ]; resultat "comptes_logique" $?
 
+echo "== Écrans Personnages et Création (v0.6.4, profils locaux)"
+XDG_DATA_HOME="$TMP/donnees_personnages" timeout 600 "$GODOT" --headless --path . res://tests/personnages_test.tscn -- --sans-compte > "$TMP/personnages.log" 2>&1
+code=$?
+grep -E "^(PASS|FAIL) " "$TMP/personnages.log" | sed 's/^/    /'
+grep -q "PERSONNAGES : OK" "$TMP/personnages.log" && [ $code -eq 0 ]; resultat "personnages_test (local)" $?
+
 echo "== ENet : duel joueur contre joueur (existant)"
 D="$TMP/duel"; mkdir -p "$D"
 serveur "$D/serveur.log"
@@ -112,14 +118,16 @@ grep -q "PASS REPRISE" "$R/reprise.log"; resultat "reprise automatique après re
 attendre_fichier "$R/retour_vu" 10; resultat "retour signalé à l'hôte" $?
 kill -9 $HOTE 2>/dev/null; kill $SERVEUR 2>/dev/null; wait $SERVEUR 2>/dev/null
 
-echo "== ENet : coupure réseau (processus gelé 12 s) et reconnexion automatique"
+echo "== ENet : coupure réseau (processus gelé 20 s) et reconnexion automatique"
 C="$TMP/coupure"; mkdir -p "$C"
 serveur "$C/serveur.log"
 client reconnexion_test "$C/hote.log" --mode=hote "--dossier=$C"; HOTE=$DERNIER
 sleep 1
 client reconnexion_test "$C/coupure.log" --mode=coupure "--dossier=$C"; COUPE=$DERNIER
 attendre_fichier "$C/combat_coupure" 60; resultat "combat lancé" $?
-kill -STOP $COUPE; sleep 12; kill -CONT $COUPE
+# 20 s et non 12 : ENet ne vérifie le délai maximal (8 s) qu’à chaque renvoi, dont
+# l’intervalle double ; selon le RTT mesuré, une coupure de 12 s pouvait passer inaperçue.
+kill -STOP $COUPE; sleep 20; kill -CONT $COUPE
 wait $COUPE
 grep -q "PASS RECONNEXION" "$C/coupure.log"; resultat "reconnexion automatique (tentatives toutes les 3 s)" $?
 grep -q "ETAT reconnexion" "$C/coupure.log"; resultat "bandeau de reconnexion affiché" $?

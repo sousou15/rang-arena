@@ -1,5 +1,25 @@
 # Vérifications du prototype
 
+## 0.6.4 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.3 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `personnages_test.tscn` sans compte | aucun personnage → création ; création de deux personnages locaux ; choix de classe ; dé ; doublon nom + classe refusé ; sélection sans changement de classe ; mode couleurs ; Réinitialiser ; couleurs relues dans `personnages.json` | 12/12 OK |
+| `personnages_test.tscn` avec l'API (joueur7) | création Flambeur puis Siphon via l'API, sélection, couleurs enregistrées dans l'API, suppression des personnages de test | 7/7 OK |
+| `lancer_tests.sh` | règles, logique serveur, comptes simulés, écrans Personnages, duel, IA, salon 4 clients, kill -9 + reprise, gel + reconnexion, ancienne version | OK |
+| `e2e_comptes.sh` | blocs 0.6 et 0.6.3 + écrans Personnages et Création de joueur7 | 17/17 OK |
+
+Test « processus gelé » : le gel passe de 12 à 20 s. ENet ne vérifie le délai maximal (8 s)
+qu'à chaque renvoi d'un paquet, et l'intervalle entre renvois double ; selon le RTT mesuré,
+un gel de 12 s pouvait se terminer avant la vérification suivante. La 0.6.3 passait par
+hasard de timing ; avec 20 s la coupure est toujours détectée.
+
+Captures vérifiées sous Xvfb : Mes personnages (compte et local), création (vide, Farba,
+Siphon), modification des couleurs.
+
+Non testés ici : Windows, Docker, salon à 10 clients (échec connu de l'environnement à 2 cœurs).
+
+
 ## 0.6.3 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.3 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |

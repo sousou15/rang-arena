@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.3
+# Rang Arena — prototype 0.6.4
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,26 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.6.4 — personnages et création façon Dofus
+
+Aucun changement réseau ni backend : le protocole reste **8** et l'API **0.6.3** convient.
+
+- **Mes personnages** (onglet Personnages) : la liste de tes personnages à gauche, et à droite
+  la scène — rideau de théâtre fermé, projecteur et **îlot flottant** de la classe avec le
+  personnage dessus. Boutons Jouer, Sorts, Couleurs et Supprimer (compte). Sans personnage,
+  l'onglet ouvre directement la création. Le compteur suit la limite du compte (10).
+- **Création** : les classes en bas (têtes rondes), le personnage au centre, ses six sorts et
+  son nom à droite (le dé propose un nom). Éditeur de couleur complet à gauche : 5 zones,
+  carré saturation/luminosité, teinte et code HEX, Aléatoire, Réinitialiser, aperçu en direct.
+  Le même écran sert à **modifier les couleurs** d'un personnage existant (classe et nom fixes).
+- La classe d'un personnage existant **ne change plus** quand on clique une autre classe,
+  y compris en mode sans compte (avant, le personnage local changeait de classe en gardant
+  son nom).
+- **Îlots 3D** : nouveau groupe « Îlot » dans `classe.tres` (voir Modèles 3D). Tant qu'une
+  classe n'a pas son modèle d'îlot, un îlot générique 3D teinté aux couleurs de la classe
+  s'affiche. Le rideau est une image provisoire (`ui/rang/scene/rideau.webp`), remplaçable.
+- Glisser à la souris sur la scène fait tourner l'îlot et le personnage.
 
 ## Mise à jour 0.6.3 — amis, présence et invitations
 
@@ -183,6 +203,8 @@ Ce prototype n'est pas durci pour une exposition publique et n'a pas été test�
 | Portraits | Champ `portrait` de la classe |
 | Plan 21 × 21, A/B placement, # obstacle, . sol | `donnees/grand_theatre.tres` |
 | Fond peint | `assets/theatre.png` |
+| Rideau des écrans Personnages et Création | `ui/rang/scene/rideau.webp` |
+| Îlot de classe (modèle 3D) | Champ `scene_ilot` de la classe |
 | Plateforme et obstacles 3D | `vue/decor.gd`, `vue/plateau.gd` |
 | Animation / son de réception | `vue/entite_vue.gd` |
 | Réseau et salons | `arena/reseau.gd` |
@@ -196,7 +218,20 @@ Dans illustrations, portrait.webp est la carte de sélection, miniature.webp ser
 
 Pour le Lieur, dépose le GLB dans personnages/lieur/modeles puis glisse-le dans le champ Scene de classe.tres. Utilise une racine Node3D simple avec un AnimationPlayer descendant. Une scène .tscn peut également assembler le modèle et des bibliothèques d’animations externes. Le dossier animations sert au rangement, les clips doivent être reliés au lecteur. Place les pieds à Y=0, face à +Z. Règle séparément taille, rotation en degrés et position dans les groupes Accueil et Combat.
 
-Le menu cherche idle_classe, puis idle_combat, puis laisse la pose statique. Glisse la souris sur le modèle pour le tourner. Sans modèle, une illustration apparaît sur le socle et un mannequin coloré sert en combat. La sélection conserve les portraits.
+Le menu cherche idle_classe, puis idle_combat, puis laisse la pose statique. Glisse la souris sur le modèle pour le tourner. Sans modèle, une illustration apparaît sur le socle (accueil) ou sur l'îlot (Personnages, Création) et un mannequin coloré sert en combat.
+
+**Couleurs du personnage sur le modèle** : nomme les matériaux du GLB `couleur_1` à
+`couleur_5` ; les écrans Personnages et Création leur appliquent les couleurs du personnage
+(aperçu en direct). Un modèle sans ces matériaux s'affiche tel quel.
+
+**Îlots (0.6.4)** : dépose le modèle dans `personnages/<id>/modeles/` puis glisse-le dans le
+champ **Scene Ilot** (groupe « Îlot ») de `classe.tres`. Racine Node3D, dessus de l'îlot à
+Y=0, avec un `Marker3D` nommé **Emplacement** là où le personnage se tient (sinon il est posé
+à l'origine). Règle Taille Ilot, Position Ilot et Rotation Ilot. Si la scène contient un
+AnimationPlayer, sa première animation est jouée en boucle (eau, particules…). Sans scène,
+l'îlot générique (`ui/rang/scene/ilot_generique.gd`) le remplace. Le rideau et le plancher
+sont l'image `ui/rang/scene/rideau.webp` ; le projecteur, la lueur et l'ombre de l'îlot sont
+dessinés par `ui/rang/scene/scene_personnage.gd`.
 
 Le personnage fournit les clips compatibles avec son squelette. Renseigne marche, idle_combat, reaction (hit), mort, victoire, vitesse et sons sur la classe. Les sorts choisissent attack_horizontal, cast_pull, cast_buff, run, cast_one_hand, cast_two_hands ou cast_throw. Si le geste manque, le lecteur essaie lancer_defaut puis une impulsion visuelle. Pour une bibliothèque nommée, indique le nom complet bibliothèque/clip. Les effets et sons restent facultatifs.
 

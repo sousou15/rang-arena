@@ -106,6 +106,13 @@ wait $LOBBY; c=$?
 grep -q "PASS COUPURE_DISCRETE" "$TMP/lobby.log"; resultat "coupure au menu : indicateur discret, pas de bandeau" $?
 grep -q "PASS LOBBY_RETABLI" "$TMP/lobby.log" && [ $c -eq 0 ]; resultat "reconnexion automatique avec un nouveau ticket" $?
 
+echo "== Écrans Personnages et Création de joueur7 (v0.6.4)"
+XDG_DATA_HOME="$TMP/donnees_personnages" timeout 300 "$GODOT" --headless --path . res://tests/personnages_test.tscn -- "--api=$API_URL" --email=joueur7@rang.test > "$TMP/personnages.log" 2>&1
+code=$?
+grep -E "^(PASS|FAIL) " "$TMP/personnages.log" | sed 's/^/    /'
+grep -q "PERSONNAGES : OK" "$TMP/personnages.log" && [ $code -eq 0 ]
+resultat "création, sélection, couleurs et suppression via l'API" $?
+
 ls "$TMP/serveur/attente" 2>/dev/null | grep -q . && echo "  (résultats encore en attente côté serveur)"
 kill $SERVEUR 2>/dev/null
 echo
