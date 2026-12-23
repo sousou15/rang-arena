@@ -1,5 +1,19 @@
 # Vérifications du prototype
 
+## 0.6.5.1 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.3 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `interactions_test.tscn` sans compte | blocs 0.6.5 + fenêtre moderne (panneau arrondi, bordure fine) ; adversaire : une carte par classe + aléatoire ; « Choisir un personnage » : une ligne par personnage, Échap ferme sans rejoindre ; invitation d'ami moderne ; bouton Quitter rouge discret | 45/45 OK |
+| `interactions_test.tscn` avec l'API (joueur8) | inchangé | 8/8 OK |
+| `lancer_tests.sh` | inchangé | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` | inchangé (dont invitation reçue et salon rejoint) | 18/18, BOUT EN BOUT : OK |
+| `reprise_ui.sh` | inchangé | OK |
+
+Captures vérifiées sous Xvfb : adversaire d'entraînement, « Quitter sans enregistrer ? »,
+choix du personnage pour rejoindre un ami, invitation d'ami, confirmation avant de quitter.
+
+
 ## 0.6.5 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.3 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |

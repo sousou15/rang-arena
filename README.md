@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.5
+# Rang Arena — prototype 0.6.5.1
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,25 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.6.5.1 — fenêtres au style moderne
+
+Aucun changement réseau ni backend : le protocole reste **8**, un client 0.6.5 et un client
+0.6.5.1 jouent ensemble.
+
+- Toutes les fenêtres du menu prennent le style de l'accueil et de la création : panneau
+  sombre translucide, coins arrondis, bordure dorée fine, filet lumineux, titre et détail
+  sobres, boutons plats. L'action dangereuse (Quitter, Supprimer, quitter sans enregistrer)
+  est en rouge discret.
+  - Confirmations : « Quitter sans enregistrer ? », quitter le jeu, supprimer un personnage.
+  - Adversaire d'entraînement : cartes de classe arrondies qui s'éclaircissent, se soulèvent
+    et prennent une bordure dorée au survol.
+  - « Choisir un personnage » (rejoindre un ami) : mêmes lignes que Mes personnages.
+  - Invitation reçue d'un ami : popup moderne, temps restant en fine barre dorée.
+- Style partagé dans `ui/commun/style_moderne.gd` (`StyleModerne`), réutilisable hors du menu.
+- Fonctionnement inchangé : Échap, Rester, Quitter, chargement dans les boutons.
+- Gardent l'ancien style pour l'instant : la fiche Caractéristiques (aussi utilisée en combat)
+  et les pages Salons, Sorts, Paramètres, Historique et Connexion.
 
 ## Mise à jour 0.6.5 — interactions du menu et nouvel accueil
 

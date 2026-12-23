@@ -115,7 +115,7 @@ func afficher(nom: String,force := false) -> void:
 	if not force and nom != onglet and modifications_non_enregistrees():
 		confirmer("Quitter sans enregistrer ?\nTes modifications seront perdues.",func():
 			abandonner_modifications()
-			afficher(nom,true),"Quitter","","Rester")
+			afficher(nom,true),"Quitter","","Rester","danger")
 		return
 	if nom == "Sorts" and onglet != "Sorts":
 		sorts_initiaux = profil.get("communs",[]).duplicate()
@@ -381,17 +381,11 @@ func _icone_entete(b: Button,nom: String) -> void:
 		b.modulate = Color(1,1,1,0.45)
 
 func confirmer_quitter() -> void:
-	confirmer("Quitter Rang Arena ?",get_tree().quit,"Quitter")
-
-static var _police_grasse: FontVariation
+	confirmer("Quitter Rang Arena ?",get_tree().quit,"Quitter","","Annuler","danger")
 
 ## Police par défaut, en gras (l'en-tête et l'accueil modernes).
 func police_grasse() -> Font:
-	if _police_grasse == null:
-		_police_grasse = FontVariation.new()
-		_police_grasse.base_font = ThemeDB.fallback_font
-		_police_grasse.variation_embolden = 0.7
-	return _police_grasse
+	return StyleModerne.police_grasse()
 
 ## Accueil (v0.6.5, option A) : personnage sur son podium à gauche, sous un
 ## faisceau de lumière ; à droite, le panneau « Jouer ».
@@ -840,41 +834,82 @@ func choisir_adversaire() -> void:
 	_dans_fenetre(_fenetre_adversaire)
 
 func _fenetre_adversaire() -> void:
-	var voile := ColorRect.new()
-	voile.color = Color(0.05,0.02,0.07,0.7)
-	voile.mouse_filter = Control.MOUSE_FILTER_STOP
-	interface.add_child(voile)
-	placer(voile,0,0,1920,1080)
 	var ids := CatalogueArena.CLASSES
 	var par_ligne := mini(6,ids.size()+1)
 	var lignes := ceili(float(ids.size()+1)/par_ligne)
-	var largeur := 60+par_ligne*230
-	var hauteur := 290+lignes*290
-	var x0 := (1920-largeur)/2
-	var y0 := maxi(100,(1080-hauteur)/2)
-	plaque(x0,y0,largeur,hauteur,true)
-	titre("Adversaire d’entraînement",x0,y0+40,largeur,80,50,OR)
+	var largeur := 80+par_ligne*200+(par_ligne-1)*20
+	var hauteur := 150+lignes*270+(lignes-1)*20+100
+	var o := fenetre(largeur,hauteur,"Adversaire d’entraînement","Choisis la classe de ton adversaire")
 	for i in ids.size()+1:
-		var x := x0+40+(i%par_ligne)*230
-		var y := y0+140+(i/par_ligne)*290
-		var fond := style(Color("2a1223"),14)
-		fond.set_border_width_all(3)
-		plaque(x,y,210,270).add_theme_stylebox_override("panel",fond)
-		if i < ids.size():
-			var c := CatalogueArena.classe(ids[i])
-			var pic := image_ui(c.portrait_selection if c.portrait_selection else c.portrait,x+6,y+6,198,200)
-			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			titre(c.nom,x,y+208,210,56,30,OR)
-		else:
-			titre("?",x,y+20,210,170,120,OR)
-			titre("Aléatoire",x,y+208,210,56,30,OR)
+		var x: float = o.x+40+(i%par_ligne)*220
+		var y: float = o.y+140+(i/par_ligne)*290
 		var cle: String = ids[i] if i < ids.size() else "aleatoire"
-		var b := bouton(interface,"",func(): fermer_fenetre(); lancer("entrainement","",{"classe_ennemie":cle}),210,270)
-		b.position = Vector2(x,y)
-		b.flat = true
-		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.add_theme_stylebox_override("hover",style(Color(1,0.8,0.4,0.11)))
-	action("Annuler",fermer_fenetre,x0+largeur/2-170,y0+hauteur-110,340,76)
+		var c: ClassePersonnage = CatalogueArena.classe(ids[i]) if i < ids.size() else null
+		_carte_adversaire(c,cle,x,y)
+	bouton_moderne("Annuler",fermer_fenetre,o.x+largeur/2.0-135,o.y+hauteur-84,270,60).name = "Annuler"
+
+## Carte de classe arrondie ; au survol elle s'éclaircit, se soulève et prend
+## une bordure dorée.
+func _carte_adversaire(c: ClassePersonnage,cle: String,x: float,y: float) -> void:
+	var carte := Panel.new()
+	carte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	carte.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	carte.add_theme_stylebox_override("panel",StyleModerne.boite(Color("24132a"),Color(0,0,0,0),16,0))
+	interface.add_child(carte)
+	placer(carte,x,y,200,270)
+	if c:
+		var portrait := TextureRect.new()
+		portrait.texture = c.portrait_selection if c.portrait_selection else c.portrait
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		carte.add_child(portrait)
+		placer(portrait,0,0,200,206)
+	else:
+		var point := Label.new()
+		point.text = "?"
+		point.add_theme_font_override("font",police_grasse())
+		point.add_theme_font_size_override("font_size",110)
+		point.add_theme_color_override("font_color",StyleModerne.OR)
+		point.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		point.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		point.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		carte.add_child(point)
+		placer(point,0,0,200,206)
+	var nom := Label.new()
+	nom.text = c.nom if c else "Aléatoire"
+	nom.add_theme_font_override("font",police_grasse())
+	nom.add_theme_font_size_override("font_size",22)
+	nom.add_theme_color_override("font_color",StyleModerne.TEXTE)
+	nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nom.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	carte.add_child(nom)
+	placer(nom,0,206,200,64)
+	var b := bouton(interface,"",func(): fermer_fenetre(); lancer("entrainement","",{"classe_ennemie":cle}),200,270)
+	placer(b,x,y,200,270)
+	b.name = "Adversaire_"+cle
+	b.tooltip_text = (c.nom+" · "+c.role) if c else "Classe tirée au hasard"
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.focus_mode = Control.FOCUS_NONE
+	var bord := StyleModerne.boite(Color(0,0,0,0),Color(1,1,1,0.14),16,1)
+	var survol := StyleModerne.boite(Color(1,0.86,0.6,0.06),Color(0.94,0.72,0.35,0.85),16,2)
+	survol.shadow_color = Color(0.94,0.72,0.35,0.3)
+	survol.shadow_size = 22
+	for etat in ["normal","focus","disabled"]:
+		b.add_theme_stylebox_override(etat,bord)
+	b.add_theme_stylebox_override("hover",survol)
+	b.add_theme_stylebox_override("pressed",survol)
+	b.mouse_entered.connect(func():
+		var t := b.create_tween().set_parallel()
+		t.tween_property(b,"position:y",y-4,0.18)
+		t.tween_property(carte,"position:y",y-4,0.18)
+		t.tween_property(carte,"modulate",Color(1.12,1.12,1.12),0.18))
+	b.mouse_exited.connect(func():
+		var t := b.create_tween().set_parallel()
+		t.tween_property(b,"position:y",y,0.18)
+		t.tween_property(carte,"position:y",y,0.18)
+		t.tween_property(carte,"modulate",Color.WHITE,0.18))
 
 func lire_profils() -> void:
 	if FileAccess.file_exists(SAUVEGARDE):
@@ -1463,29 +1498,45 @@ func fermer_fenetre() -> void:
 		fenetre_ouverte.queue_free()
 	fenetre_ouverte = null
 
-## Fenêtre par-dessus la page courante (voile, plaque, titre), à appeler
-## depuis _dans_fenetre.
-func fenetre(largeur: int,hauteur: int,intitule: String) -> Vector2:
+## Fenêtre moderne (v0.6.5.1) par-dessus la page courante : voile, panneau
+## sombre à bordure dorée fine, filet lumineux, titre. À appeler depuis
+## _dans_fenetre ; rend le coin haut gauche du panneau.
+func fenetre(largeur: int,hauteur: int,intitule: String,detail := "") -> Vector2:
 	var voile := ColorRect.new()
-	voile.color = Color(0.05,0.02,0.07,0.7)
+	voile.color = Color(0.03,0.01,0.04,0.72)
 	voile.mouse_filter = Control.MOUSE_FILTER_STOP
 	interface.add_child(voile)
 	placer(voile,0,0,1920,1080)
 	var origine := Vector2((1920-largeur)/2,(1080-hauteur)/2)
-	plaque(origine.x,origine.y,largeur,hauteur,true)
-	titre(intitule,origine.x,origine.y+38,largeur,80,46,OR)
+	var cadre := Panel.new()
+	cadre.name = "Cadre"
+	cadre.mouse_filter = Control.MOUSE_FILTER_STOP
+	cadre.add_theme_stylebox_override("panel",StyleModerne.panneau_fenetre())
+	interface.add_child(cadre)
+	placer(cadre,origine.x,origine.y,largeur,hauteur)
+	StyleModerne.filet_lumineux(cadre,largeur-80,40)
+	var t := etiquette(intitule,origine.x+40,origine.y+34,largeur-80,46,32,StyleModerne.TEXTE)
+	t.name = "Titre"
+	t.add_theme_font_override("font",police_grasse())
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if detail:
+		var d := etiquette(detail,origine.x+40,origine.y+86,largeur-80,30,19,StyleModerne.TEXTE_DOUX)
+		d.name = "Detail"
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return origine
 
-## Confirmation. Avec un texte d'attente, la fenêtre reste ouverte pendant
-## l'opération (bouton en chargement), puis se ferme.
-func confirmer(texte_question: String,suite: Callable,oui := "Confirmer",attente := "",non := "Annuler") -> void:
+## Confirmation. La première ligne de la question sert de titre, la suite de
+## détail. Avec un texte d'attente, la fenêtre reste ouverte pendant
+## l'opération (bouton en chargement), puis se ferme. genre : principal ou
+## danger (Quitter, Supprimer).
+func confirmer(texte_question: String,suite: Callable,oui := "Confirmer",attente := "",non := "Annuler",genre := "principal") -> void:
+	var lignes := texte_question.split("\n",true,1)
 	_dans_fenetre(func():
-		var o := fenetre(820,400,"Confirmation")
-		var question := titre(texte_question,o.x+40,o.y+130,740,120,30)
-		question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		question.clip_text = false
-		action(non,fermer_fenetre,o.x+70,o.y+270,320,80).name = "Annuler"
-		action(oui,_valider_confirmation.bind(suite,attente),o.x+430,o.y+270,320,80,true).name = "Confirmer")
+		var detail: String = lignes[1] if lignes.size() > 1 else ""
+		var hauteur := 250 if detail else 210
+		var o := fenetre(640,hauteur,lignes[0],detail)
+		bouton_moderne(non,fermer_fenetre,o.x+40,o.y+hauteur-90,270,60).name = "Annuler"
+		bouton_moderne(oui,_valider_confirmation.bind(suite,attente),o.x+330,o.y+hauteur-90,270,60,genre).name = "Confirmer")
 
 func _valider_confirmation(suite: Callable,attente: String) -> void:
 	var calque := fenetre_ouverte
@@ -1674,14 +1725,17 @@ func rejoindre_invitation(code: String) -> void:
 		lancer("rejoindre",code)
 		return
 	_dans_fenetre(func():
-		var o := fenetre(760,170+mini(profils.size(),6)*86,"Choisir un personnage")
-		for i in mini(profils.size(),6):
+		var n := mini(profils.size(),6)
+		var o := fenetre(500,150+n*102+96,"Choisir un personnage","Avec qui rejoins-tu ton ami ?")
+		for i in n:
 			var f: Dictionary = profils[i]
-			var classe := CatalogueArena.classe(f.classe)
-			action(f.nom+"  ·  "+(classe.nom if classe else f.classe),func():
+			var ligne := _ligne_personnage(f,func():
 				fermer_fenetre()
 				charger_profil(f)
-				lancer("rejoindre",code),o.x+80,o.y+130+i*86,600,72,f.get("id","")==profil.get("id","")))
+				lancer("rejoindre",code))
+			interface.add_child(ligne)
+			placer(ligne,o.x+48,o.y+140+i*102,404,92)
+		bouton_moderne("Annuler",fermer_fenetre,o.x+115,o.y+150+n*102+18,270,60).name = "Annuler")
 
 # --- Personnages et création façon Dofus 3 (v0.6.4) ---------------------------
 
@@ -1733,30 +1787,7 @@ func etiquette(t: String,x,y,w,h,taille: int,couleur := TEXTE) -> Label:
 func bouton_moderne(t: String,cb: Callable,x,y,w,h,genre := "secondaire") -> Button:
 	var b := bouton(interface,t,cb,w,h)
 	placer(b,x,y,w,h)
-	b.add_theme_font_size_override("font_size",26 if genre == "principal" else 21)
-	var fonds := {
-		"principal": [Color("c42f9c"),Color("dd4bb6"),Color("e98ad0")],
-		"secondaire": [Color("1c0f20e6"),Color("2c1a31f0"),Color(1,1,1,0.2)],
-		"danger": [Color("1c0f20e6"),Color("3a141cf0"),Color(1,0.47,0.47,0.4)],
-		"pointille": [Color(0,0,0,0),Color(0.94,0.72,0.35,0.1),Color(0.94,0.72,0.35,0.6)],
-	}
-	var f: Array = fonds[genre]
-	for etat in ["normal","hover","pressed","focus","disabled"]:
-		var s := style_moderne(f[1] if etat in ["hover","pressed"] else f[0],f[2],14,2 if genre == "pointille" else 1)
-		if etat == "focus":
-			s.border_color = OR
-		if etat == "disabled":
-			s.bg_color = Color(f[0],0.4)
-		b.add_theme_stylebox_override(etat,s)
-	var texte_couleur := TEXTE
-	if genre == "danger":
-		texte_couleur = Color("ffaaaa")
-	elif genre == "pointille":
-		texte_couleur = Color("f0b85a")
-	elif genre == "principal":
-		texte_couleur = Color.WHITE
-	for cle in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		b.add_theme_color_override(cle,texte_couleur)
+	StyleModerne.bouton(b,genre)
 	return b
 
 ## Portrait rond (têtes de classe, liste des personnages).
@@ -1813,10 +1844,12 @@ func personnages_page() -> void:
 	bouton_moderne("Sorts",ouvrir_sorts,1446,929,140,60)
 	bouton_moderne("Couleurs",modifier_couleurs,1286,929,146,60)
 	if Api.actif:
-		bouton_moderne("Supprimer",confirmer.bind("Supprimer définitivement %s ?" % profil.nom,supprimer_personnage,
-			"Supprimer","Suppression…"),1132,929,140,60,"danger")
+		bouton_moderne("Supprimer",confirmer.bind("Supprimer %s ?\nCette action est définitive." % profil.nom,supprimer_personnage,
+			"Supprimer","Suppression…","Annuler","danger"),1132,929,140,60,"danger")
 
-func _ligne_personnage(f: Dictionary) -> Button:
+## Ligne de la liste des personnages ; cb remplace la sélection (fenêtre
+## « Choisir un personnage » d'une invitation).
+func _ligne_personnage(f: Dictionary,cb := Callable()) -> Button:
 	var c := CatalogueArena.classe(f.classe)
 	var actif := est_selectionne(f)
 	var b := Button.new()
@@ -1830,7 +1863,7 @@ func _ligne_personnage(f: Dictionary) -> Button:
 	survol.bg_color = Color(1,1,1,0.08) if not actif else fond.bg_color
 	b.add_theme_stylebox_override("hover",survol)
 	b.add_theme_stylebox_override("pressed",survol)
-	b.pressed.connect(selectionner_profil.bind(f))
+	b.pressed.connect(cb if cb.is_valid() else selectionner_profil.bind(f))
 	var portrait := TextureRect.new()
 	portrait.texture = c.portrait
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

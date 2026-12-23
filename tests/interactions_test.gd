@@ -47,6 +47,7 @@ func _ready() -> void:
 	await accueil_et_entete()
 	await creation_et_echap()
 	await sorts()
+	await fenetres_modernes()
 	await quitter_le_jeu()
 	print("INTERACTIONS : OK" if echecs == 0 else "INTERACTIONS : %d échec(s)" % echecs)
 	get_tree().quit(1 if echecs else 0)
@@ -161,9 +162,48 @@ func sorts() -> void:
 	afficher("Accueil")
 	verifier(onglet == "Accueil", "sorts intacts : départ sans confirmation")
 
+## Fenêtres au style moderne (v0.6.5.1) : panneau arrondi à bordure fine,
+## boutons plats, action dangereuse en rouge discret.
+func fenetres_modernes() -> void:
+	afficher("Accueil")
+	choisir_adversaire()
+	var cadre: Panel = fenetre_ouverte.get_node_or_null("Cadre")
+	var boite := cadre.get_theme_stylebox("panel") as StyleBoxFlat if cadre else null
+	verifier(boite != null and boite.corner_radius_top_left == 20 and boite.border_width_top == 1, "fenêtre : panneau moderne arrondi")
+	var cartes := fenetre_ouverte.find_children("Adversaire_*", "Button", false, false)
+	verifier(cartes.size() == CatalogueArena.CLASSES.size() + 1, "adversaire : une carte par classe + aléatoire")
+	await capture("fenetre_adversaire", 0.5)
+	fermer_fenetre()
+
+	var profils_avant := profils.duplicate(true)
+	var profil_avant := profil.duplicate(true)
+	profils = [profil.duplicate(true), {"nom":"Mordane","classe":"farba","communs":CatalogueArena.COMMUNS.slice(0,4),"teinte":Color.WHITE}]
+	rejoindre_invitation("ABCDEF")
+	var lignes := 0
+	for n in fenetre_ouverte.get_children():
+		if n is Button and n.name != "Annuler":
+			lignes += 1
+	verifier(lignes == 2 and fenetre_ouverte.get_node_or_null("Annuler") != null, "choisir un personnage : une ligne par personnage")
+	await capture("fenetre_choix_personnage", 0.4)
+	echap()
+	verifier(not is_instance_valid(fenetre_ouverte) and salon.is_empty(), "choisir un personnage : Échap ferme sans rejoindre")
+	profils = profils_avant
+	profil = profil_avant
+
+	var invitation := InvitationAmis.new(self)
+	add_child(invitation)
+	await get_tree().process_frame
+	invitation.afficher({"de":"Ami#0042","code":"ABCDEF","duree_ms":60000})
+	var style_invitation := invitation._cadre.get_theme_stylebox("panel") as StyleBoxFlat
+	verifier(invitation.visible and style_invitation.corner_radius_top_left == 20, "invitation d'ami : popup moderne")
+	await capture("invitation_ami", 0.4)
+	invitation.queue_free()
+
 func quitter_le_jeu() -> void:
 	interface.find_child("Quitterlejeu", true, false).pressed.emit()
 	verifier(is_instance_valid(fenetre_ouverte) and fenetre_ouverte.get_node_or_null("Confirmer") != null, "Quitter le jeu : confirmation")
+	var quitter: Button = fenetre_ouverte.get_node("Confirmer")
+	verifier(quitter.text == "Quitter" and quitter.get_theme_color("font_color") == Color("ffaaaa"), "Quitter : bouton rouge discret")
 	await capture("confirmation_quitter", 0.4)
 	(fenetre_ouverte.get_node("Annuler") as Button).pressed.emit()
 	verifier(not is_instance_valid(fenetre_ouverte) and onglet == "Accueil", "Annuler : le jeu reste ouvert")
