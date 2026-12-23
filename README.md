@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.4
+# Rang Arena — prototype 0.6.5
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,41 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.6.5 — interactions du menu et nouvel accueil
+
+Aucun changement réseau ni backend : le protocole reste **8** et l'API **0.6.3** convient.
+
+- **Échap** ne change plus jamais de page dans le menu : il ferme seulement la fenêtre ouverte
+  (confirmation, adversaire d'entraînement, choix du personnage, menu Amis ; la fiche
+  Caractéristiques se ferme elle-même). En combat, rien ne change.
+- **« Quitter sans enregistrer ? »** (Rester / Quitter) quand on quitte la création (classe,
+  nom ou couleurs modifiés), les couleurs d'un personnage ou les sorts communs non
+  enregistrés, par n'importe quel chemin : retour, Annuler, onglets. Rien n'est demandé si
+  rien n'a changé. Quitter rend les sorts communs d'origine.
+- **Confirmation avant de quitter le jeu** (bouton Quitter de l'en-tête).
+- **Chargement réutilisable** (`ui/commun/`) : une fiole blanche au trait qui se remplit d'un
+  liquide ondulé.
+  - `EcranChargement` : plein écran noir, texte modifiable en cours de route. Il bloque les
+    clics tout de suite mais n'apparaît qu'après 0,3 s, avec un fondu. Utilisé pour la
+    connexion au compte, le chargement des personnages, la création ou l'entrée dans un
+    salon, le lancement de l'entraînement, le passage salon → combat (hôte) et la reprise
+    d'une partie.
+  - `IndicateurChargement` : petite fiole dans un bouton, grisé avec un texte d'attente
+    (« Création… »), sans double clic possible. Utilisé pour la création, les couleurs, les
+    sorts, la suppression, la connexion, l'ajout d'ami, la déconnexion et le test réseau.
+- **Erreurs à côté du champ** (`ErreurChamp`) : nom du personnage, email et mot de passe,
+  code du salon, tag d'ami, adresse et port. Le champ prend un liseré rouge ; l'erreur
+  s'efface dès qu'on le modifie.
+- **Notifications** (`Notifications`, en haut à droite) pour les confirmations et les erreurs
+  sans champ. La barre du bas ne montre plus que l'état du compte et du serveur de jeu.
+- **Nouvel en-tête commun** : logo, onglets à icônes dorées soulignés en or (Personnages reste
+  actif pendant la création, Salons dans un salon), Amis, Paramètres, puis Quitter.
+- **Accueil** : le personnage sur son podium à gauche, sous un faisceau de lumière, avec son
+  nom, sa classe, Caractéristiques et « Changer de personnage ». À droite, le panneau
+  **Jouer** : Salon entre amis, Entraînement contre l'IA, Préparer mes sorts et Historique
+  (compte). Au survol, les boutons s'éclaircissent, leur halo grandit et un reflet les
+  traverse. Les autres pages gardent leur style ; le salon sera revu avec le matchmaking.
 
 ## Mise à jour 0.6.4 — personnages et création façon Dofus
 

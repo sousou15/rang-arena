@@ -273,17 +273,19 @@ func _vue_ajout() -> void:
 	champ.max_length = 25
 	champ.position = Vector2(44, 220)
 	champ.size = Vector2(437, 64)
-	champ.text_changed.connect(func(t): saisie = t)
+	champ.text_changed.connect(func(t): saisie = t; message = "")
 	_cadre.add_child(champ)
-	var envoyer := func(): _envoyer_demande(champ.text)
-	champ.text_submitted.connect(func(_t): envoyer.call())
 	var b := Button.new()
 	b.text = "Envoyer"
-	b.position = Vector2(140, 304)
+	b.position = Vector2(140, 324)
 	b.size = Vector2(245, 64)
-	b.pressed.connect(envoyer)
 	_cadre.add_child(b)
-	_libelle(message, 24, 390, 477, 80, 23, OR)
+	var envoyer := func(): _envoyer_demande(champ, b)
+	champ.text_submitted.connect(func(_t): envoyer.call())
+	b.pressed.connect(envoyer)
+	if message:
+		# Erreur de la dernière demande (v0.6.5) : sous le champ du tag.
+		ErreurChamp.afficher(champ, message)
 	_libelle("Le nom et le numéro sont visibles dans la barre\nen bas de l’écran de ton ami.", 24, 820, 477, 70, 19, GRIS)
 	champ.grab_focus.call_deferred()
 
@@ -352,13 +354,21 @@ func _vue_retirer(compte: String) -> void:
 
 # --- Actions (API puis « amis_maj » au serveur de jeu) --------------------------
 
-func _envoyer_demande(tag: String) -> void:
-	message = "Envoi…"
-	reconstruire()
+func _envoyer_demande(champ: LineEdit, b: Button) -> void:
+	if IndicateurChargement.en_cours(b):
+		return
+	var tag := champ.text.strip_edges()
+	if tag.is_empty() or not "#" in tag:
+		ErreurChamp.afficher(champ, "Format attendu : Nom#0042.")
+		return
+	IndicateurChargement.demarrer(b, "Envoi…")
 	var r: Dictionary = await Api.demander_ami(tag)
+	IndicateurChargement.arreter(b)
 	if r.ok:
 		saisie = ""
-		message = "Vous êtes maintenant amis !" if r.data.get("status") == "accepted" else "Demande envoyée."
+		message = ""
+		menu.notifier("Vous êtes maintenant amis !" if r.data.get("status") == "accepted" else "Demande envoyée.",
+			Notifications.Genre.SUCCES)
 		_prevenir(str(r.data.get("account_id", "")))
 	else:
 		message = Api.message(r, "ami")
@@ -371,9 +381,11 @@ func _repondre(compte: String, accepter: bool) -> void:
 		r = await Api.accepter_ami(compte)
 	else:
 		r = await Api.refuser_ami(compte)
-	message = "" if r.ok else Api.message(r, "ami")
+	message = ""
 	if r.ok:
 		_prevenir(compte)
+	else:
+		menu.notifier(Api.message(r, "ami"), Notifications.Genre.ERREUR)
 	await rafraichir()
 
 
@@ -384,7 +396,7 @@ func _retirer(compte: String) -> void:
 		presences.erase(compte)
 		_prevenir(compte)
 	else:
-		menu._statut(Api.message(r, "ami"))
+		menu.notifier(Api.message(r, "ami"), Notifications.Genre.ERREUR)
 	await rafraichir()
 
 

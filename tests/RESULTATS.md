@@ -1,5 +1,29 @@
 # Vérifications du prototype
 
+## 0.6.5 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.3 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `interactions_test.tscn` sans compte | chargement court invisible, écran après le délai, texte modifiable, fermeture ; bouton en chargement grisé puis rendu ; notifications limitées ; accueil option A (boutons, pas d'historique en local) et en-tête ; nom vide → erreur sous le champ, effacée à la saisie ; création modifiée → « Quitter sans enregistrer ? », Échap ferme la fenêtre sans changer de page, Rester garde, Quitter abandonne ; création réussie sans question ; couleurs et sorts communs non enregistrés ; fenêtre d'adversaire fermée par Échap ; confirmation avant de quitter le jeu | 39/39 OK |
+| `interactions_test.tscn` avec l'API (joueur8) | champs vides, email mal formé et mauvais mot de passe : erreurs sous les champs, chargement fermé et bouton rendu ; connexion : écran de chargement puis accueil avec Historique et Amis | 8/8 OK |
+| `personnages_test.tscn` (local et API) | inchangé | 12/12 et 7/7 OK |
+| `lancer_tests.sh` | blocs 0.6.4 + interactions | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` | blocs 0.6.4 + connexion de joueur8 | 18/18, BOUT EN BOUT : OK |
+| `reprise_ui.sh` | états de l'interface + reprise en combat, placement et salon | OK |
+| `options_test.tscn` | inchangé | OK |
+
+`reprise_ui.sh` : le contrôle des états attendait « Serveur de jeu · Hors partie » une fois le
+compte connecté. Depuis la 0.6.3, la connexion au compte ouvre aussi la connexion permanente
+au serveur de jeu : le contrôle échouait déjà sur la 0.6.4 non modifiée. Il vérifie maintenant
+que l'état du serveur de jeu est affiché, quel qu'il soit.
+
+Captures vérifiées sous Xvfb : accueil (local et compte), écran de chargement,
+« Quitter sans enregistrer ? », erreur sous le nom, erreur de mot de passe, notification,
+confirmation avant de quitter.
+
+Non testés ici : Windows, Docker, salon à 10 clients (échec connu de l'environnement à 2 cœurs).
+
+
 ## 0.6.4 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.3 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |

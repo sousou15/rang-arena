@@ -113,6 +113,13 @@ grep -E "^(PASS|FAIL) " "$TMP/personnages.log" | sed 's/^/    /'
 grep -q "PERSONNAGES : OK" "$TMP/personnages.log" && [ $code -eq 0 ]
 resultat "création, sélection, couleurs et suppression via l'API" $?
 
+echo "== Connexion de joueur8 : erreurs sous les champs et chargement (v0.6.5)"
+XDG_DATA_HOME="$TMP/donnees_interactions" timeout 300 "$GODOT" --headless --path . res://tests/interactions_test.tscn -- "--api=$API_URL" --email=joueur8@rang.test > "$TMP/interactions.log" 2>&1
+code=$?
+grep -E "^(PASS|FAIL) " "$TMP/interactions.log" | sed 's/^/    /'
+grep -q "INTERACTIONS : OK" "$TMP/interactions.log" && [ $code -eq 0 ]
+resultat "erreurs de connexion, chargement et accueil du compte" $?
+
 ls "$TMP/serveur/attente" 2>/dev/null | grep -q . && echo "  (résultats encore en attente côté serveur)"
 kill $SERVEUR 2>/dev/null
 echo

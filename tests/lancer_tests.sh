@@ -73,6 +73,12 @@ code=$?
 grep -E "^(PASS|FAIL) " "$TMP/personnages.log" | sed 's/^/    /'
 grep -q "PERSONNAGES : OK" "$TMP/personnages.log" && [ $code -eq 0 ]; resultat "personnages_test (local)" $?
 
+echo "== Interactions du menu (v0.6.5) : Échap, confirmations, chargement, erreurs"
+XDG_DATA_HOME="$TMP/donnees_interactions" timeout 600 "$GODOT" --headless --path . res://tests/interactions_test.tscn -- --sans-compte > "$TMP/interactions.log" 2>&1
+code=$?
+grep -E "^(PASS|FAIL) " "$TMP/interactions.log" | sed 's/^/    /'
+grep -q "INTERACTIONS : OK" "$TMP/interactions.log" && [ $code -eq 0 ]; resultat "interactions_test" $?
+
 echo "== ENet : duel joueur contre joueur (existant)"
 D="$TMP/duel"; mkdir -p "$D"
 serveur "$D/serveur.log"

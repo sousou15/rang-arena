@@ -29,6 +29,16 @@ var amis_panneau: PanneauAmis
 var invitations_amis: InvitationAmis
 ## Ami à inviter dès que le salon créé pour lui arrive.
 var invitation_en_attente := ""
+## Interactions (v0.6.5) : notifications, écran de chargement, fenêtre ouverte
+## (Échap la ferme), sorts communs à l'entrée de la page Sorts.
+var notifications: Notifications
+var ecran_chargement: EcranChargement
+var fenetre_ouverte: Control
+var sorts_initiaux: Array = []
+var creation_bouton: Button
+var sorts_bouton: Button
+var connexion_bouton: Button
+var reseau_edits := {}
 
 func _ready() -> void:
 	if Reseau.serveur:
@@ -68,6 +78,8 @@ func _ready() -> void:
 		theme.set_stylebox(mode,"Button",style(c,8))
 	theme.set_stylebox("normal","LineEdit",style(Color("#1b1426"),8))
 	theme.set_stylebox("panel","PanelContainer",style(FOND,12))
+	notifications = Notifications.new()
+	add_child(notifications)
 	if Api.actif:
 		# Créés après le thème : leurs boutons reprennent le style du menu.
 		amis_panneau = PanneauAmis.new(self)
@@ -93,10 +105,21 @@ func style(c: Color,r: int = 8) -> StyleBoxFlat:
 	s.shadow_offset = Vector2(0,3)
 	return s
 
-func afficher(nom: String) -> void:
+## Change de page. Si la page quittée a des modifications non enregistrées
+## (création, couleurs, sorts communs), demande d'abord confirmation, sauf avec
+## force (navigation imposée par le réseau ou après un enregistrement réussi).
+func afficher(nom: String,force := false) -> void:
 	# La sortie réseau libère ces écrans avant de rendre la navigation au menu.
 	if is_instance_valid(combat) or (not salon.is_empty() and nom != "Salon"):
 		return
+	if not force and nom != onglet and modifications_non_enregistrees():
+		confirmer("Quitter sans enregistrer ?\nTes modifications seront perdues.",func():
+			abandonner_modifications()
+			afficher(nom,true),"Quitter","","Rester")
+		return
+	if nom == "Sorts" and onglet != "Sorts":
+		sorts_initiaux = profil.get("communs",[]).duplicate()
+	fenetre_ouverte = null
 	if Api.actif and not Api.connecte() and nom not in ["Connexion","Paramètres","Salon"]:
 		nom = "Connexion"
 	if nom == "Historique" and onglet != nom:
@@ -244,60 +267,355 @@ func action(t:String,cb:Callable,x,y,w,h,principal:=false,icone:="") -> Button:
 		n.text = "      "+t
 	return n
 
+## En-tête commun (v0.6.5) : logo, onglets à icônes dorées soulignés en or,
+## Amis, Paramètres puis Quitter (avec confirmation).
 func entete() -> void:
-	plaque(-10,-12,1940,101)
-	image_ui(preload("res://ui/rang/logo.png"),30,0,260,103)
-	var tabs := ["Accueil","Personnages","Sorts","Salons","Paramètres","Quitter"]
-	var icones := ["accueil","persos","sorts","salons","reglages","sortie"]
+	var fond := TextureRect.new()
+	var degrade := GradientTexture2D.new()
+	degrade.gradient = Gradient.new()
+	degrade.gradient.set_color(0,Color(0.047,0.024,0.055,0.92))
+	degrade.gradient.set_color(1,Color(0.047,0.024,0.055,0.62))
+	degrade.fill_from = Vector2(0,0)
+	degrade.fill_to = Vector2(0,1)
+	fond.texture = degrade
+	fond.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface.add_child(fond)
+	placer(fond,0,0,1920,84)
+	var filet := ColorRect.new()
+	filet.color = Color(1,1,1,0.07)
+	filet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface.add_child(filet)
+	placer(filet,0,84,1920,1)
+	image_ui(preload("res://ui/rang/logo.png"),36,12,151,60)
+	var tabs := ["Accueil","Personnages","Sorts","Salons"]
+	var icones := ["accueil","persos","sorts","salons"]
+	var x := 221.0
 	for i in tabs.size():
-		var tab:String = tabs[i]
-		var b := bouton(interface,tab if i<4 else "",get_tree().quit if i==5 else afficher.bind(tab),290 if i<4 else 80,70)
-		b.position = Vector2(365+i*305 if i<4 else 1700+(i-4)*100,9)
+		var tab: String = tabs[i]
+		var actif: bool = tab == onglet or (tab=="Salons" and onglet=="Salon") or (tab=="Personnages" and onglet=="Création")
+		var largeur := 20+30+10+police_grasse().get_string_size(tab,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+20
+		var b := bouton(interface,"",afficher.bind(tab),int(largeur),84)
+		placer(b,x,0,largeur,84)
+		b.name = "Onglet"+tab
 		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = tab
-		image_ui(load("res://ui/rang/"+icones[i]+".png"),b.position.x+(14 if i<4 else 20),24,40,40)
-		if i<4:
-			b.text = "     "+tab
-		b.disabled=(onglet=="Salon" and i!=5) or (onglet=="Connexion" and i<4)
-		if tab == onglet or (tab=="Salons" and onglet=="Salon") or (tab=="Personnages" and onglet=="Création"):
-			b.add_theme_color_override("font_color",Color("ffcc55"))
-			plaque(b.position.x+25,81,240,5)
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.disabled = onglet in ["Salon","Connexion"]
+		var icone := TextureRect.new()
+		icone.texture = load("res://ui/rang/"+icones[i]+".png")
+		icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icone.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(icone)
+		placer(icone,20,27,30,30)
+		var l := Label.new()
+		l.text = tab
+		l.add_theme_font_override("font",police_grasse())
+		l.add_theme_font_size_override("font_size",18)
+		l.add_theme_color_override("font_color",Color.WHITE if actif else Color("cdbcc9"))
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(l)
+		placer(l,60,0,largeur-60,84)
+		if b.disabled:
+			b.modulate = Color(1,1,1,0.45)
+		else:
+			b.mouse_entered.connect(func(): l.add_theme_color_override("font_color",Color.WHITE))
+			b.mouse_exited.connect(func(): l.add_theme_color_override("font_color",Color.WHITE if actif else Color("cdbcc9")))
+		if actif:
+			var souligne := Panel.new()
+			souligne.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			souligne.add_theme_stylebox_override("panel",style_moderne(Color("f0b85a"),Color("f0b85a"),2,0))
+			b.add_child(souligne)
+			placer(souligne,20,81,largeur-40,3)
+		x += largeur
 	if Api.actif and Api.connecte():
 		# Menu Amis : silhouette façon MSN, à gauche des Paramètres.
-		var amis_b := bouton(interface,"",func(): amis_panneau.basculer(),80,70)
-		amis_b.position = Vector2(1600,9)
-		amis_b.flat = true
-		amis_b.tooltip_text = "Amis"
+		var amis_b := _bouton_entete("Amis",func(): amis_panneau.basculer(),1710)
 		amis_b.disabled = onglet == "Connexion"
-		var silhouette := IconeAmis.creer(IconeAmis.Forme.PERSONNE,OR,Vector2(46,46))
-		silhouette.position = Vector2(17,12)
+		var silhouette := IconeAmis.creer(IconeAmis.Forme.PERSONNE,Color("f0b85a"),Vector2(30,30))
+		silhouette.position = Vector2(9,9)
 		amis_b.add_child(silhouette)
-	statut_label = titre("",34,1024,1850,46,23,OR)
+	var reglages := _bouton_entete("Paramètres",afficher.bind("Paramètres"),1768)
+	reglages.disabled = onglet == "Salon"
+	_icone_entete(reglages,"reglages")
+	var separation := ColorRect.new()
+	separation.color = Color(1,1,1,0.15)
+	separation.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface.add_child(separation)
+	placer(separation,1826,27,1,30)
+	var quitter := _bouton_entete("Quitter le jeu",confirmer_quitter,1836,true)
+	_icone_entete(quitter,"sortie")
+	statut_label = etiquette("",36,1042,1850,30,15,Color("cdbcc9"))
 	_actualiser_statut()
-	statut_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
+func _bouton_entete(aide: String,cb: Callable,x: float,danger := false) -> Button:
+	var b := bouton(interface,"",cb,48,48)
+	placer(b,x,18,48,48)
+	b.name = aide.replace(" ","")
+	b.tooltip_text = aide
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var bord := Color(1,0.47,0.47,0.25) if danger else Color(1,1,1,0.12)
+	for etat in ["normal","hover","pressed","disabled"]:
+		var s := style_moderne(Color(1,1,1,0.08 if etat in ["hover","pressed"] else 0.04),bord,12)
+		if etat == "hover":
+			s.border_color = Color(1,0.55,0.55,0.6) if danger else Color(0.94,0.72,0.35,0.7)
+		b.add_theme_stylebox_override(etat,s)
+	if danger:
+		b.mouse_entered.connect(func(): b.modulate = Color(1.15,1.05,1.05))
+		b.mouse_exited.connect(func(): b.modulate = Color.WHITE)
+	return b
+
+func _icone_entete(b: Button,nom: String) -> void:
+	var icone := TextureRect.new()
+	icone.texture = load("res://ui/rang/"+nom+".png")
+	icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icone.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(icone)
+	placer(icone,10,10,28,28)
+	if b.disabled:
+		b.modulate = Color(1,1,1,0.45)
+
+func confirmer_quitter() -> void:
+	confirmer("Quitter Rang Arena ?",get_tree().quit,"Quitter")
+
+static var _police_grasse: FontVariation
+
+## Police par défaut, en gras (l'en-tête et l'accueil modernes).
+func police_grasse() -> Font:
+	if _police_grasse == null:
+		_police_grasse = FontVariation.new()
+		_police_grasse.base_font = ThemeDB.fallback_font
+		_police_grasse.variation_embolden = 0.7
+	return _police_grasse
+
+## Accueil (v0.6.5, option A) : personnage sur son podium à gauche, sous un
+## faisceau de lumière ; à droite, le panneau « Jouer ».
 func accueil() -> void:
 	var c := CatalogueArena.classe(profil.classe)
+	var faisceau := Control.new()
+	faisceau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface.add_child(faisceau)
+	placer(faisceau,250,84,620,760)
+	faisceau.draw.connect(func():
+		var w := faisceau.size.x
+		var h := faisceau.size.y
+		faisceau.draw_polygon(PackedVector2Array([Vector2(w*0.4,0),Vector2(w*0.6,0),Vector2(w,h),Vector2(0,h)]),
+			PackedColorArray([Color(1,0.93,0.75,0.30),Color(1,0.93,0.75,0.30),Color(1,0.82,0.59,0.0),Color(1,0.82,0.59,0.0)])))
+	var halo := TextureRect.new()
+	var lueur := GradientTexture2D.new()
+	lueur.fill = GradientTexture2D.FILL_RADIAL
+	lueur.fill_from = Vector2(0.5,0.5)
+	lueur.fill_to = Vector2(0.5,0.0)
+	lueur.gradient = Gradient.new()
+	lueur.gradient.set_color(0,Color(1,0.75,0.39,0.45))
+	lueur.gradient.set_color(1,Color(1,0.67,0.35,0.0))
+	lueur.gradient.add_point(0.5,Color(1,0.67,0.35,0.12))
+	halo.texture = lueur
+	halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface.add_child(halo)
+	placer(halo,230,700,660,220)
 	var socle := preload("res://ui/rang/podium.gd").new()
 	interface.add_child(socle)
-	placer(socle,5,92,1020,912)
+	# Même cadrage que l'ancien accueil, réduit à 90 % pour laisser la place au
+	# nom sous le socle.
+	placer(socle,101,81,918,821)
 	if not socle.installer(c):
-		image_ui(c.illustration,132,124,766,730)
-	plaque(281,864,468,81)
-	titre(profil.nom if profil.nom else c.nom,295,866,440,48,36)
-	titre(c.nom if profil.nom else "Personnage à créer",300,910,430,31,23,OR)
-	action("Choisir un personnage",afficher.bind("Personnages"),256,951,518,70)
-	action("Caractéristiques",fiche_complete,1122,911,590,77)
-	plaque(1030,210,775,675,true)
-	titre("Le Grand Théâtre",1070,267,695,90,73,OR)
-	titre("◆     Combats de 1v1 à 5v5     ◆",1070,365,695,53,32)
-	action("Jouer avec des amis",afficher.bind("Salons"),1080,448,675,112,true,"amis")
-	action("Entraînement contre l’IA",choisir_adversaire,1080,578,675,98,false,"ia")
-	action("Préparer mes sorts",afficher.bind("Sorts"),1080,694,675,98,false,"livre")
+		var image := image_ui(c.illustration,215,110,689,657)
+		image.name = "Illustration"
+
+	var nom := etiquette(profil.nom if profil.nom else c.nom,280,920,330,44,34)
+	nom.add_theme_font_override("font",police_grasse())
+	etiquette(c.nom if profil.nom else "Personnage à créer",280,964,330,26,17,Color("f0b85a")).add_theme_font_override("font",police_grasse())
+	var fiche_b := bouton_moderne("",fiche_complete,612,928,52,52)
+	fiche_b.name = "Caracteristiques"
+	fiche_b.tooltip_text = "Caractéristiques"
+	_icone_trait(fiche_b,"stats")
+	var changer := bouton_moderne("Changer de personnage",afficher.bind("Personnages"),676,928,224,52)
+	changer.name = "ChangerPersonnage"
+	changer.add_theme_font_override("font",police_grasse())
+	changer.add_theme_font_size_override("font_size",16)
+
+	var panneau := Panel.new()
+	panneau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface.add_child(panneau)
+	var hauteur := 34+20+16+140+16+112+34+(16+1+16+72)
+	placer(panneau,990,270,720,hauteur)
+	var cadre := style_moderne(Color(0.2,0.07,0.19,0.86),Color(0.94,0.72,0.35,0.5),24)
+	cadre.shadow_color = Color(0.94,0.63,0.31,0.18)
+	cadre.shadow_size = 40
+	panneau.add_theme_stylebox_override("panel",cadre)
+	var ligne := TextureRect.new()
+	var eclat := GradientTexture2D.new()
+	eclat.gradient = Gradient.new()
+	eclat.gradient.set_color(0,Color(1,0.84,0.55,0))
+	eclat.gradient.add_point(0.5,Color(1,0.88,0.63,0.95))
+	eclat.gradient.set_color(eclat.gradient.get_point_count()-1,Color(1,0.84,0.55,0))
+	ligne.texture = eclat
+	ligne.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ligne.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panneau.add_child(ligne)
+	placer(ligne,40,0,640,2)
+	etiquette("JOUER",1024,300,300,22,15,Color("f0c27a")).add_theme_font_override("font",police_grasse())
+	var y := 338
+	_choix_accueil("Salon entre amis","Crée un salon ou rejoins celui d’un ami · 1v1 à 5v5","amis",
+		afficher.bind("Salons"),1024,y,652,140,true).name = "SalonAmis"
+	y += 156
+	_choix_accueil("Entraînement contre l’IA","Choisis la classe de ton adversaire","ia",
+		choisir_adversaire,1024,y,652,112).name = "Entrainement"
+	y += 128
+	var separation := TextureRect.new()
+	var dore := GradientTexture2D.new()
+	dore.gradient = Gradient.new()
+	dore.gradient.set_color(0,Color(0.94,0.72,0.35,0))
+	dore.gradient.add_point(0.5,Color(0.94,0.72,0.35,0.35))
+	dore.gradient.set_color(dore.gradient.get_point_count()-1,Color(0.94,0.72,0.35,0))
+	separation.texture = dore
+	separation.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	separation.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface.add_child(separation)
+	placer(separation,1024,y,652,1)
+	y += 17
+	var largeur := 320 if Api.actif else 652
+	_choix_accueil("Préparer mes sorts","","livre",afficher.bind("Sorts"),1024,y,largeur,72).name = "PreparerSorts"
 	if Api.actif:
-		action("Historique et statistiques",afficher.bind("Historique"),1080,800,675,74)
+		_choix_accueil("Historique","","historique",afficher.bind("Historique"),1356,y,320,72).name = "Historique"
+
+## Bouton du panneau « Jouer » : fond dégradé arrondi (shader), icône dorée,
+## titre et sous-titre ; au survol il s'éclaircit, son halo grandit et un
+## reflet lumineux le traverse.
+func _choix_accueil(intitule: String,detail: String,icone: String,cb: Callable,x,y,w,h,principal := false) -> Button:
+	var b := bouton(interface,"",cb,w,h)
+	placer(b,x,y,w,h)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = intitule
+	var rayon := 18 if h > 80 else 16
+	var bord := Color(1,0.84,0.55,0.7) if principal else Color(0.94,0.72,0.35,0.3)
+	var normal := style_moderne(Color(0,0,0,0),bord,rayon,2 if principal else 1)
+	if principal:
+		normal.shadow_color = Color(1,0.63,0.35,0.35)
+		normal.shadow_size = 22
+	var survol := normal.duplicate() as StyleBoxFlat
+	survol.border_color = Color(1,0.86,0.59,0.95) if principal else Color(0.94,0.72,0.35,0.8)
+	survol.shadow_color = Color(1,0.67,0.35,0.6) if principal else Color(0.94,0.72,0.35,0.3)
+	survol.shadow_size = 38 if principal else 26
+	for etat in ["normal","focus","disabled"]:
+		b.add_theme_stylebox_override(etat,normal)
+	b.add_theme_stylebox_override("hover",survol)
+	b.add_theme_stylebox_override("pressed",survol)
+	var fond := ColorRect.new()
+	fond.name = "Fond"
+	fond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(fond)
+	var marge := 2 if principal else 1
+	placer(fond,marge,marge,w-2*marge,h-2*marge)
+	var m := ShaderMaterial.new()
+	m.shader = _shader_carte()
+	if principal:
+		m.set_shader_parameter("couleur_a",Color("e04bb4"))
+		m.set_shader_parameter("couleur_b",Color("9a2385"))
 	else:
-		titre("16 PA     ✦     6 PM",1130,801,575,50,29,OR)
+		m.set_shader_parameter("couleur_a",Color(1,0.94,0.86,0.07))
+		m.set_shader_parameter("couleur_b",Color(1,0.94,0.86,0.04))
+	m.set_shader_parameter("rayon",float(rayon-marge))
+	m.set_shader_parameter("taille",Vector2(w-2*marge,h-2*marge))
+	m.set_shader_parameter("reflet",-1.0)
+	m.set_shader_parameter("eclat",1.0)
+	fond.material = m
+	var cote := 58 if h > 80 else 38
+	var pos_icone := Vector2(30 if h > 80 else 20,(h-cote)/2.0)
+	if icone == "historique":
+		_icone_trait(b,"historique",Rect2(pos_icone+Vector2(8,8),Vector2(22,22)))
+	else:
+		var image := TextureRect.new()
+		image.texture = load("res://ui/rang/"+icone+".png")
+		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(image)
+		placer(image,pos_icone.x,pos_icone.y,cote,cote)
+	var tx := pos_icone.x+cote+(22 if h > 80 else 12)
+	var titre_l := Label.new()
+	titre_l.text = intitule
+	titre_l.add_theme_font_override("font",police_grasse())
+	titre_l.add_theme_font_size_override("font_size",28 if principal else (24 if h > 80 else 18))
+	titre_l.add_theme_color_override("font_color",Color.WHITE if principal else Color("f4eaf2"))
+	titre_l.add_theme_color_override("font_shadow_color",Color(0,0,0,0.35))
+	titre_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	titre_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(titre_l)
+	if detail:
+		placer(titre_l,tx,h/2.0-38,w-tx-20,40)
+		var detail_l := Label.new()
+		detail_l.text = detail
+		detail_l.add_theme_font_size_override("font_size",16)
+		detail_l.add_theme_color_override("font_color",Color(1,1,1,0.88) if principal else Color("cdbcc9"))
+		detail_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(detail_l)
+		placer(detail_l,tx,h/2.0+4,w-tx-20,28)
+	else:
+		placer(titre_l,tx,0,w-tx-12,h)
+	var y0: float = y
+	b.mouse_entered.connect(func():
+		var t := b.create_tween().set_parallel()
+		t.tween_property(m,"shader_parameter/eclat",1.12,0.2)
+		t.tween_property(b,"position:y",y0-2,0.2)
+		m.set_shader_parameter("reflet",-0.6)
+		t.tween_property(m,"shader_parameter/reflet",1.4,0.75).set_ease(Tween.EASE_OUT))
+	b.mouse_exited.connect(func():
+		var t := b.create_tween().set_parallel()
+		t.tween_property(m,"shader_parameter/eclat",1.0,0.2)
+		t.tween_property(b,"position:y",y0,0.2))
+	return b
+
+static var _carte: Shader
+
+func _shader_carte() -> Shader:
+	if _carte == null:
+		_carte = Shader.new()
+		_carte.code = """shader_type canvas_item;
+uniform vec4 couleur_a : source_color;
+uniform vec4 couleur_b : source_color;
+uniform float rayon = 16.0;
+uniform vec2 taille = vec2(100.0);
+uniform float eclat = 1.0;
+uniform float reflet = -1.0;
+void fragment() {
+	vec2 p = UV * taille;
+	vec2 q = abs(p - taille * 0.5) - (taille * 0.5 - vec2(rayon));
+	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rayon;
+	float masque = 1.0 - smoothstep(-1.0, 0.5, d);
+	vec4 c = mix(couleur_a, couleur_b, clamp((UV.x + UV.y) * 0.5, 0.0, 1.0));
+	float bande = 1.0 - smoothstep(0.0, 0.1, abs(UV.x + (1.0 - UV.y) * 0.18 - reflet));
+	c.rgb = c.rgb * eclat + bande * vec3(1.0, 0.94, 0.82) * 0.38;
+	c.a = max(c.a, bande * 0.38);
+	COLOR = vec4(c.rgb, c.a * masque);
+}
+"""
+	return _carte
+
+## Petites icônes dorées au trait (caractéristiques, historique).
+func _icone_trait(parent: Control,forme: String,zone := Rect2(15,15,22,22)) -> void:
+	var dessin := Control.new()
+	dessin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(dessin)
+	placer(dessin,zone.position.x,zone.position.y,zone.size.x,zone.size.y)
+	var or_fin := Color("f0b85a")
+	dessin.draw.connect(func():
+		var k := dessin.size.x/24.0
+		if forme == "stats":
+			for seg in [[4,20,4,10],[10,20,10,4],[16,20,16,13],[22,20,2,20]]:
+				dessin.draw_line(Vector2(seg[0],seg[1])*k,Vector2(seg[2],seg[3])*k,or_fin,2.0,true)
+		else:
+			dessin.draw_arc(Vector2(12,12)*k,9*k,deg_to_rad(-140),deg_to_rad(180),32,or_fin,2.0,true)
+			dessin.draw_polyline(PackedVector2Array([Vector2(3,4)*k,Vector2(3,9)*k,Vector2(8,9)*k]),or_fin,2.0,true)
+			dessin.draw_polyline(PackedVector2Array([Vector2(12,7)*k,Vector2(12,12)*k,Vector2(15,14)*k]),or_fin,2.0,true))
 
 func personnages() -> void:
 	personnages_page()
@@ -305,13 +623,21 @@ func personnages() -> void:
 func lancer(type: String,code := "",extra := {}) -> void:
 	if Api.actif and not profil.get("id",""):
 		afficher("Personnages")
-		_statut("Crée ou choisis un personnage de ton compte.")
+		notifier("Crée ou choisis un personnage de ton compte.",Notifications.Genre.ERREUR)
 		return
 	if not CatalogueArena.fiche_valide(profil):
 		afficher("Personnages")
-		_statut("Enregistre un nom et choisis exactement quatre sorts communs.")
+		notifier("Enregistre un nom et choisis exactement quatre sorts communs.",Notifications.Genre.ERREUR)
+		return
+	if type == "rejoindre" and not code.strip_edges():
+		if onglet == "Salons" and is_instance_valid(code_edit):
+			ErreurChamp.afficher(code_edit,"Entre le code du salon.")
 		return
 	sauver_profil()
+	var attente := {"creer":"Création du salon…","rejoindre":"Connexion au salon…",
+		"entrainement":"Préparation de l’entraînement…"}
+	if type in attente:
+		ouvrir_chargement(attente[type])
 	# Avec un compte, le serveur ne lit que l'identifiant du personnage (fiche de l'API).
 	var d := {"fiche":profil.duplicate(true),"code":code,"personnage":profil.get("id","")}
 	d.merge(extra)
@@ -325,7 +651,8 @@ func lancer(type: String,code := "",extra := {}) -> void:
 				return
 			if not ticket:
 				pending = ""
-				_statut("Impossible d’obtenir un ticket de connexion au serveur de jeu.")
+				fermer_chargement()
+				notifier("Impossible d’obtenir un ticket de connexion au serveur de jeu.",Notifications.Genre.ERREUR)
 				return
 			Reseau.rejoindre_avec_ticket(adresse,ticket)
 		else:
@@ -342,10 +669,14 @@ func _message(type: String,d: Dictionary) -> void:
 				salon.clear()
 				messages.clear()
 				retirer_combat()
-				afficher("Accueil")
-				_statut("Ta partie précédente n’existe plus.")
+				fermer_chargement()
+				afficher("Accueil",true)
+				notifier("Ta partie précédente n’existe plus.")
 			else:
 				_statut("")
+				if _attente_reprise and not d.get("engage",false):
+					_attente_reprise = false
+					fermer_chargement()
 			if not pending.is_empty():
 				Reseau.envoyer(pending,pending_data)
 				pending=""
@@ -356,7 +687,9 @@ func _message(type: String,d: Dictionary) -> void:
 			if has_node("Fiche"):
 				get_node("Fiche").free()
 			retirer_combat()
-			afficher("Salon")
+			_attente_reprise = false
+			fermer_chargement()
+			afficher("Salon",true)
 			if invitation_en_attente:
 				Reseau.envoyer("inviter",{"compte":invitation_en_attente})
 				invitation_en_attente = ""
@@ -370,6 +703,9 @@ func _message(type: String,d: Dictionary) -> void:
 			else:
 				combat.connexion_perdue = false
 				combat.appliquer_instantane(d)
+			_attente_reprise = false
+			fermer_chargement()
+			fermer_fenetre()
 			interface.hide()
 			_etat_connexion(Reseau.etat,Reseau.tentative)
 		"presence":
@@ -389,13 +725,14 @@ func _message(type: String,d: Dictionary) -> void:
 				Preferences.signal_ui("notification")
 				invitations_amis.afficher(d)
 		"invitation_envoyee":
-			_statut("Invitation envoyée.")
+			notifier("Invitation envoyée.",Notifications.Genre.SUCCES)
 		"sortie":
 			salon.clear()
 			messages.clear()
 			discussion=""
 			retirer_combat()
-			afficher("Accueil")
+			fermer_chargement()
+			afficher("Accueil",true)
 		"discussion":
 			if is_instance_valid(combat) and combat.id_combat == d.id and combat.outils:
 				combat.outils.chat.message(d)
@@ -406,9 +743,14 @@ func _message(type: String,d: Dictionary) -> void:
 			if onglet == "Salon" and not is_instance_valid(combat):
 				maj_chat()
 		"refus":
+			fermer_chargement()
 			if is_instance_valid(combat):
 				combat.afficher_refus(d.message)
-			_statut(d.message)
+			elif onglet == "Salons" and is_instance_valid(code_edit) and code_edit.text.strip_edges():
+				# Code inconnu, salon complet… : l'erreur reste à côté du champ.
+				ErreurChamp.afficher(code_edit,d.message)
+			else:
+				notifier(d.message,Notifications.Genre.ERREUR)
 
 func retirer_combat() -> void:
 	if is_instance_valid(combat):
@@ -441,7 +783,29 @@ func _statut(t: String) -> void:
 	if t.begins_with("Serveur déconnecté") or t.begins_with("Connexion impossible") \
 			or t == Protocole.MESSAGE_INCOMPATIBLE:
 		pending=""
+		fermer_chargement()
 	_actualiser_statut()
+
+## Petite notification (confirmation, erreur sans champ associé). La barre du
+## bas ne garde que l'état des connexions.
+func notifier(t: String,genre := Notifications.Genre.INFO) -> void:
+	if is_instance_valid(notifications):
+		notifications.afficher(t,genre)
+
+## Écran de chargement plein écran ; un second appel ne change que le texte.
+func ouvrir_chargement(t: String) -> void:
+	if is_instance_valid(ecran_chargement) and ecran_chargement.est_ouvert():
+		ecran_chargement.texte(t)
+		return
+	ecran_chargement = EcranChargement.ouvrir(self,t)
+
+func fermer_chargement() -> void:
+	if is_instance_valid(ecran_chargement):
+		ecran_chargement.fermer()
+	ecran_chargement = null
+
+func chargement_ouvert() -> bool:
+	return is_instance_valid(ecran_chargement) and ecran_chargement.est_ouvert()
 
 ## Suit l'état de Reseau : bandeau de reconnexion, blocage des actions en combat.
 func _etat_connexion(etat: int,tentative: int) -> void:
@@ -455,7 +819,8 @@ func _etat_connexion(etat: int,tentative: int) -> void:
 		salon.clear()
 		messages.clear()
 		retirer_combat()
-		afficher("Accueil")
+		fermer_chargement()
+		afficher("Accueil",true)
 
 ## Bouton du bandeau hors combat : arrête les essais. Le serveur garde la place
 ## du joueur, qu'il retrouvera à sa prochaine connexion.
@@ -464,13 +829,17 @@ func _menu_hors_ligne() -> void:
 	salon.clear()
 	messages.clear()
 	retirer_combat()
-	afficher("Accueil")
+	fermer_chargement()
+	afficher("Accueil",true)
 	_statut("Hors ligne. Ta place est conservée sur le serveur.")
 
 func choisir_adversaire() -> void:
 	if not CatalogueArena.fiche_valide(profil):
 		lancer("entrainement")
 		return
+	_dans_fenetre(_fenetre_adversaire)
+
+func _fenetre_adversaire() -> void:
 	var voile := ColorRect.new()
 	voile.color = Color(0.05,0.02,0.07,0.7)
 	voile.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -500,12 +869,12 @@ func choisir_adversaire() -> void:
 			titre("?",x,y+20,210,170,120,OR)
 			titre("Aléatoire",x,y+208,210,56,30,OR)
 		var cle: String = ids[i] if i < ids.size() else "aleatoire"
-		var b := bouton(interface,"",func(): afficher(onglet); lancer("entrainement","",{"classe_ennemie":cle}),210,270)
+		var b := bouton(interface,"",func(): fermer_fenetre(); lancer("entrainement","",{"classe_ennemie":cle}),210,270)
 		b.position = Vector2(x,y)
 		b.flat = true
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.add_theme_stylebox_override("hover",style(Color(1,0.8,0.4,0.11)))
-	action("Annuler",afficher.bind(onglet),x0+largeur/2-170,y0+hauteur-110,340,76)
+	action("Annuler",fermer_fenetre,x0+largeur/2-170,y0+hauteur-110,340,76)
 
 func lire_profils() -> void:
 	if FileAccess.file_exists(SAUVEGARDE):
@@ -598,7 +967,8 @@ func sorts_page():
 			bulle.lier(slot,liste[i],acteur)
 			image_ui(liste[i].icone,x+2,862,74,74)
 		titre(OS.get_keycode_string(Preferences.options.touches[i]),x,940,78,35,22,OR)
-	action("Enregistrer",valider_sorts,1360,868,401,94,true).disabled=profil.communs.size()!=4
+	sorts_bouton = action("Enregistrer",valider_sorts,1360,868,401,94,true)
+	sorts_bouton.disabled = profil.communs.size()!=4
 
 func equip(id:String):
 	if id not in CatalogueArena.COMMUNS:
@@ -608,29 +978,38 @@ func equip(id:String):
 	elif profil.communs.size()<4:
 		profil.communs.append(id)
 	else:
-		_statut("Retire d’abord un sort commun.")
+		notifier("Retire d’abord un sort commun.",Notifications.Genre.ERREUR)
 		return
 	afficher("Sorts")
 
 func valider_sorts():
+	if IndicateurChargement.en_cours(sorts_bouton):
+		return
 	if Api.actif:
 		if not profil.get("id",""):
-			afficher("Personnages")
-			_statut("Crée le personnage pour enregistrer ces sorts.")
+			afficher("Personnages",true)
+			notifier("Crée le personnage pour enregistrer ces sorts.",Notifications.Genre.ERREUR)
 			return
+		IndicateurChargement.demarrer(sorts_bouton,"Enregistrement…")
 		var r: Dictionary = await Api.modifier_personnage(profil.id,{"spells":sorts_api(profil)})
-		_statut("Sorts enregistrés." if r.ok else Api.message(r))
-		if r.ok:
-			_remplacer_profil(r.data)
-			afficher("Accueil")
+		IndicateurChargement.arreter(sorts_bouton)
+		if not r.ok:
+			notifier(Api.message(r),Notifications.Genre.ERREUR)
+			return
+		_remplacer_profil(r.data)
+		sorts_initiaux = profil.communs.duplicate()
+		notifier("Sorts enregistrés.",Notifications.Genre.SUCCES)
+		if onglet == "Sorts":
+			afficher("Accueil",true)
 		return
 	if not profil.nom.strip_edges():
-		afficher("Personnages")
-		_statut("Entre un nom pour enregistrer ces sorts.")
+		afficher("Personnages",true)
+		notifier("Entre un nom pour enregistrer ces sorts.",Notifications.Genre.ERREUR)
 		return
 	sauver_profil()
-	afficher("Accueil")
-	_statut("Sorts enregistrés.")
+	sorts_initiaux = profil.communs.duplicate()
+	afficher("Accueil",true)
+	notifier("Sorts enregistrés.",Notifications.Genre.SUCCES)
 
 func guichet():
 	art("guichet",0,108,1920,805)
@@ -640,6 +1019,12 @@ func guichet():
 	code_edit.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	code_edit.max_length=6
 	code_edit.text_submitted.connect(func(t): lancer("rejoindre",t))
+	code_edit.text_changed.connect(func(t):
+		var majuscules: String = t.to_upper()
+		if majuscules != t:
+			var curseur := code_edit.caret_column
+			code_edit.text = majuscules
+			code_edit.caret_column = curseur)
 	action("Créer",lancer.bind("creer"),383,758,397,101,true)
 	action("Rejoindre",func(): lancer("rejoindre",code_edit.text),1140,758,405,101,true)
 	action("Entraînement contre l’IA",choisir_adversaire,621,916,680,94,false,"ia")
@@ -648,7 +1033,7 @@ func guichet():
 func salle():
 	plaque(504,115,912,109)
 	titre("Salon privé    ·    "+salon.code,526,123,620,92,44,OR)
-	action("Copier le code",func(): DisplayServer.clipboard_set(salon.code); _statut("Code copié."),1145,133,250,72)
+	action("Copier le code",func(): DisplayServer.clipboard_set(salon.code); notifier("Code copié.",Notifications.Genre.SUCCES),1145,133,250,72)
 	var prets := true
 	var comptes := [0,0]
 	for eq in 2:
@@ -700,7 +1085,9 @@ func salle():
 	var pret:bool=salon.membres.get(Reseau.identite,{}).get("pret",false)
 	action("Annuler prêt" if pret else "Je suis prêt",func(): Reseau.envoyer("pret"),1402,752,406,78,not pret)
 	if salon.hote==Reseau.identite:
-		var lancement := action("Lancer le combat",func(): Reseau.envoyer("demarrer"),984,844,824,92,true)
+		var lancement := action("Lancer le combat",func():
+			ouvrir_chargement("Lancement du combat…")
+			Reseau.envoyer("demarrer"),984,844,824,92,true)
 		lancement.disabled=not prets or comptes[0]!=comptes[1]
 		lancement.tooltip_text="Les équipes doivent être équilibrées, tous les joueurs connectés et prêts."
 	else:
@@ -719,6 +1106,7 @@ func option_page(i):
 	afficher("Paramètres")
 
 func options_page():
+	reseau_edits.clear()
 	if brouillon.is_empty():
 		brouillon=Preferences.options.duplicate(true)
 		brouillon.port=port
@@ -760,7 +1148,7 @@ func options_page():
 				var y := 375+(i%7)*65
 				var nom:String= "Sort %d"%(i+1) if i<10 else ["Fin de tour","Annuler","Caractéristiques","Grimoire"][i-10]
 				gauche(nom,x,y,284,60,26)
-				var b := action(OS.get_keycode_string(brouillon.touches[i]),func(): touche=i; _statut("Appuie sur une touche. Les doublons seront échangés."),x+285,y,200,59)
+				var b := action(OS.get_keycode_string(brouillon.touches[i]),func(): touche=i; notifier("Appuie sur une touche. Les doublons seront échangés."),x+285,y,200,59)
 				b.focus_mode=Control.FOCUS_NONE
 		3:
 			gauche("Langue",610,385,385,56,30)
@@ -771,14 +1159,22 @@ func options_page():
 				var e := entree(interface,"",str(brouillon[k]),487)
 				placer(e,1100,464+85*i,487,68)
 				e.text_changed.connect(func(t): brouillon[k]=t)
+				reseau_edits[k] = e
 			gauche("Adresse API",610,634,404,58,30)
 			var api_edit := entree(interface,"",str(brouillon.get("api",Api.url)),487)
 			placer(api_edit,1100,634,487,68)
 			api_edit.text_changed.connect(func(t): brouillon.api=t)
 			if Api.connecte():
 				gauche("Compte : "+Api.nom_public(),610,724,480,60,26,OR)
-				action("Se déconnecter",func(): await Api.deconnexion(); _statut("Compte déconnecté."),1100,724,240,66)
-			action("Tester le serveur",tester_reseau,1350,724,240,66)
+				# Les lambdas capturent les variables à leur création : le bouton
+				# est relié après coup pour pouvoir l'afficher en chargement.
+				var sortie := action("Se déconnecter",func(): pass,1100,724,240,66)
+				sortie.pressed.connect(func():
+					IndicateurChargement.demarrer(sortie,"Déconnexion…")
+					await Api.deconnexion()
+					notifier("Compte déconnecté."))
+			var test_b := action("Tester le serveur",func(): pass,1350,724,240,66)
+			test_b.pressed.connect(func(): tester_reseau(test_b))
 	action("Réinitialiser",func(): brouillon=Preferences.DEFAUT.duplicate(true); Preferences.volume(brouillon); option_page(tab_options),606,862,465,85)
 	action("Appliquer",appliquer_options,1108,862,493,85,true)
 	Fiole.ornement(interface,145,894,124)
@@ -805,27 +1201,45 @@ func choix(nom,cle,y,items,valeurs=[]):
 
 func valide_reseau() -> bool:
 	var p := str(brouillon.port)
-	if not p.is_valid_int() or int(p)<1 or int(p)>65535 or brouillon.adresse.strip_edges().is_empty():
-		_statut("Vérifie l’adresse et le port (1–65535).")
+	var erreur := false
+	if brouillon.adresse.strip_edges().is_empty():
+		erreur = true
+		_erreur_reseau("adresse","Entre l’adresse du serveur.")
+	if not p.is_valid_int() or int(p)<1 or int(p)>65535:
+		erreur = true
+		_erreur_reseau("port","Port entre 1 et 65535.")
+	if erreur:
 		return false
 	brouillon.port=int(p)
 	brouillon.adresse=brouillon.adresse.strip_edges()
 	return true
 
-func tester_reseau():
-	if not valide_reseau():
+## Erreur sous le champ s'il est affiché (onglet Général), sinon notification.
+func _erreur_reseau(cle: String,message: String) -> void:
+	var champ: LineEdit = reseau_edits.get(cle)
+	if is_instance_valid(champ):
+		ErreurChamp.afficher(champ,message)
+	else:
+		notifier("Paramètres réseau : "+message,Notifications.Genre.ERREUR)
+
+func tester_reseau(b: Button = null):
+	if not valide_reseau() or IndicateurChargement.en_cours(b):
 		return
 	var test := ENetMultiplayerPeer.new()
 	if test.create_client(brouillon.adresse,brouillon.port)!=OK:
-		_statut("Adresse inaccessible.")
+		_erreur_reseau("adresse","Adresse inaccessible.")
 		return
-	_statut("Test de connexion…")
+	IndicateurChargement.demarrer(b,"Test…")
 	var limite := Time.get_ticks_msec()+3500
 	while test.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTING and Time.get_ticks_msec()<limite:
 		test.poll()
 		await get_tree().create_timer(0.08).timeout
+	IndicateurChargement.arreter(b)
 	if onglet=="Paramètres":
-		_statut("Serveur ENet joignable." if test.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED else "Aucune réponse du serveur.")
+		if test.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED:
+			notifier("Serveur ENet joignable.",Notifications.Genre.SUCCES)
+		else:
+			notifier("Aucune réponse du serveur.",Notifications.Genre.ERREUR)
 	test.close()
 
 func appliquer_options():
@@ -841,7 +1255,10 @@ func appliquer_options():
 		brouillon.api=str(brouillon.get("api",Api.url)).strip_edges()
 		Api.changer_url(brouillon.api)
 	var ok := Preferences.appliquer(brouillon)
-	_statut("Paramètres enregistrés." if ok else "Impossible d’enregistrer les paramètres.")
+	if ok:
+		notifier("Paramètres enregistrés.",Notifications.Genre.SUCCES)
+	else:
+		notifier("Impossible d’enregistrer les paramètres.",Notifications.Genre.ERREUR)
 
 func _input(e):
 	if Reseau.serveur or not e is InputEventKey or not e.pressed or e.echo or is_instance_valid(combat):
@@ -853,14 +1270,24 @@ func _input(e):
 		brouillon.touches[touche]=e.keycode
 		get_viewport().set_input_as_handled()
 		option_page(2)
-		_statut("Raccourci modifié. Clique sur Appliquer pour enregistrer.")
+		notifier("Raccourci modifié. Clique sur Appliquer pour enregistrer.")
 		return
-	if get_viewport().gui_get_focus_owner() is LineEdit or not salon.is_empty() or has_node("Fiche"):
+	if e.keycode==KEY_ESCAPE:
+		# Échap ferme seulement la fenêtre ouverte : jamais de changement de page.
+		if has_node("Fiche"):
+			return
+		if is_instance_valid(fenetre_ouverte):
+			fermer_fenetre()
+			get_viewport().set_input_as_handled()
+		elif amis_panneau and amis_panneau.ouvert:
+			amis_panneau.fermer()
+			get_viewport().set_input_as_handled()
+		return
+	if get_viewport().gui_get_focus_owner() is LineEdit or not salon.is_empty() or has_node("Fiche") \
+			or is_instance_valid(fenetre_ouverte):
 		return
 	if e.keycode==Preferences.options.touches[13]:
 		afficher("Sorts")
-	elif e.keycode==KEY_ESCAPE:
-		afficher("Accueil")
 	elif e.keycode==Preferences.options.touches[12]:
 		fiche_complete()
 
@@ -882,6 +1309,9 @@ var hist_decalage := 0
 var hist_page := {}
 var hist_stats := {}
 var hist_stats_perso := {}
+## Écran « Reprise de la partie… » ouvert : il se ferme au salon ou au combat,
+## ou si le serveur répond qu'il n'y a plus de partie.
+var _attente_reprise := false
 
 ## Connexion, reprise ou perte de la session du compte.
 func _compte_change() -> void:
@@ -890,23 +1320,31 @@ func _compte_change() -> void:
 	_statut("")
 	if Api.connecte():
 		if Reseau.partie_a_reprendre:
+			ouvrir_chargement("Reprise de la partie…")
+			_attente_reprise = true
 			var ticket: String = await Api.ticket()
 			if revision != _revision_compte:
 				return
 			if ticket and Reseau.partie_a_reprendre:
 				Reseau.reprendre_partie(ticket)
 				Reseau.maintenir = true
+			else:
+				_attente_reprise = false
+				fermer_chargement()
 		else:
 			# Connexion permanente au serveur de jeu : amis, présence, invitations.
 			Reseau.connecter_lobby(adresse,port)
+			ouvrir_chargement("Chargement des personnages…")
 		if amis_panneau:
 			amis_panneau.rafraichir()
 		await charger_personnages()
+		if not _attente_reprise:
+			fermer_chargement()
 		# Une réponse HTTP peut arriver après le salon ou la scène de combat.
 		if revision != _revision_compte or is_instance_valid(combat) or not salon.is_empty():
 			return
 		if onglet == "Connexion":
-			afficher("Accueil")
+			afficher("Accueil",true)
 		else:
 			_actualiser_statut()
 	elif Api.etat == Api.Etat.HORS_LIGNE:
@@ -916,8 +1354,9 @@ func _compte_change() -> void:
 			amis_panneau.vider()
 		if salon.is_empty() and not is_instance_valid(combat):
 			Reseau.deconnecter_lobby()
-		if salon.is_empty() and not is_instance_valid(combat):
-			afficher("Connexion")
+			_attente_reprise = false
+			fermer_chargement()
+			afficher("Connexion",true)
 
 func charger_personnages() -> void:
 	var revision := _revision_compte
@@ -925,7 +1364,7 @@ func charger_personnages() -> void:
 	if revision != _revision_compte:
 		return
 	if not r.ok:
-		_statut(Api.message(r))
+		notifier(Api.message(r),Notifications.Genre.ERREUR)
 		return
 	profils = r.data.characters.map(profil_api)
 	var dernier = r.data.get("last_character_id")
@@ -961,37 +1400,71 @@ func _remplacer_profil(donnees: Dictionary) -> void:
 
 func enregistrer_compte() -> void:
 	if not profil.communs.size() == 4:
-		_statut("Choisis quatre sorts communs dans Sorts.")
+		notifier("Choisis quatre sorts communs dans Sorts.",Notifications.Genre.ERREUR)
 		return
 	var r: Dictionary
 	if profil.id:
 		r = await Api.modifier_personnage(profil.id,{"colors":profil.couleurs,"spells":sorts_api(profil)})
 	else:
 		if profil.nom.strip_edges().length() < 3:
-			_statut("Choisis un nom de 3 à 20 caractères.")
+			_erreur_nom("Choisis un nom de 3 à 20 caractères.")
 			return
 		r = await Api.creer_personnage(profil.nom,profil.classe,profil.couleurs)
 		if r.ok and profil.communs != CatalogueArena.COMMUNS.slice(0,4):
 			var id: String = r.data.id
 			r = await Api.modifier_personnage(id,{"spells":sorts_api(profil)})
 	if not r.ok:
-		_statut(Api.message(r,"nom"))
+		var message := Api.message(r,"nom")
+		if int(r.code) == 422 or (int(r.code) == 409 and not message.begins_with("Nombre")):
+			_erreur_nom(message)
+		else:
+			notifier(message,Notifications.Genre.ERREUR)
 		return
 	_remplacer_profil(r.data)
 	Api.selectionner_personnage(profil.id)
-	_statut("Personnage enregistré.")
-	afficher("Personnages")
+	notifier("Personnage enregistré.",Notifications.Genre.SUCCES)
+	afficher("Personnages",true)
+
+## Erreur sur le nom : sous le champ de la création s'il est affiché.
+func _erreur_nom(message: String) -> void:
+	if onglet == "Création" and is_instance_valid(nom_edit):
+		ErreurChamp.afficher(nom_edit,message)
+	else:
+		notifier(message,Notifications.Genre.ERREUR)
 
 func supprimer_personnage() -> void:
+	var nom: String = profil.nom
 	var r: Dictionary = await Api.supprimer_personnage(profil.id)
 	if not r.ok:
-		_statut(Api.message(r))
+		notifier(Api.message(r),Notifications.Genre.ERREUR)
 		return
-	_statut("%s a été supprimé." % profil.nom)
 	await charger_personnages()
-	afficher("Personnages")
+	notifier("%s a été supprimé." % nom,Notifications.Genre.SUCCES)
+	afficher("Personnages",true)
 
-## Fenêtre par-dessus la page courante (voile, plaque, boutons).
+## Construit une fenêtre (v0.6.5) dans un calque au-dessus de la page :
+## Échap, Annuler ou Rester la ferment sans reconstruire la page.
+func _dans_fenetre(construire: Callable) -> Control:
+	fermer_fenetre()
+	var calque := Control.new()
+	calque.name = "Fenetre"
+	interface.add_child(calque)
+	calque.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var page_courante := interface
+	interface = calque
+	construire.call()
+	interface = page_courante
+	fenetre_ouverte = calque
+	return calque
+
+func fermer_fenetre() -> void:
+	if is_instance_valid(fenetre_ouverte):
+		fenetre_ouverte.get_parent().remove_child(fenetre_ouverte)
+		fenetre_ouverte.queue_free()
+	fenetre_ouverte = null
+
+## Fenêtre par-dessus la page courante (voile, plaque, titre), à appeler
+## depuis _dans_fenetre.
 func fenetre(largeur: int,hauteur: int,intitule: String) -> Vector2:
 	var voile := ColorRect.new()
 	voile.color = Color(0.05,0.02,0.07,0.7)
@@ -1003,22 +1476,41 @@ func fenetre(largeur: int,hauteur: int,intitule: String) -> Vector2:
 	titre(intitule,origine.x,origine.y+38,largeur,80,46,OR)
 	return origine
 
-func confirmer(texte_question: String,suite: Callable) -> void:
-	var o := fenetre(820,380,"Confirmation")
-	titre(texte_question,o.x+40,o.y+140,740,90,30)
-	action("Annuler",afficher.bind(onglet),o.x+70,o.y+250,320,80)
-	action("Confirmer",func(): afficher(onglet); suite.call(),o.x+430,o.y+250,320,80,true)
+## Confirmation. Avec un texte d'attente, la fenêtre reste ouverte pendant
+## l'opération (bouton en chargement), puis se ferme.
+func confirmer(texte_question: String,suite: Callable,oui := "Confirmer",attente := "",non := "Annuler") -> void:
+	_dans_fenetre(func():
+		var o := fenetre(820,400,"Confirmation")
+		var question := titre(texte_question,o.x+40,o.y+130,740,120,30)
+		question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		question.clip_text = false
+		action(non,fermer_fenetre,o.x+70,o.y+270,320,80).name = "Annuler"
+		action(oui,_valider_confirmation.bind(suite,attente),o.x+430,o.y+270,320,80,true).name = "Confirmer")
+
+func _valider_confirmation(suite: Callable,attente: String) -> void:
+	var calque := fenetre_ouverte
+	if not attente or not is_instance_valid(calque):
+		fermer_fenetre()
+		suite.call()
+		return
+	var oui: Button = calque.get_node_or_null("Confirmer")
+	if IndicateurChargement.en_cours(oui):
+		return
+	var non: Button = calque.get_node_or_null("Annuler")
+	if non:
+		non.disabled = true
+	IndicateurChargement.demarrer(oui,attente)
+	await suite.call()
+	if is_instance_valid(calque) and calque == fenetre_ouverte:
+		fermer_fenetre()
 
 ## Écran de connexion provisoire : le lanceur le remplacera.
 func connexion_page() -> void:
 	plaque(560,170,800,760,true)
 	titre("Connexion",600,215,720,90,62,OR)
 	titre("Compte Rang Arena",600,300,720,45,28)
-	if Api.etat == Api.Etat.CONNEXION:
-		titre("Connexion en cours…",600,480,720,60,34,OR)
-		return
 	email_edit = entree(interface,"Adresse email",email_edit.text if is_instance_valid(email_edit) else "",640)
-	placer(email_edit,640,380,640,72)
+	placer(email_edit,640,370,640,72)
 	mdp_edit = entree(interface,"Mot de passe","",640)
 	mdp_edit.secret = true
 	placer(mdp_edit,640,476,640,72)
@@ -1027,17 +1519,48 @@ func connexion_page() -> void:
 	case.button_pressed = souvenir
 	case.toggled.connect(func(v): souvenir = v)
 	interface.add_child(case)
-	placer(case,640,568,640,56)
-	var valider := func():
-		if Api.etat == Api.Etat.CONNEXION:
-			return
-		var erreur: String = await Api.connexion(email_edit.text,mdp_edit.text,souvenir)
-		if erreur:
-			_statut(erreur)
-	mdp_edit.text_submitted.connect(func(_t): valider.call())
-	action("Se connecter",valider,640,648,640,96,true)
-	titre("Pas encore de compte ? Crée-le dans l’API : %s/docs" % Api.url,580,770,760,44,21,OR)
-	titre("Adresse de l’API modifiable dans Paramètres › Général.",580,812,760,40,21)
+	placer(case,640,592,640,56)
+	mdp_edit.text_submitted.connect(func(_t): valider_connexion())
+	email_edit.text_submitted.connect(func(_t): mdp_edit.grab_focus())
+	connexion_bouton = action("Se connecter",valider_connexion,640,664,640,96,true)
+	if Api.etat == Api.Etat.CONNEXION:
+		IndicateurChargement.demarrer(connexion_bouton,"Connexion…")
+	titre("Pas encore de compte ? Crée-le dans l’API : %s/docs" % Api.url,580,786,760,44,21,OR)
+	titre("Adresse de l’API modifiable dans Paramètres › Général.",580,828,760,40,21)
+
+func valider_connexion() -> void:
+	if Api.etat == Api.Etat.CONNEXION or IndicateurChargement.en_cours(connexion_bouton):
+		return
+	var email := email_edit.text.strip_edges()
+	var erreur_saisie := false
+	if email.is_empty():
+		ErreurChamp.afficher(email_edit,"Entre ton adresse email.")
+		erreur_saisie = true
+	elif not "@" in email or email.ends_with("@"):
+		ErreurChamp.afficher(email_edit,"Adresse email invalide.")
+		erreur_saisie = true
+	if mdp_edit.text.is_empty():
+		ErreurChamp.afficher(mdp_edit,"Entre ton mot de passe.")
+		erreur_saisie = true
+	if erreur_saisie:
+		return
+	IndicateurChargement.demarrer(connexion_bouton,"Connexion…")
+	ouvrir_chargement("Connexion au compte…")
+	var erreur: String = await Api.connexion(email,mdp_edit.text,souvenir)
+	if not erreur:
+		return
+	fermer_chargement()
+	if onglet != "Connexion":
+		notifier(erreur,Notifications.Genre.ERREUR)
+		return
+	IndicateurChargement.arreter(connexion_bouton)
+	# La page a pu être reconstruite pendant l'attente : champs actuels.
+	if erreur.contains("mot de passe"):
+		ErreurChamp.afficher(mdp_edit,erreur)
+	elif erreur.contains("email"):
+		ErreurChamp.afficher(email_edit,erreur)
+	else:
+		notifier(erreur,Notifications.Genre.ERREUR)
 
 func historique_page() -> void:
 	plaque(60,120,640,880,true)
@@ -1069,7 +1592,7 @@ func _charger_historique() -> void:
 	var stats: Dictionary = await Api.statistiques()
 	var perso: Dictionary = await Api.statistiques(profil.id) if profil.get("id","") else {"ok":false}
 	if not page.ok or not stats.ok:
-		_statut(Api.message(page if not page.ok else stats))
+		notifier(Api.message(page if not page.ok else stats),Notifications.Genre.ERREUR)
 		return
 	hist_page = page.data
 	hist_stats = stats.data
@@ -1129,7 +1652,7 @@ static func _date_locale(iso: String) -> String:
 ## création d'un salon puis invitation dès son arrivée.
 func inviter_ami(compte: String) -> void:
 	if not Reseau.connecte():
-		_statut("Serveur de jeu indisponible : invitation impossible.")
+		notifier("Serveur de jeu indisponible : invitation impossible.",Notifications.Genre.ERREUR)
 		return
 	if salon.is_empty():
 		invitation_en_attente = compte
@@ -1140,24 +1663,25 @@ func inviter_ami(compte: String) -> void:
 ## « Rejoindre » sur une invitation : choix du personnage s'il y en a plusieurs.
 func rejoindre_invitation(code: String) -> void:
 	if not salon.is_empty() or is_instance_valid(combat):
-		_statut("Quitte d’abord ton salon.")
+		notifier("Quitte d’abord ton salon.",Notifications.Genre.ERREUR)
 		return
 	if profils.is_empty():
 		afficher("Personnages")
-		_statut("Crée un personnage pour rejoindre ton ami.")
+		notifier("Crée un personnage pour rejoindre ton ami.",Notifications.Genre.ERREUR)
 		return
 	if profils.size() == 1:
 		charger_profil(profils[0])
 		lancer("rejoindre",code)
 		return
-	var o := fenetre(760,170+mini(profils.size(),6)*86,"Choisir un personnage")
-	for i in mini(profils.size(),6):
-		var f: Dictionary = profils[i]
-		var classe := CatalogueArena.classe(f.classe)
-		action(f.nom+"  ·  "+(classe.nom if classe else f.classe),func():
-			afficher(onglet)
-			charger_profil(f)
-			lancer("rejoindre",code),o.x+80,o.y+130+i*86,600,72,f.get("id","")==profil.get("id",""))
+	_dans_fenetre(func():
+		var o := fenetre(760,170+mini(profils.size(),6)*86,"Choisir un personnage")
+		for i in mini(profils.size(),6):
+			var f: Dictionary = profils[i]
+			var classe := CatalogueArena.classe(f.classe)
+			action(f.nom+"  ·  "+(classe.nom if classe else f.classe),func():
+				fermer_fenetre()
+				charger_profil(f)
+				lancer("rejoindre",code),o.x+80,o.y+130+i*86,600,72,f.get("id","")==profil.get("id","")))
 
 # --- Personnages et création façon Dofus 3 (v0.6.4) ---------------------------
 
@@ -1289,7 +1813,8 @@ func personnages_page() -> void:
 	bouton_moderne("Sorts",ouvrir_sorts,1446,929,140,60)
 	bouton_moderne("Couleurs",modifier_couleurs,1286,929,146,60)
 	if Api.actif:
-		bouton_moderne("Supprimer",confirmer.bind("Supprimer définitivement %s ?" % profil.nom,supprimer_personnage),1132,929,140,60,"danger")
+		bouton_moderne("Supprimer",confirmer.bind("Supprimer définitivement %s ?" % profil.nom,supprimer_personnage,
+			"Supprimer","Suppression…"),1132,929,140,60,"danger")
 
 func _ligne_personnage(f: Dictionary) -> Button:
 	var c := CatalogueArena.classe(f.classe)
@@ -1337,7 +1862,7 @@ func selectionner_profil(f: Dictionary) -> void:
 		Api.selectionner_personnage(profil.id)
 	else:
 		charger_profil(f)
-	afficher("Personnages")
+	afficher("Personnages",true)
 
 func jouer_personnage() -> void:
 	if not Api.actif:
@@ -1351,7 +1876,7 @@ func ouvrir_sorts() -> void:
 
 func ouvrir_creation() -> void:
 	if Api.actif and profils.size() >= MAX_PERSONNAGES:
-		_statut("Tu as atteint la limite de %d personnages." % MAX_PERSONNAGES)
+		notifier("Tu as atteint la limite de %d personnages." % MAX_PERSONNAGES,Notifications.Genre.ERREUR)
 		return
 	preparer_creation("nouveau")
 	afficher("Création")
@@ -1364,7 +1889,26 @@ func preparer_creation(mode: String) -> void:
 	var classe: String = profil.classe if profil.classe in CatalogueArena.CLASSES else CatalogueArena.CLASSES[0]
 	var couleurs: Dictionary = couleurs_de(profil) if mode == "couleurs" else brouillon_personnage(classe).couleurs
 	creation = {"mode":mode,"classe":classe,"nom":profil.nom if mode == "couleurs" else "",
-		"couleurs":couleurs.duplicate(),"initiales":couleurs.duplicate(),"zone":0}
+		"couleurs":couleurs.duplicate(),"initiales":couleurs.duplicate(),"zone":0,
+		"classe_initiale":classe}
+
+## Création (classe, nom ou couleurs changés) ou sorts communs pas encore
+## enregistrés : quitter la page demande confirmation (v0.6.5).
+func modifications_non_enregistrees() -> bool:
+	if onglet == "Création" and not creation.is_empty():
+		if creation.couleurs != creation.initiales:
+			return true
+		if creation.mode == "nouveau":
+			return creation.classe != creation.get("classe_initiale",creation.classe) \
+				or not str(creation.nom).strip_edges().is_empty()
+	if onglet == "Sorts":
+		return profil.get("communs",[]) != sorts_initiaux
+	return false
+
+func abandonner_modifications() -> void:
+	if onglet == "Sorts":
+		profil.communs = sorts_initiaux.duplicate()
+	creation = {}
 
 func creation_page() -> void:
 	var c := CatalogueArena.classe(creation.classe)
@@ -1486,11 +2030,11 @@ func _panneau_classe(c: ClassePersonnage,nouveau: bool) -> void:
 		nom_edit.text_submitted.connect(func(_t): valider_creation())
 		var de := bouton_moderne("🎲",_nom_aleatoire,1800,732,56,56)
 		de.tooltip_text = "Nom au hasard"
-		bouton_moderne("Créer le personnage",valider_creation,1504,868,352,76,"principal")
+		creation_bouton = bouton_moderne("Créer le personnage",valider_creation,1504,868,352,76,"principal")
 	else:
 		etiquette(creation.nom,1504,732,352,56,26)
 		bouton_moderne("Annuler",afficher.bind("Personnages"),1504,868,140,76)
-		bouton_moderne("Enregistrer",valider_creation,1656,868,200,76,"principal")
+		creation_bouton = bouton_moderne("Enregistrer",valider_creation,1656,868,200,76,"principal")
 
 func _nom_aleatoire() -> void:
 	creation.nom = NOMS_ALEATOIRES.pick_random()
@@ -1535,6 +2079,8 @@ func _choisir_classe(id: String) -> void:
 	afficher("Création")
 
 func valider_creation() -> void:
+	if IndicateurChargement.en_cours(creation_bouton):
+		return
 	if creation.mode == "couleurs":
 		await _enregistrer_couleurs()
 		return
@@ -1542,7 +2088,7 @@ func valider_creation() -> void:
 	var teinte := Color.from_string(str(creation.couleurs.color_1),Color.WHITE)
 	if Api.actif:
 		if nom.length() < 3:
-			_statut("Choisis un nom de 3 à 20 caractères.")
+			_erreur_nom("Choisis un nom de 3 à 20 caractères.")
 			return
 		var ancien := profil
 		profil = brouillon_personnage(creation.classe)
@@ -1550,34 +2096,38 @@ func valider_creation() -> void:
 		profil.couleurs = creation.couleurs.duplicate()
 		profil.teinte = teinte
 		# Crée, sélectionne puis revient sur Mes personnages si l'API accepte.
+		IndicateurChargement.demarrer(creation_bouton,"Création…")
 		await enregistrer_compte()
+		IndicateurChargement.arreter(creation_bouton)
 		if not profil.get("id",""):
 			profil = ancien
 		return
 	if nom.is_empty():
-		_statut("Choisis un nom.")
+		_erreur_nom("Choisis un nom.")
 		return
 	for f in profils:
 		if f.nom == nom and f.classe == creation.classe:
-			_statut("Tu as déjà un personnage nommé %s." % nom)
+			_erreur_nom("Tu as déjà un personnage nommé %s." % nom)
 			return
 	profil = {"nom":nom,"classe":creation.classe,"communs":CatalogueArena.COMMUNS.slice(0,4),
 		"teinte":teinte,"couleurs":creation.couleurs.duplicate()}
 	sauver_profil()
-	_statut("Personnage créé.")
-	afficher("Personnages")
+	notifier("Personnage créé.",Notifications.Genre.SUCCES)
+	afficher("Personnages",true)
 
 func _enregistrer_couleurs() -> void:
 	var couleurs: Dictionary = creation.couleurs.duplicate()
 	if Api.actif:
+		IndicateurChargement.demarrer(creation_bouton,"Enregistrement…")
 		var r: Dictionary = await Api.modifier_personnage(profil.id,{"colors":couleurs})
+		IndicateurChargement.arreter(creation_bouton)
 		if not r.ok:
-			_statut(Api.message(r))
+			notifier(Api.message(r),Notifications.Genre.ERREUR)
 			return
 		_remplacer_profil(r.data)
 	else:
 		profil.couleurs = couleurs
 		profil.teinte = Color.from_string(str(couleurs.color_1),Color.WHITE)
 		sauver_profil()
-	_statut("Couleurs enregistrées.")
-	afficher("Personnages")
+	notifier("Couleurs enregistrées.",Notifications.Genre.SUCCES)
+	afficher("Personnages",true)
