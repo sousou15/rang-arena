@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.5.1
+# Rang Arena — prototype 0.6.5.2
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,21 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.6.5.2 — nouveau logo et icônes dorées
+
+Images seulement (plus la position du logo dans l'en-tête) : protocole **8**, compatible avec
+les clients 0.6.5 et 0.6.5.1.
+
+- Nouveau logo **RANG ARENA** sur fond transparent, entier et avec de la marge : lettres
+  dorées, « ARENA » entre deux filets, gemme magenta sur un rameau. L'ancien logo avait un
+  fond violet incrusté et était coupé en bas.
+- Neuf icônes redessinées dans un même style (dégradé doré, contour sombre, ombre légère,
+  fond transparent, marges) : `accueil`, `persos`, `amis`, `sorts`, `salons`, `ia`, `livre`,
+  `reglages`, `sortie`. L'ancienne icône Accueil était rognée sur les côtés.
+- Les fichiers du jeu sont à environ deux fois leur taille d'affichage (icônes 64 px, logo
+  136 px de haut) pour rester nets sans scintillement ; les originaux en grand sont livrés
+  à part.
 
 ## Mise à jour 0.6.5.1 — fenêtres au style moderne
 

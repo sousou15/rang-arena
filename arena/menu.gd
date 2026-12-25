@@ -287,10 +287,10 @@ func entete() -> void:
 	filet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	interface.add_child(filet)
 	placer(filet,0,84,1920,1)
-	image_ui(preload("res://ui/rang/logo.png"),36,12,151,60)
+	image_ui(preload("res://ui/rang/logo.png"),40,8,130,68).name = "Logo"
 	var tabs := ["Accueil","Personnages","Sorts","Salons"]
 	var icones := ["accueil","persos","sorts","salons"]
-	var x := 221.0
+	var x := 196.0
 	for i in tabs.size():
 		var tab: String = tabs[i]
 		var actif: bool = tab == onglet or (tab=="Salons" and onglet=="Salon") or (tab=="Personnages" and onglet=="Création")

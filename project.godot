@@ -1,26 +1,44 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
+
 [application]
-config/version="0.6.5.1"
+
 config/name="Rang Arena"
+config/version="0.6.5.2"
 run/main_scene="res://arena/menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+
 [autoload]
+
 Preferences="*res://arena/preferences.gd"
 Reseau="*res://arena/reseau.gd"
 Api="*res://arena/client/api.gd"
+
 [display]
+
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
+
 [editor_plugins]
+
 enabled=PackedStringArray("res://addons/editeur_zones/plugin.cfg")
+
 [rendering]
+
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-textures/default_filters/use_nearest_mipmap_filter=false
+
 [threading]
+
 worker_pool/max_threads=2

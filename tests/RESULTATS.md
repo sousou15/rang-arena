@@ -1,5 +1,12 @@
 # Vérifications du prototype
 
+## 0.6.5.2 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel
+
+Images et position du logo seulement. `lancer_tests.sh` : TOUS LES TESTS OK
+(dont `interactions_test` 45/45 et `personnages_test`). Captures vérifiées sous Xvfb :
+en-tête (logo, onglets, Paramètres, Quitter), accueil (icônes du panneau Jouer).
+
+
 ## 0.6.5.1 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.3 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |
