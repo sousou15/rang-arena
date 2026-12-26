@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.5.2
+# Rang Arena — prototype 0.6.6
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,62 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.6.6 — écrans refaits (personnages, grimoire, salons, salle, historique, paramètres)
+
+Le protocole reste **8** : un client 0.6.5.x et un client 0.6.6 jouent ensemble. Pour les
+statistiques par classe de l'historique, mets l'API à jour en **0.6.6**
+(`GET /statistics/me/classes`, sans migration) ; avec une API plus ancienne, l'historique
+fonctionne et la section « Par classe » indique qu'elle est indisponible.
+
+- **Mes personnages** : cartes avec le portrait en fond ; la carte choisie est plus grande,
+  liserée d'or, avec ses rôles ; « Créer un personnage » et le nombre d'emplacements libres.
+  En bas, une barre : nom, classe, rôles, PV, **corbeille** (infobulle « Supprimer »,
+  confirmation), **cercle chromatique** (Couleurs), **grimoire** (Sorts) et un grand bouton
+  **JOUER** à coins coupés. Poussières dorées dans le faisceau du projecteur.
+- **Grimoire** : sorts de classe à gauche (« Toujours équipés »), sorts communs en cartes à
+  droite (badge ✓ et sa touche quand il est placé). En bas, la barre de sorts telle qu'en
+  combat : les 6 sorts de classe puis 4 cases pour les sorts communs (touches 7 à 0) ; un clic
+  sur une case pleine la vide, un clic sur un « + » la vise. **Enregistrer** reste grisé
+  (« Choisis encore N sorts ») tant que les 4 ne sont pas choisis ; pastille « Modifications
+  non enregistrées ». L'infobulle est **celle du combat**, calculée sur les caractéristiques
+  de base de la classe. Pas de changement de personnage depuis le grimoire.
+- **Infobulle des sorts** : le cadre doré `cadre.png` est retiré, le style plat classique est
+  utilisé partout, en combat aussi.
+- **Icônes de sorts** : les 36 icônes sont recadrées sur leur dessin (les cadres incrustés
+  étaient coupés à droite ou collés aux bords) et reçoivent un cadre uniforme, couleur de la
+  classe ou doré pour les sorts communs, en 160 × 160 px (les originaux restent dans
+  l'historique git, tag `v0.6.5.2`).
+- **Salons** : l'illustration du théâtre est gardée, sans l'inscription « Salons privés ».
+  Boutons **Créer** et **Rejoindre** à coins coupés, lueur chaude au survol de chaque
+  guichet, bouton **Coller** dans le champ du code, pastille « N amis en ligne » qui ouvre le
+  menu Amis, globe des **paramètres réseau**. L'entraînement contre l'IA n'est plus sur cette
+  page : il reste dans l'accueil.
+- **Salle d'attente, face à face** : une équipe sur chaque bord avec de grandes cartes
+  illustrées (couronne de l'hôte, badge VOUS, état Prêt / En attente / Résultats /
+  Déconnecté, joueur déconnecté grisé). Au centre : le code (clic = copier), le médaillon
+  **VS** avec le format en direct (3 v 3), **Prêt**, **LANCER LE COMBAT** avec la raison écrite
+  quand il est grisé (« En attente : Luna pas prêt · Taboun déconnecté »), la discussion
+  (noms aux couleurs des équipes), Changer d'équipe et Quitter le salon.
+- **Historique, façon LoL** : à gauche Compte / Personnage, anneau du taux de victoire,
+  V / D / N, dégâts infligés et subis, soins, puis chaque classe (parties, % de victoires,
+  barre). À droite, une ligne par partie : bande bleue (victoire), rouge (défaite) ou grise
+  (annulée), mode (Entraînement, Duel · 1v1, Équipes · 5v5), date relative (« il y a 3
+  jours », date exacte en infobulle), personnage, dégâts avec barre, soins et les deux équipes
+  en miniatures. Pages ‹ › de 7 parties.
+- **Paramètres en fenêtre par-dessus le jeu** (comme LoL), depuis n'importe quel écran :
+  onglets à gauche (Audio, Graphismes, Commandes, Général), curseurs dorés, interrupteurs,
+  listes sombres, touches en keycaps (clic → « Appuie… »), noms de touches en français
+  (Échap, Espace…), test réseau avec pastille d'état, compte et « Se déconnecter ».
+  **Annuler**, **×** ou **Échap** ferment sans rien garder ; **Appliquer** s'allume dès qu'un
+  réglage change (pastille « Modifications non enregistrées ») ; **Réinitialiser** remet les
+  réglages par défaut sans toucher au réseau. La fenêtre rouvre sur le dernier onglet.
+- **Barre d'état** : pastille de couleur devant le compte et le serveur de jeu (vert connecté,
+  orange en cours avec clignotement, rouge déconnecté, gris hors ligne ou mode local).
+- Composants partagés dans `ui/commun/` : `BoutonJouer` (coins coupés, reflet au survol,
+  compatible avec le chargement dans les boutons), `IconeVectorielle` (corbeille, coller,
+  copier, couronne, globe, cercle chromatique…), `PastilleEtat`, `Poussieres`, `MedaillonVS`,
+  et dans `StyleModerne` : panneaux de jeu, interrupteurs, curseurs, listes, champs, infobulles.
 
 ## Mise à jour 0.6.5.2 — nouveau logo et icônes dorées
 
@@ -200,13 +256,16 @@ Options du serveur : `--port=7777`, `--api=http://…` (ou `RANG_API_URL`), `--d
 2. **Personnages** : jusqu’à 10 par compte. Choisis une classe, un nom (3 à 20 lettres, chiffres,
    - ou _, unique) puis **Créer**. La classe et le nom ne changent plus ensuite.
    **Couleurs** : 5 couleurs enregistrées ; la couleur 1 teinte le modèle (les autres serviront aux
-   futures zones de matériau). **Choisir les sorts** : 4 communs ; la barre suit l’ordre fixe
-   (6 sorts de classe puis les 4 communs). **Supprimer** demande une confirmation.
-3. **Salons** : adresse et port du serveur dans Paramètres → Général. Crée un salon, donne le code,
-   prêts, lancement par l’hôte. **Entraînement** : choix de la classe adverse.
+   futures zones de matériau, cercle chromatique de la barre). **Grimoire** (icône du livre) :
+   4 sorts communs ; la barre suit l’ordre fixe (6 sorts de classe puis les 4 communs).
+   La **corbeille** supprime le personnage après confirmation.
+3. **Salons** : adresse et port du serveur dans Paramètres → Général (ou le globe en bas à
+   droite des Salons). Crée un salon, donne le code (bouton Coller pour celui reçu), prêts,
+   lancement par l’hôte. **Entraînement** (Accueil) : choix de la classe adverse.
 4. **Historique et statistiques** (Accueil) : parties du compte, victoires, défaites, nuls, dégâts,
-   soins, pour le compte et pour le personnage choisi. Les entraînements apparaissent dans
-   l’historique mais pas dans les statistiques.
+   soins, pour le compte et pour le personnage choisi, et par classe. Les entraînements
+   apparaissent dans l’historique mais pas dans les statistiques.
+5. **Paramètres** (roue dentée de l’en-tête) : fenêtre par-dessus l’écran en cours.
 
 Les règles de la 0.4 sont inchangées : pas d’abandon, aucun joueur retiré pour une déconnexion,
 reconnexion automatique, reprise après fermeture du jeu, résultats consultés indépendamment.

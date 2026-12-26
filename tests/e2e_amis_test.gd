@@ -64,7 +64,7 @@ func _surveiller_lobby() -> void:
 	await get_tree().create_timer(1.0).timeout
 	print("PASS COUPURE_DISCRETE" if not bandeau.visible and onglet == "Accueil"
 		else "FAIL COUPURE bandeau=%s onglet=%s" % [bandeau.visible, onglet])
-	print("STATUT ", statut_label.text)
+	print("STATUT ", texte_statut())
 	while not Reseau.connecte():
 		await get_tree().create_timer(0.2).timeout
 	print("PASS LOBBY_RETABLI tentatives=%d" % Reseau.tentative)

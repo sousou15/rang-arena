@@ -1,5 +1,26 @@
 # Vérifications du prototype
 
+## 0.6.6 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `interactions_test.tscn` sans compte | blocs 0.6.5.1 + Mes personnages (carte choisie plus grande, barre Couleurs / Sorts / JOUER, infobulle, pas de corbeille en local, sélection au clic) ; grimoire (6 sorts de classe, une carte par sort commun, case vidée → Enregistrer grisé avec « Choisis encore 1 sort », pastille de modification, case « + » visée puis remplie, infobulle de style plat) ; Salons (sans entraînement, Coller, boutons à coins coupés, globe → Paramètres › Général) ; salle d'attente (LANCER grisé avec la raison, format 2 v 1, joueur déconnecté grisé, discussion) ; pastilles grises hors ligne ; noms de touches ; date relative ; milliers ; Paramètres en fenêtre (par-dessus l'accueil, dernier onglet, Appliquer grisé puis actif, 5 curseurs, brouillon gardé entre onglets, touche qui écoute, Échap ferme sans rien garder, test réseau, Annuler) | 85/85 OK |
+| `interactions_test.tscn` avec l'API (joueur8) | blocs 0.6.5 + pastille verte du compte, corbeille dans la barre, historique avec statistiques par classe et une ligne par partie | 12/12 OK |
+| `lancer_tests.sh` | inchangé + interactions | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` | inchangé + historique de joueur8 | 18/18, BOUT EN BOUT : OK |
+| `reprise_ui.sh` | inchangé ; contrôle des icônes de classe passé de 512 à 160 px | OK |
+| `options_test.tscn` | Paramètres en fenêtre : fermée avant le raccourci G | OK |
+| Backend `pytest` | 32 tests + `test_class_statistics` | 33/33 OK |
+
+Tests adaptés : la barre d'état est maintenant en trois parties (compte, serveur, message) ;
+`texte_statut()` rend le texte complet que `reprise_ui`, `e2e_amis_test` et
+`interactions_test` vérifiaient sur l'ancien libellé unique.
+
+Captures vérifiées sous Xvfb : Mes personnages (local et compte), grimoire avec l'infobulle du
+combat, Salons sans titre, salle d'attente face à face, Paramètres (4 onglets), historique
+d'un compte (15 parties, 3 pages), barre de sorts en combat avec les nouvelles icônes.
+
+
 ## 0.6.5.2 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel
 
 Images et position du logo seulement. `lancer_tests.sh` : TOUS LES TESTS OK

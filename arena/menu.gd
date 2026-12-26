@@ -7,6 +7,11 @@ const SAUVEGARDE := "user://personnages.json"
 var interface: Control
 var page: VBoxContainer
 var statut_label: Label
+## Barre du bas (v0.6.6) : pastille + texte pour le compte et pour le serveur.
+var statut_jeu_label: Label
+var statut_extra_label: Label
+var pastille_compte: PastilleEtat
+var pastille_jeu: PastilleEtat
 var profil := {"nom":"", "classe":"flambeur","communs":CatalogueArena.COMMUNS.slice(0,4),"teinte":Color.WHITE}
 var profils: Array = []
 var salon := {}
@@ -78,6 +83,7 @@ func _ready() -> void:
 		theme.set_stylebox(mode,"Button",style(c,8))
 	theme.set_stylebox("normal","LineEdit",style(Color("#1b1426"),8))
 	theme.set_stylebox("panel","PanelContainer",style(FOND,12))
+	StyleModerne.infobulles(theme)
 	notifications = Notifications.new()
 	add_child(notifications)
 	if Api.actif:
@@ -112,6 +118,10 @@ func afficher(nom: String,force := false) -> void:
 	# La sortie réseau libère ces écrans avant de rendre la navigation au menu.
 	if is_instance_valid(combat) or (not salon.is_empty() and nom != "Salon"):
 		return
+	if nom == "Paramètres":
+		# Fenêtre par-dessus la page courante (v0.6.6), sans changer de page.
+		ouvrir_parametres()
+		return
 	if not force and nom != onglet and modifications_non_enregistrees():
 		confirmer("Quitter sans enregistrer ?\nTes modifications seront perdues.",func():
 			abandonner_modifications()
@@ -119,6 +129,7 @@ func afficher(nom: String,force := false) -> void:
 		return
 	if nom == "Sorts" and onglet != "Sorts":
 		sorts_initiaux = profil.get("communs",[]).duplicate()
+		grimoire_cible = -1
 	fenetre_ouverte = null
 	if Api.actif and not Api.connecte() and nom not in ["Connexion","Paramètres","Salon"]:
 		nom = "Connexion"
@@ -154,9 +165,8 @@ func afficher(nom: String,force := false) -> void:
 	elif nom!="Accueil":
 		bg.modulate=Color(0.65,0.55,0.7)
 	touche=-1
-	if nom!="Paramètres":
-		brouillon={}
-		Preferences.volume(Preferences.options)
+	brouillon={}
+	Preferences.volume(Preferences.options)
 	Preferences.contexte("selection" if nom in ["Personnages","Création"] else "menu")
 	entete()
 	match nom:
@@ -165,10 +175,13 @@ func afficher(nom: String,force := false) -> void:
 		"Création": creation_page()
 		"Sorts": sorts_page()
 		"Salons": guichet()
-		"Paramètres": options_page()
 		"Salon": salle()
 		"Connexion": connexion_page()
 		"Historique": historique_page()
+	# La barre d'état reste au-dessus des dégradés de la page.
+	var barre_etat := interface.get_node_or_null("BarreEtat")
+	if barre_etat:
+		interface.move_child(barre_etat,-1)
 
 func texte(parent: Node, contenu: String, taille := 24,couleur := TEXTE) -> Label:
 	var l := Label.new()
@@ -348,8 +361,52 @@ func entete() -> void:
 	placer(separation,1826,27,1,30)
 	var quitter := _bouton_entete("Quitter le jeu",confirmer_quitter,1836,true)
 	_icone_entete(quitter,"sortie")
-	statut_label = etiquette("",36,1042,1850,30,15,Color("cdbcc9"))
+	_barre_etat()
 	_actualiser_statut()
+
+## Barre d'état du bas : compte et serveur de jeu, chacun avec sa pastille.
+func _barre_etat() -> void:
+	var barre := HBoxContainer.new()
+	barre.name = "BarreEtat"
+	barre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	barre.add_theme_constant_override("separation",10)
+	interface.add_child(barre)
+	placer(barre,36,1046,1850,24)
+	pastille_compte = PastilleEtat.new()
+	statut_label = _texte_etat(barre)
+	var espace := Control.new()
+	espace.custom_minimum_size.x = 16
+	barre.add_child(espace)
+	barre.add_child(pastille_compte)
+	barre.move_child(pastille_compte,0)
+	pastille_jeu = PastilleEtat.new()
+	barre.add_child(pastille_jeu)
+	statut_jeu_label = _texte_etat(barre)
+	statut_extra_label = _texte_etat(barre)
+	statut_extra_label.add_theme_color_override("font_color",Color("ffd08a"))
+	for p in [pastille_compte,pastille_jeu]:
+		p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		p.custom_minimum_size = Vector2(9,9)
+
+func _texte_etat(parent: Control) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size",14)
+	l.add_theme_color_override("font_color",Color("cdbcc9"))
+	l.add_theme_color_override("font_shadow_color",Color(0,0,0,0.75))
+	l.add_theme_constant_override("shadow_offset_y",2)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+## Texte complet de la barre d'état (tests, journal).
+func texte_statut() -> String:
+	if not is_instance_valid(statut_label):
+		return ""
+	var t := statut_label.text + "    |    " + statut_jeu_label.text
+	if statut_extra_label.text:
+		t += "    |    " + statut_extra_label.text
+	return t
 
 func _bouton_entete(aide: String,cb: Callable,x: float,danger := false) -> Button:
 	var b := bouton(interface,"",cb,48,48)
@@ -756,21 +813,38 @@ func _actualiser_statut() -> void:
 	if not is_instance_valid(statut_label):
 		return
 	var compte := "Mode local"
+	var etat_compte := PastilleEtat.Etat.NEUTRE
 	if Api.actif:
 		compte = "Compte déconnecté"
+		etat_compte = PastilleEtat.Etat.DECONNECTE
 		if Api.connecte():
 			compte = Api.nom_public() + " · Compte connecté"
+			etat_compte = PastilleEtat.Etat.CONNECTE
 		elif Api.etat == Api.Etat.CONNEXION:
 			compte = "Connexion au compte…"
+			etat_compte = PastilleEtat.Etat.EN_COURS
 	var jeu := "Hors partie"
+	var etat_jeu := PastilleEtat.Etat.NEUTRE
 	match Reseau.etat:
-		Reseau.Connexion.CONNECTE: jeu = "connecté"
-		Reseau.Connexion.CONNEXION: jeu = "connexion…"
+		Reseau.Connexion.CONNECTE:
+			jeu = "connecté"
+			etat_jeu = PastilleEtat.Etat.CONNECTE
+		Reseau.Connexion.CONNEXION:
+			jeu = "connexion…"
+			etat_jeu = PastilleEtat.Etat.EN_COURS
 		Reseau.Connexion.RECONNEXION:
 			jeu = "reprise…" if Reseau.reprise_initiale else "reconnexion… (tentative %d)" % maxi(1,Reseau.tentative)
-	statut_label.text = compte + "    |    Serveur de jeu · " + jeu
-	if statut:
-		statut_label.text += "    |    " + statut
+			etat_jeu = PastilleEtat.Etat.EN_COURS
+		Reseau.Connexion.INCOMPATIBLE, Reseau.Connexion.REMPLACEE:
+			etat_jeu = PastilleEtat.Etat.DECONNECTE
+	if statut.begins_with("Serveur déconnecté") or statut.begins_with("Connexion impossible") \
+			or statut == Protocole.MESSAGE_INCOMPATIBLE:
+		etat_jeu = PastilleEtat.Etat.DECONNECTE
+	statut_label.text = compte
+	statut_jeu_label.text = "Serveur de jeu · " + jeu
+	statut_extra_label.text = statut
+	pastille_compte.etat = etat_compte
+	pastille_jeu.etat = etat_jeu
 
 func _statut(t: String) -> void:
 	statut=t
@@ -942,7 +1016,6 @@ var brouillon := {}
 var touche := -1
 var tab_options := 0
 var discussion := ""
-var chat_label:Label
 
 func art(id,x,y,w,h):
 	return image_ui(load("res://ui/rang/art/"+id+".webp"),x,y,w,h)
@@ -953,57 +1026,326 @@ func gauche(t,x,y,w,h,taille,c:=TEXTE) -> Label:
 	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	return l
 
+## Grimoire (v0.6.6, option B) : sorts de classe à gauche (toujours
+## équipés), sorts communs en cartes à droite, et en bas la barre de sorts
+## telle qu'en combat avec les 4 cases des sorts communs (touches 7 à 0).
+## L'infobulle est celle du combat, calculée sur les caractéristiques de base
+## de la classe.
+var grimoire_cible := -1
+
 func sorts_page():
 	var fiche := CatalogueArena.classe(profil.classe)
-	plaque(380,114,1160,111)
-	image_ui(fiche.portrait,393,120,98,98)
-	titre("Grimoire du "+fiche.nom,490,118,940,102,58,OR)
-	Fiole.ornement(interface,1420,114,108)
+	var accent := StyleModerne.accent(profil.classe)
 	var acteur := fiche.creer_entite(Vector2i.ZERO,0)
+	if profil.nom:
+		acteur.nom = profil.nom
 	var bulle := preload("res://ui/survol_sort.gd").new()
+	bulle.name = "InfobulleSort"
+
+	var anneau := Panel.new()
+	anneau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s_anneau := StyleModerne.boite(accent,Color("fff1cc"),36,2)
+	s_anneau.shadow_color = Color(accent,0.55)
+	s_anneau.shadow_size = 14
+	anneau.add_theme_stylebox_override("panel",s_anneau)
+	interface.add_child(anneau)
+	placer(anneau,40,104,72,72)
+	var tete := TextureRect.new()
+	tete.texture = fiche.portrait
+	tete.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tete.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tete.material = masque_rond()
+	tete.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	anneau.add_child(tete)
+	placer(tete,3,3,66,66)
+	StyleModerne.surtitre(interface,"Grimoire",130,112,300)
+	var nom_t: String = profil.nom if profil.nom else fiche.nom
+	var nom := StyleModerne.libelle(interface,nom_t,130,132,700,42,34,Color("ffe1a6"),true)
+	nom.add_theme_color_override("font_shadow_color",Color("7a4316"))
+	nom.add_theme_constant_override("shadow_offset_y",2)
+	var largeur_nom := minf(700.0,police_grasse().get_string_size(nom_t,HORIZONTAL_ALIGNMENT_LEFT,-1,34).x)
+	StyleModerne.libelle(interface,"·  "+" ".join(fiche.nom.to_upper().split("")),130+largeur_nom+12,140,300,30,16,accent,true)
+
+	# Sorts de classe.
+	var gauche_p := StyleModerne.panneau_jeu(interface,40,200,900,624)
+	gauche_p.name = "SortsClasse"
+	StyleModerne.libelle(gauche_p,"Sorts de classe",24,18,400,36,24,StyleModerne.TEXTE,true)
+	var verrou := StyleModerne.pastille(gauche_p,"      Toujours équipés · 6",0,20,Color(accent,0.1),Color(accent,0.35),accent.lightened(0.45),13)
+	verrou.position.x = 876-verrou.size.x
+	_icone_cadenas(verrou,accent.lightened(0.45))
+	_filet_section(gauche_p,24,64,852)
+	for i in fiche.sorts.size():
+		var sort: Sort = fiche.sorts[i]
+		var ligne := Panel.new()
+		ligne.name = "Sort_"+sort.identifiant
+		ligne.mouse_filter = Control.MOUSE_FILTER_STOP
+		ligne.mouse_default_cursor_shape = Control.CURSOR_HELP
+		ligne.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.03),Color(1,1,1,0.06),14))
+		gauche_p.add_child(ligne)
+		placer(ligne,24,78+i*88,852,80)
+		ligne.mouse_entered.connect(func(): ligne.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.06),Color(0.94,0.72,0.35,0.45),14)))
+		ligne.mouse_exited.connect(func(): ligne.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.03),Color(1,1,1,0.06),14)))
+		_icone_sort(ligne,sort,14,10,60)
+		StyleModerne.libelle(ligne,sort.nom,90,12,520,28,20,Color.WHITE,true)
+		StyleModerne.libelle(ligne,_resume_sort(sort,acteur),90,40,520,26,15,Color("cbb8c7"))
+		var pa := _pilule_cout(ligne,"%d PA" % sort.cout_pa,0,24,true)
+		var po := _pilule_cout(ligne,_texte_portee(sort),0,24,false,108)
+		po.position.x = 852-14-108
+		pa.position.x = po.position.x-10-pa.size.x
+		bulle.lier(ligne,sort,acteur)
+
+	# Sorts communs.
+	var droite_p := StyleModerne.panneau_jeu(interface,980,200,900,624)
+	droite_p.name = "SortsCommuns"
+	StyleModerne.libelle(droite_p,"Sorts communs",24,18,400,36,24,StyleModerne.TEXTE,true)
+	var aide := RichTextLabel.new()
+	aide.bbcode_enabled = true
+	aide.fit_content = true
+	aide.scroll_active = false
+	aide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aide.add_theme_font_size_override("normal_font_size",14)
+	aide.add_theme_font_size_override("bold_font_size",14)
+	aide.add_theme_font_override("bold_font",police_grasse())
+	aide.add_theme_color_override("default_color",Color("cdbcc9"))
+	aide.text = "[right]Clique pour placer dans ta barre · [b][color=#ffd99a]%d[/color][/b] / 4[/right]" % profil.communs.size()
+	droite_p.add_child(aide)
+	placer(aide,420,26,456,24)
+	_filet_section(droite_p,24,64,852)
+	var complet: bool = profil.communs.size() >= 4
+	for i in CatalogueArena.COMMUNS.size():
+		var sort: Sort = CatalogueArena.sort_id(CatalogueArena.COMMUNS[i])
+		var place: int = profil.communs.find(sort.identifiant)
+		var carte := _carte_commun(sort,acteur,place,complet)
+		droite_p.add_child(carte)
+		placer(carte,24+(i%3)*288,78+(i/3)*266,274,254)
+		bulle.lier(carte,sort,acteur)
+
+	# Barre de sorts.
+	var barre := StyleModerne.panneau_jeu(interface,40,852,1840,140,18)
+	barre.name = "BarreSorts"
+	StyleModerne.surtitre(barre,"Barre de sorts",30,34,180)
+	var explication := StyleModerne.libelle(barre,"Telle qu’en combat. Clique un + pour le remplir.",30,54,180,66,14,Color("a8949f"))
+	_texte_multiligne(explication)
+	var x := 222.0
+	for i in fiche.sorts.size():
+		var case := Control.new()
+		case.mouse_filter = Control.MOUSE_FILTER_STOP
+		barre.add_child(case)
+		placer(case,x,24,70,70)
+		_icone_sort(case,fiche.sorts[i],0,0,70)
+		bulle.lier(case,fiche.sorts[i],acteur)
+		StyleModerne.libelle(barre,_nom_touche(i),x,98,70,22,14,Color("cdbcc9"),true,HORIZONTAL_ALIGNMENT_CENTER)
+		x += 80
+	var separation := ColorRect.new()
+	separation.color = Color(0.94,0.72,0.35,0.3)
+	separation.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	barre.add_child(separation)
+	placer(separation,x+6,28,1,84)
+	x += 30
+	StyleModerne.surtitre(barre,"Tes 4 sorts communs",x,12,300)
+	for i in 4:
+		var id: String = profil.communs[i] if i < profil.communs.size() else ""
+		var case := _case_commune(id,i,acteur,bulle)
+		barre.add_child(case)
+		placer(case,x+i*86,34,76,76)
+		StyleModerne.libelle(barre,_nom_touche(6+i),x+i*86,112,76,22,14,Color("cdbcc9"),true,HORIZONTAL_ALIGNMENT_CENTER)
+	var manque: int = 4-profil.communs.size()
+	sorts_bouton = BoutonJouer.new("Enregistrer" if manque <= 0 else "Choisis encore %d sort%s" % [manque,"s" if manque > 1 else ""])
+	sorts_bouton.name = "Enregistrer"
+	sorts_bouton.taille_texte = 21 if manque <= 0 else 18
+	sorts_bouton.espacement = 1.0
+	sorts_bouton.pressed.connect(valider_sorts)
+	barre.add_child(sorts_bouton)
+	placer(sorts_bouton,1840-26-260,62,260,64)
+	sorts_bouton.disabled = manque > 0
+	if modifications_non_enregistrees():
+		var pill := _pastille_modifs(barre)
+		pill.position = Vector2(1840-26-pill.size.x,18)
 	interface.add_child(bulle)
-	for col in 2:
-		var x := 85+col*880
-		plaque(x,228,870,578,true)
-		gauche("Sorts de classe   ·   6" if col==0 else "Sorts communs   ·   %d / 4"%profil.communs.size(),x+70,243,690,66,34,OR)
-		for i in 6:
-			var s:Sort=fiche.sorts[i] if col==0 else CatalogueArena.sort_id(CatalogueArena.COMMUNS[i])
-			var y := 313+i*76
-			var b := bouton(interface,"",equip.bind(s.identifiant),792,73)
-			b.position=Vector2(x+39,y)
-			b.flat=true
-			b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if col else Control.CURSOR_HELP
-			var effets := PackedStringArray()
-			for e in s.effets:
-				effets.append(str(e.infos_infobulle(acteur).get("texte","")).replace("\n"," · "))
-			var desc := " · ".join(effets)
-			bulle.lier(b,s,acteur)
-			image_ui(s.icone,x+51,y+4,64,64)
-			gauche(s.nom,x+130,y,415,39,28)
-			gauche(desc,x+130,y+36,414,32,19)
-			titre("%d PA"%s.cout_pa,x+549,y,83,70,23,OR)
-			titre("%d–%d PO"%[s.portee_min,s.portee_max]+(" +" if s.portee_flexible else ""),x+630,y,134,70,21,OR)
-			if col:
-				var case := plaque(x+769,y+13,46,46)
-				case.mouse_filter=Control.MOUSE_FILTER_IGNORE
-				if s.identifiant in profil.communs:
-					case.add_theme_stylebox_override("panel",style(Color("8e2485")))
-					titre("✓",x+769,y+10,46,48,29).remove_theme_font_override("font")
-	plaque(87,829,1747,170,true)
-	gauche("Sorts\néquipés",157,854,180,112,30,OR)
-	var liste := fiche.sorts.duplicate()
-	for id in profil.communs:
-		liste.append(CatalogueArena.sort_id(id))
-	for i in 10:
-		var x := 330+i*99
-		var slot := plaque(x,860,78,78)
-		if i<liste.size():
-			slot.mouse_filter = Control.MOUSE_FILTER_STOP
-			bulle.lier(slot,liste[i],acteur)
-			image_ui(liste[i].icone,x+2,862,74,74)
-		titre(OS.get_keycode_string(Preferences.options.touches[i]),x,940,78,35,22,OR)
-	sorts_bouton = action("Enregistrer",valider_sorts,1360,868,401,94,true)
-	sorts_bouton.disabled = profil.communs.size()!=4
+
+## Libellé sur plusieurs lignes : retour à la ligne, sans coupure « … ».
+static func _texte_multiligne(l: Label) -> void:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.clip_text = false
+	l.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+
+func _nom_touche(i: int) -> String:
+	var touches: Array = Preferences.options.touches
+	return nom_clavier(touches[i]) if i < touches.size() else ""
+
+## Nom d'une touche en français (Échap, Espace, Entrée…).
+static func nom_clavier(code: int) -> String:
+	match code:
+		KEY_ESCAPE: return "Échap"
+		KEY_SPACE: return "Espace"
+		KEY_ENTER, KEY_KP_ENTER: return "Entrée"
+		KEY_BACKSPACE: return "Retour"
+		KEY_DELETE: return "Suppr"
+		KEY_SHIFT: return "Maj"
+		KEY_CTRL: return "Ctrl"
+		KEY_ALT: return "Alt"
+		KEY_TAB: return "Tab"
+		KEY_UP: return "Haut"
+		KEY_DOWN: return "Bas"
+		KEY_LEFT: return "Gauche"
+		KEY_RIGHT: return "Droite"
+	return OS.get_keycode_string(code)
+
+## Résumé d'une ligne des effets d'un sort (dégâts, retraits…).
+func _resume_sort(s: Sort,acteur: Entite) -> String:
+	var effets := PackedStringArray()
+	for e in s.effets:
+		var t := str(e.infos_infobulle(acteur).get("texte","")).replace("\n"," · ")
+		if t:
+			effets.append(t)
+	return " · ".join(effets)
+
+func _texte_portee(s: Sort) -> String:
+	if s.portee_min == s.portee_max:
+		return "%d PO" % s.portee_min
+	return "%d–%d PO" % [s.portee_min,s.portee_max]
+
+## Pastille de coût : PA en bleu, PO en or.
+func _pilule_cout(parent: Control,t: String,x: float,y: float,pa: bool,largeur := 0.0) -> Panel:
+	var police := police_grasse()
+	var w := largeur if largeur > 0 else police.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+24
+	var fond := Color(0.35,0.63,1,0.14) if pa else Color(0.94,0.72,0.35,0.1)
+	var bord := Color(0.43,0.69,1,0.4) if pa else Color(0.94,0.72,0.35,0.35)
+	var p := Panel.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel",StyleModerne.boite(fond,bord,8))
+	parent.add_child(p)
+	placer(p,x,y,w,30)
+	StyleModerne.libelle(p,t,0,0,w,30,15,Color("bcdcff") if pa else Color("ffdca0"),true,HORIZONTAL_ALIGNMENT_CENTER)
+	return p
+
+## Icône d'un sort à la taille voulue (le cadre est dans l'image).
+func _icone_sort(parent: Control,s: Sort,x: float,y: float,cote: float) -> TextureRect:
+	var i := TextureRect.new()
+	i.texture = s.icone
+	i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(i)
+	placer(i,x,y,cote,cote)
+	return i
+
+func _filet_section(parent: Control,x: float,y: float,w: float) -> void:
+	var f := ColorRect.new()
+	f.color = Color(0.94,0.72,0.35,0.22)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(f)
+	placer(f,x,y,w,1)
+
+func _icone_cadenas(parent: Control,teinte: Color) -> void:
+	var dessin := Control.new()
+	dessin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(dessin)
+	placer(dessin,12,8,13,13)
+	dessin.draw.connect(func():
+		dessin.draw_rect(Rect2(1.5,5.5,10,7),teinte,false,1.6)
+		dessin.draw_arc(Vector2(6.5,5.5),3.2,PI,TAU,12,teinte,1.6,true))
+
+## Pastille orange « Modifications non enregistrées ».
+func _pastille_modifs(parent: Control) -> Panel:
+	var p := StyleModerne.pastille(parent,"     Modifications non enregistrées",0,0,Color(1,0.69,0.23,0.1),
+		Color(1,0.69,0.23,0.45),Color("ffd08a"),13)
+	p.name = "ModificationsNonEnregistrees"
+	var point := PastilleEtat.new(PastilleEtat.Etat.EN_COURS)
+	p.add_child(point)
+	placer(point,13,10,8,8)
+	point.set_process(false)
+	return p
+
+## Carte d'un sort commun : grande icône, nom, effet, coûts et badge (✓ et
+## sa touche s'il est placé, + sinon). Clic : placer ou retirer.
+func _carte_commun(sort: Sort,acteur: Entite,place: int,complet: bool) -> Button:
+	var pris := place >= 0
+	var b := Button.new()
+	b.name = "Commun_"+sort.identifiant
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var fond := Color(0.94,0.72,0.35,0.08) if pris else Color(1,1,1,0.03)
+	var bord := Color(0.94,0.72,0.35,0.35) if pris else Color(1,1,1,0.06)
+	for etat in ["normal","focus","disabled"]:
+		b.add_theme_stylebox_override(etat,StyleModerne.boite(fond,bord,16))
+	var survol := StyleModerne.boite(Color(1,1,1,0.06),Color(1,0.84,0.55,0.8),16)
+	survol.shadow_color = Color(0.94,0.72,0.35,0.3)
+	survol.shadow_size = 16
+	b.add_theme_stylebox_override("hover",survol)
+	b.add_theme_stylebox_override("pressed",survol)
+	if complet and not pris:
+		b.modulate = Color(1,1,1,0.5)
+	elif pris:
+		b.modulate = Color(1,1,1,0.85)
+	b.pressed.connect(equip.bind(sort.identifiant))
+	_icone_sort(b,sort,95,22,84)
+	StyleModerne.libelle(b,sort.nom,10,112,254,26,19,Color.WHITE,true,HORIZONTAL_ALIGNMENT_CENTER)
+	var effet := StyleModerne.libelle(b,_resume_sort(sort,acteur),16,138,242,42,14,Color("cbb8c7"),false,HORIZONTAL_ALIGNMENT_CENTER)
+	_texte_multiligne(effet)
+	effet.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	effet.max_lines_visible = 2
+	var pa := _pilule_cout(b,"%d PA" % sort.cout_pa,0,196,true)
+	var po := _pilule_cout(b,_texte_portee(sort),0,196,false)
+	var total := pa.size.x+8+po.size.x
+	pa.position.x = (274-total)/2.0
+	po.position.x = pa.position.x+pa.size.x+8
+	var badge := Panel.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var texte_badge := ("✓ "+_nom_touche(6+place)) if pris else "+"
+	var w := maxf(28.0,police_grasse().get_string_size(texte_badge,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+16)
+	badge.add_theme_stylebox_override("panel",StyleModerne.boite(Color("f0b85a") if pris else Color(1,1,1,0.06),
+		Color("ffe0a0") if pris else Color(1,1,1,0.1),14,1))
+	b.add_child(badge)
+	placer(badge,274-12-w,12,w,28)
+	StyleModerne.libelle(badge,texte_badge,0,0,w,28,14,Color("2a1206") if pris else Color("cdbcc9"),true,HORIZONTAL_ALIGNMENT_CENTER)
+	return b
+
+## Case des sorts communs dans la barre : pleine (clic = retirer, petite croix)
+## ou « + » en pointillé (clic = la viser ; elle s'éclaire).
+func _case_commune(id: String,i: int,acteur: Entite,bulle: Node) -> Button:
+	var b := Button.new()
+	b.name = "Case%d" % (i+1)
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var vise := id == "" and grimoire_cible == i
+	if id:
+		var s: Sort = CatalogueArena.sort_id(id)
+		b.tooltip_text = ""
+		for etat in ["normal","focus","disabled","hover","pressed"]:
+			b.add_theme_stylebox_override(etat,StyleModerne.boite(Color(0,0,0,0),Color(0,0,0,0),14,0))
+		_icone_sort(b,s,0,0,76)
+		var croix := Panel.new()
+		croix.name = "Croix"
+		croix.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		croix.add_theme_stylebox_override("panel",StyleModerne.boite(Color("3a1420"),Color(1,0.55,0.55,0.6),11,1))
+		croix.visible = false
+		b.add_child(croix)
+		placer(croix,61,-7,22,22)
+		StyleModerne.libelle(croix,"×",0,-2,22,24,16,Color("ffb0b0"),true,HORIZONTAL_ALIGNMENT_CENTER)
+		b.mouse_entered.connect(func(): croix.visible = true)
+		b.mouse_exited.connect(func(): croix.visible = false)
+		b.pressed.connect(func(): grimoire_cible = -1; equip(id))
+		bulle.lier(b,s,acteur)
+	else:
+		var bord := Color("ffd28a") if vise else Color(0.94,0.72,0.35,0.35)
+		var normal := StyleModerne.boite(Color(0.94,0.72,0.35,0.12) if vise else Color(1,1,1,0.02),bord,14,2)
+		if vise:
+			normal.shadow_color = Color(0.94,0.72,0.35,0.45)
+			normal.shadow_size = 18
+		for etat in ["normal","focus","disabled"]:
+			b.add_theme_stylebox_override(etat,normal)
+		var survol := StyleModerne.boite(Color(0.94,0.72,0.35,0.1),Color("ffd28a"),14,2)
+		b.add_theme_stylebox_override("hover",survol)
+		b.add_theme_stylebox_override("pressed",survol)
+		var plus := IconeVectorielle.creer("plus",Color("ffd28a") if vise else Color(0.94,0.72,0.35,0.6),Vector2(34,34),2.0)
+		b.add_child(plus)
+		plus.position = Vector2(21,21)
+		b.tooltip_text = "Choisis un sort commun à droite"
+		b.pressed.connect(func():
+			grimoire_cible = -1 if grimoire_cible == i else i
+			afficher("Sorts",true))
+	return b
 
 func equip(id:String):
 	if id not in CatalogueArena.COMMUNS:
@@ -1012,6 +1354,7 @@ func equip(id:String):
 		profil.communs.erase(id)
 	elif profil.communs.size()<4:
 		profil.communs.append(id)
+		grimoire_cible = -1
 	else:
 		notifier("Retire d’abord un sort commun.",Notifications.Genre.ERREUR)
 		return
@@ -1046,13 +1389,44 @@ func valider_sorts():
 	afficher("Accueil",true)
 	notifier("Sorts enregistrés.",Notifications.Genre.SUCCES)
 
+## Salons (v0.6.6, option A sans titre) : l'illustration du théâtre sans
+## l'inscription « Salons privés », les boutons Créer et Rejoindre à coins
+## coupés posés sur les boutons dessinés, une lueur chaude au survol de chaque
+## guichet, un bouton Coller dans le champ du code, la pastille des amis en
+## ligne et le globe des paramètres réseau.
 func guichet():
 	art("guichet",0,108,1920,805)
-	code_edit=entree(interface,"A B C D E F","",441)
-	placer(code_edit,1121,665,447,76)
-	code_edit.add_theme_font_size_override("font_size",32)
-	code_edit.alignment=HORIZONTAL_ALIGNMENT_CENTER
-	code_edit.max_length=6
+	var creer_zone := _zone_guichet("ZoneCreer",250,180)
+	var creer := BoutonJouer.new("+  Créer")
+	creer.name = "Creer"
+	creer.taille_texte = 30
+	creer.espacement = 2.0
+	creer.pressed.connect(lancer.bind("creer"))
+	creer_zone.add_child(creer)
+	placer(creer,131,571,400,104)
+
+	var rejoindre_zone := _zone_guichet("ZoneRejoindre",990,180)
+	code_edit = LineEdit.new()
+	code_edit.name = "Code"
+	code_edit.placeholder_text = "ABCDEF"
+	code_edit.max_length = 6
+	code_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	code_edit.add_theme_font_override("font",police_grasse())
+	code_edit.add_theme_font_size_override("font_size",34)
+	code_edit.add_theme_color_override("font_color",Color("ffe6b0"))
+	code_edit.add_theme_color_override("font_placeholder_color",Color(1,0.9,0.69,0.28))
+	code_edit.add_theme_constant_override("minimum_character_width",0)
+	for etat in ["normal","read_only"]:
+		var st := StyleModerne.boite(Color("100614"),Color(0.94,0.72,0.35,0.6),12)
+		st.content_margin_left = 56
+		st.content_margin_right = 56
+		code_edit.add_theme_stylebox_override(etat,st)
+	var focus_st := StyleModerne.boite(Color("100614"),Color("ffd28a"),12,2)
+	focus_st.content_margin_left = 56
+	focus_st.content_margin_right = 56
+	code_edit.add_theme_stylebox_override("focus",focus_st)
+	rejoindre_zone.add_child(code_edit)
+	placer(code_edit,131,485,447,76)
 	code_edit.text_submitted.connect(func(t): lancer("rejoindre",t))
 	code_edit.text_changed.connect(func(t):
 		var majuscules: String = t.to_upper()
@@ -1060,179 +1434,941 @@ func guichet():
 			var curseur := code_edit.caret_column
 			code_edit.text = majuscules
 			code_edit.caret_column = curseur)
-	action("Créer",lancer.bind("creer"),383,758,397,101,true)
-	action("Rejoindre",func(): lancer("rejoindre",code_edit.text),1140,758,405,101,true)
-	action("Entraînement contre l’IA",choisir_adversaire,621,916,680,94,false,"ia")
-	action("Paramètres réseau",func(): tab_options=3; afficher("Paramètres"),1500,934,351,68)
+	var coller := Button.new()
+	coller.name = "Coller"
+	rejoindre_zone.add_child(coller)
+	placer(coller,524,501,44,44)
+	StyleModerne.bouton_icone(coller,"Coller le code")
+	coller.add_child(IconeVectorielle.creer("coller",Color("f0c27a"),Vector2(22,22)))
+	coller.get_child(coller.get_child_count()-1).position = Vector2(11,11)
+	coller.pressed.connect(coller_code)
+	var rejoindre := BoutonJouer.new("Rejoindre")
+	rejoindre.name = "Rejoindre"
+	rejoindre.taille_texte = 30
+	rejoindre.espacement = 2.0
+	rejoindre.pressed.connect(func(): lancer("rejoindre",code_edit.text))
+	rejoindre_zone.add_child(rejoindre)
+	placer(rejoindre,153,571,400,104)
+
+	if Api.actif and amis_panneau:
+		_pastille_amis(creer_zone)
+	var reseau := Button.new()
+	reseau.name = "ParametresReseau"
+	interface.add_child(reseau)
+	placer(reseau,1812,960,68,68)
+	StyleModerne.bouton_icone(reseau,"Paramètres réseau")
+	reseau.add_child(IconeVectorielle.creer("globe",Color("f0c27a"),Vector2(38,38),2.2))
+	reseau.get_child(reseau.get_child_count()-1).position = Vector2(15,15)
+	reseau.pressed.connect(option_page.bind(3))
+
+## Collé depuis le presse-papiers : lettres et chiffres, 6 au plus, en capitales.
+func coller_code() -> void:
+	if not is_instance_valid(code_edit):
+		return
+	var brut := DisplayServer.clipboard_get().strip_edges().to_upper()
+	var code := ""
+	for car in brut:
+		if (car >= "A" and car <= "Z") or (car >= "0" and car <= "9"):
+			code += car
+	code = code.substr(0,6)
+	if code.is_empty():
+		ErreurChamp.afficher(code_edit,"Aucun code dans le presse-papiers.")
+		return
+	code_edit.text = code
+	code_edit.caret_column = code.length()
+	code_edit.grab_focus()
+
+## Zone d'un guichet : une lueur chaude apparaît quand la souris la survole.
+## Les boutons du guichet sont ses enfants (la lueur reste allumée dessus).
+func _zone_guichet(nom: String,x: float,y: float) -> Control:
+	var zone := Control.new()
+	zone.name = nom
+	zone.mouse_filter = Control.MOUSE_FILTER_PASS
+	interface.add_child(zone)
+	placer(zone,x,y,700,740)
+	var lueur := TextureRect.new()
+	lueur.name = "Lueur"
+	var g := GradientTexture2D.new()
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5,0.5)
+	g.fill_to = Vector2(0.5,0.0)
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0,Color(1,0.77,0.43,0.32))
+	g.gradient.add_point(0.55,Color(1,0.55,0.24,0.12))
+	g.gradient.set_color(g.gradient.get_point_count()-1,Color(1,0.55,0.24,0.0))
+	lueur.texture = g
+	lueur.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lueur.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var additif := CanvasItemMaterial.new()
+	additif.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	lueur.material = additif
+	lueur.modulate.a = 0.0
+	zone.add_child(lueur)
+	placer(lueur,-30,-30,760,800)
+	zone.mouse_entered.connect(func(): zone.create_tween().tween_property(lueur,"modulate:a",1.0,0.25))
+	zone.mouse_exited.connect(func():
+		if not zone.get_global_rect().has_point(zone.get_global_mouse_position()):
+			zone.create_tween().tween_property(lueur,"modulate:a",0.0,0.25))
+	return zone
+
+## « 3 amis en ligne » sous le guichet Créer : ouvre le menu Amis.
+func _pastille_amis(zone: Control) -> void:
+	var b := Button.new()
+	b.name = "AmisEnLigne"
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.tooltip_text = "Ouvrir la liste d’amis"
+	zone.add_child(b)
+	b.pressed.connect(func(): amis_panneau.basculer())
+	var maj := func():
+		if not is_instance_valid(b):
+			return
+		for enfant in b.get_children():
+			enfant.queue_free()
+		var en_ligne: Array = amis_panneau.amis_en_ligne()
+		var n := en_ligne.size()
+		var texte_p := "Aucun ami en ligne" if n == 0 else ("1 ami en ligne" if n == 1 else "%d amis en ligne" % n)
+		var avatars := mini(n,3)
+		var largeur := 16.0+avatars*18.0+(8.0 if avatars else 0.0)+18.0 \
+			+police_grasse().get_string_size(texte_p,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+30.0
+		placer(b,350-largeur/2.0,728,largeur,40)
+		var normal := StyleModerne.boite(Color(0.063,0.024,0.078,0.88),Color(0.94,0.72,0.35,0.4),20)
+		var survol := StyleModerne.boite(Color(0.12,0.047,0.13,0.95),Color(0.94,0.72,0.35,0.7),20)
+		for etat in ["normal","focus","disabled"]:
+			b.add_theme_stylebox_override(etat,normal)
+		b.add_theme_stylebox_override("hover",survol)
+		b.add_theme_stylebox_override("pressed",survol)
+		var x := 8.0
+		for i in avatars:
+			var ami: Dictionary = en_ligne[i]
+			var classe := CatalogueArena.classe(str(ami.get("class_id","")))
+			var rond := Panel.new()
+			rond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rond.add_theme_stylebox_override("panel",StyleModerne.boite(StyleModerne.accent(str(ami.get("class_id",""))),Color("1a0a1e"),13,2))
+			b.add_child(rond)
+			placer(rond,x,7,26,26)
+			if classe:
+				var tete := TextureRect.new()
+				tete.texture = classe.portrait
+				tete.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				tete.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				tete.material = masque_rond()
+				tete.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				rond.add_child(tete)
+				placer(tete,2,2,22,22)
+			else:
+				StyleModerne.libelle(rond,str(ami.get("display_name","?")).left(1).to_upper(),0,0,26,26,11,Color("2a0e06"),true,HORIZONTAL_ALIGNMENT_CENTER)
+			x += 18
+		if avatars:
+			x += 16
+		var point := PastilleEtat.new(PastilleEtat.Etat.CONNECTE if n else PastilleEtat.Etat.NEUTRE)
+		b.add_child(point)
+		placer(point,x,16,8,8)
+		StyleModerne.libelle(b,texte_p,x+18,0,largeur-x-40,40,15,Color("f4e2ec"),true)
+		StyleModerne.libelle(b,"›",largeur-24,-1,14,40,20,Color("f0c27a"),true)
+	maj.call()
+	amis_panneau.amis_changes.connect(maj)
+	b.tree_exiting.connect(func(): if amis_panneau.amis_changes.is_connected(maj): amis_panneau.amis_changes.disconnect(maj))
+
+## Salle d'attente (v0.6.6, option B, face à face) : une équipe sur chaque
+## bord de l'écran avec de grandes cartes illustrées ; au centre le code (clic
+## = copier), le médaillon VS avec le format en direct, Prêt, LANCER LE COMBAT
+## avec la raison écrite quand il est grisé, la discussion, Changer d'équipe
+## et Quitter.
+var chat_liste: VBoxContainer
 
 func salle():
-	plaque(504,115,912,109)
-	titre("Salon privé    ·    "+salon.code,526,123,620,92,44,OR)
-	action("Copier le code",func(): DisplayServer.clipboard_set(salon.code); notifier("Code copié.",Notifications.Genre.SUCCES),1145,133,250,72)
+	var membres_equipe := [[],[]]
+	for id in salon.membres:
+		var f: Dictionary = salon.membres[id]
+		membres_equipe[int(f.equipe)].append(id)
+	var attente := PackedStringArray()
 	var prets := true
-	var comptes := [0,0]
+	for id in salon.membres:
+		var f: Dictionary = salon.membres[id]
+		var present: bool = f.get("connecte",true)
+		var disponible: bool = f.get("etape","salon") == "salon"
+		if not present:
+			attente.append("%s déconnecté" % f.nom)
+		elif not disponible:
+			attente.append("%s voit ses résultats" % f.nom)
+		elif not f.pret:
+			attente.append("%s pas prêt" % f.nom)
+		prets = prets and f.pret and present and disponible
+	var equilibre: bool = membres_equipe[0].size() == membres_equipe[1].size()
 	for eq in 2:
-		var x := 104+eq*870
-		var couleur := Color("90cdff") if eq==0 else Color("ff9caa")
-		plaque(x,245,844,479,true)
-		Fiole.ornement(interface,x+58,228,94,Color("328be6") if eq==0 else Color("ee3658"))
-		for id in salon.membres:
-			var f:Dictionary=salon.membres[id]
-			if f.equipe!=eq:
-				continue
-			var c := CatalogueArena.classe(f.classe)
-			var y:int=328+comptes[eq]*72
-			var present:bool = f.get("connecte",true)
-			var disponible:bool = f.get("etape","salon")=="salon"
-			plaque(x+45,y,755,65)
-			var portrait := image_ui(c.portrait,x+54,y+2,62,61)
-			if not present:
-				portrait.modulate = Color(0.55,0.45,0.6)
-			gauche(("★  " if id==salon.hote else "")+f.nom,x+130,y,267,65,26,OR if id==Reseau.identite else TEXTE)
-			gauche(c.nom,x+408,y,190,65,23,couleur)
-			if not present:
-				titre("Déconnecté",x+590,y,205,65,24,Color("e58fa6"))
-			elif not disponible:
-				titre("Résultats",x+590,y,205,65,24,Color("c9a6d6"))
-			else:
-				titre("Prêt" if f.pret else "En attente",x+590,y,205,65,24,Color("afe18b") if f.pret else OR)
-			prets=prets and f.pret and present and disponible
-			comptes[eq]+=1
-		gauche(("Équipe azur" if eq==0 else "Équipe carmin")+"    ·    %d / 5"%comptes[eq],x+175,259,550,60,37,couleur)
-		for i in range(comptes[eq],5):
-			gauche("+     Place libre",x+72,330+i*72,650,60,24,Color("b89caa"))
-	plaque(104,739,844,270,true)
-	chat_label=gauche("",158,767,747,125,21)
-	chat_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	chat_label.max_lines_visible=4
+		_equipe_salle(eq,membres_equipe[eq])
+
+	StyleModerne.surtitre(interface,"Salon privé",600,108,720).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var police := police_grasse()
+	var code_t: String = str(salon.code)
+	var largeur_code := 22.0+police.get_string_size(code_t,HORIZONTAL_ALIGNMENT_LEFT,-1,30).x+8.0*code_t.length()+14+22+18
+	var code_b := Button.new()
+	code_b.name = "CopierCode"
+	code_b.focus_mode = Control.FOCUS_NONE
+	code_b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	code_b.tooltip_text = "Copier le code"
+	var normal_code := StyleModerne.boite(Color(0.063,0.024,0.078,0.9),Color(0.94,0.72,0.35,0.55),14)
+	var survol_code := StyleModerne.boite(Color(0.11,0.04,0.12,0.95),Color("ffd28a"),14)
+	survol_code.shadow_color = Color(0.94,0.72,0.35,0.3)
+	survol_code.shadow_size = 16
+	for etat in ["normal","focus","disabled"]:
+		code_b.add_theme_stylebox_override(etat,normal_code)
+	code_b.add_theme_stylebox_override("hover",survol_code)
+	code_b.add_theme_stylebox_override("pressed",survol_code)
+	interface.add_child(code_b)
+	placer(code_b,960-largeur_code/2.0,138,largeur_code,56)
+	var x_lettre := 22.0
+	for lettre in code_t:
+		StyleModerne.libelle(code_b,lettre,x_lettre,0,40,56,30,Color("ffe1a6"),true)
+		x_lettre += police.get_string_size(lettre,HORIZONTAL_ALIGNMENT_LEFT,-1,30).x+8.0
+	code_b.add_child(IconeVectorielle.creer("copier",Color("f0c27a"),Vector2(22,22)))
+	code_b.get_child(code_b.get_child_count()-1).position = Vector2(largeur_code-18-22,17)
+	code_b.pressed.connect(func(): DisplayServer.clipboard_set(code_t); notifier("Code copié.",Notifications.Genre.SUCCES))
+
+	var vs := MedaillonVS.new()
+	vs.name = "VS"
+	vs.format = "%d v %d" % [membres_equipe[0].size(),membres_equipe[1].size()]
+	interface.add_child(vs)
+	placer(vs,860,240,200,200)
+
+	var moi: Dictionary = salon.membres.get(Reseau.identite,{})
+	var pret_moi: bool = moi.get("pret",false)
+	var pret_b := Button.new()
+	pret_b.name = "Pret"
+	pret_b.focus_mode = Control.FOCUS_NONE
+	pret_b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	pret_b.text = "      Prêt !" if pret_moi else "      Je suis prêt"
+	pret_b.add_theme_font_override("font",police)
+	pret_b.add_theme_font_size_override("font_size",18)
+	var vert := Color("3ddc84")
+	var normal_pret := StyleModerne.boite(Color("143a26f0") if pret_moi else Color("1c0d22f0"),Color(vert,0.7) if pret_moi else Color(1,1,1,0.18),14)
+	if pret_moi:
+		normal_pret.shadow_color = Color(vert,0.3)
+		normal_pret.shadow_size = 18
+	var survol_pret := normal_pret.duplicate() as StyleBoxFlat
+	survol_pret.bg_color = Color("1a4a30f5") if pret_moi else Color("2a1630f5")
+	survol_pret.border_color = Color(vert,0.9) if pret_moi else Color(1,0.84,0.55,0.7)
+	for etat in ["normal","focus","disabled"]:
+		pret_b.add_theme_stylebox_override(etat,normal_pret)
+	pret_b.add_theme_stylebox_override("hover",survol_pret)
+	pret_b.add_theme_stylebox_override("pressed",survol_pret)
+	var couleur_pret := Color("bff7d2") if pret_moi else StyleModerne.TEXTE
+	for cle in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		pret_b.add_theme_color_override(cle,couleur_pret)
+	interface.add_child(pret_b)
+	placer(pret_b,600,470,720,62)
+	var largeur_pret := police.get_string_size(pret_b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+	var coche := IconeVectorielle.creer("coche",couleur_pret,Vector2(22,22),2.6)
+	pret_b.add_child(coche)
+	coche.position = Vector2(360-largeur_pret/2.0,20)
+	pret_b.pressed.connect(func(): Reseau.envoyer("pret"))
+
+	var hote: bool = salon.hote == Reseau.identite
+	var lancement := BoutonJouer.new("LANCER LE COMBAT",true)
+	lancement.name = "Lancer"
+	lancement.taille_texte = 25
+	lancement.pressed.connect(func():
+		ouvrir_chargement("Lancement du combat…")
+		Reseau.envoyer("demarrer"))
+	interface.add_child(lancement)
+	placer(lancement,600,546,720,76)
+	var raison := ""
+	if not equilibre:
+		attente.insert(0,"équipes déséquilibrées (%d v %d)" % [membres_equipe[0].size(),membres_equipe[1].size()])
+	if not attente.is_empty():
+		raison = "En attente : "+" · ".join(attente)
+	elif not hote:
+		raison = "En attente de l’hôte"
+	lancement.disabled = not hote or not prets or not equilibre
+	lancement.tooltip_text = "Les équipes doivent être équilibrées, tous les joueurs connectés et prêts."
+	var raison_l := StyleModerne.libelle(interface,raison if raison else "Tout le monde est prêt !",600,628,720,26,14,
+		Color("ffc66e") if raison else Color("7ef0a8"),true,HORIZONTAL_ALIGNMENT_CENTER)
+	raison_l.name = "Raison"
+
+	var chat := StyleModerne.panneau_jeu(interface,600,680,720,276,20,Color(0.94,0.72,0.35,0.4))
+	chat.name = "Discussion"
+	StyleModerne.surtitre(chat,"Discussion",18,16,300)
+	var defile := ScrollContainer.new()
+	defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	defile.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	chat.add_child(defile)
+	placer(defile,18,42,684,164)
+	chat_liste = VBoxContainer.new()
+	chat_liste.alignment = BoxContainer.ALIGNMENT_END
+	chat_liste.add_theme_constant_override("separation",6)
+	chat_liste.custom_minimum_size = Vector2(684,164)
+	defile.add_child(chat_liste)
 	maj_chat()
-	var msg := entree(interface,"Message…",discussion,563)
-	placer(msg,152,904,563,62)
-	msg.max_length=160
+	var msg := LineEdit.new()
+	msg.name = "Message"
+	msg.placeholder_text = "Écris un message…"
+	msg.text = discussion
+	msg.max_length = 160
+	StyleModerne.champ(msg)
+	chat.add_child(msg)
+	placer(msg,18,212,624,50)
 	msg.text_changed.connect(func(t): discussion=t)
 	var envoi := func():
+		if msg.text.strip_edges().is_empty():
+			return
 		Reseau.envoyer("chat",{"message":msg.text})
 		msg.clear()
 		discussion=""
 	msg.text_submitted.connect(func(_t): envoi.call())
-	action("Envoyer",envoi,728,902,172,66)
-	action("Changer d’équipe",func(): Reseau.envoyer("equipe"),984,752,405,78)
-	var pret:bool=salon.membres.get(Reseau.identite,{}).get("pret",false)
-	action("Annuler prêt" if pret else "Je suis prêt",func(): Reseau.envoyer("pret"),1402,752,406,78,not pret)
-	if salon.hote==Reseau.identite:
-		var lancement := action("Lancer le combat",func():
-			ouvrir_chargement("Lancement du combat…")
-			Reseau.envoyer("demarrer"),984,844,824,92,true)
-		lancement.disabled=not prets or comptes[0]!=comptes[1]
-		lancement.tooltip_text="Les équipes doivent être équilibrées, tous les joueurs connectés et prêts."
-	else:
-		titre("En attente de l’hôte",990,847,810,89,29,OR)
-	action("Quitter le salon",func(): Reseau.envoyer("quitter"),1180,945,438,69)
+	var envoyer := Button.new()
+	envoyer.name = "Envoyer"
+	chat.add_child(envoyer)
+	placer(envoyer,652,212,50,50)
+	StyleModerne.bouton_icone(envoyer,"Envoyer")
+	envoyer.add_child(IconeVectorielle.creer("envoyer",Color("ffd28a"),Vector2(22,22),2.2))
+	envoyer.get_child(envoyer.get_child_count()-1).position = Vector2(13,14)
+	envoyer.pressed.connect(envoi)
 
+	var changer := _bouton_texte_icone("Changer d’équipe","echange",StyleModerne.TEXTE,false)
+	changer.name = "ChangerEquipe"
+	changer.pressed.connect(func(): Reseau.envoyer("equipe"))
+	var quitter := _bouton_texte_icone("Quitter le salon","sortie",Color("ffaaaa"),true)
+	quitter.name = "QuitterSalon"
+	quitter.pressed.connect(func(): Reseau.envoyer("quitter"))
+	var total := changer.size.x+12+quitter.size.x
+	changer.position = Vector2(960-total/2.0,970)
+	quitter.position = Vector2(changer.position.x+changer.size.x+12,970)
+
+## Petit bouton texte + icône (Changer d'équipe, Quitter le salon).
+func _bouton_texte_icone(t: String,forme: String,couleur: Color,danger: bool) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.text = "       "+t
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_override("font",police_grasse())
+	b.add_theme_font_size_override("font_size",15)
+	for cle in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		b.add_theme_color_override(cle,couleur)
+	var bord := Color(1,0.55,0.55,0.35) if danger else Color(1,1,1,0.18)
+	var fond := Color(0.16,0.05,0.09,0.7) if danger else Color(1,1,1,0.05)
+	for etat in ["normal","focus","disabled"]:
+		b.add_theme_stylebox_override(etat,StyleModerne.boite(fond,bord,12))
+	var survol := StyleModerne.boite(fond.lightened(0.1),Color(1,0.45,0.45,0.8) if danger else Color(1,0.84,0.55,0.7),12)
+	b.add_theme_stylebox_override("hover",survol)
+	b.add_theme_stylebox_override("pressed",survol)
+	interface.add_child(b)
+	var largeur := police_grasse().get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+62
+	b.size = Vector2(largeur,44)
+	var icone := IconeVectorielle.creer(forme,couleur,Vector2(18,18),2.2)
+	b.add_child(icone)
+	icone.position = Vector2(18,13)
+	return b
+
+## Colonne d'une équipe : titre, compteur, cartes des joueurs puis places libres.
+func _equipe_salle(eq: int,ids: Array) -> void:
+	var couleur := StyleModerne.AZUR if eq == 0 else StyleModerne.CARMIN
+	var texte_c := Color("9fd0ff") if eq == 0 else Color("ffa0aa")
+	var haut := Color(0.12,0.2,0.35,0.6) if eq == 0 else Color(0.35,0.09,0.16,0.6)
+	var p := StyleModerne.panneau_jeu(interface,40 if eq == 0 else 1360,108,520,908,22,Color(couleur,0.5),haut,couleur)
+	p.name = "Equipe%d" % eq
+	var losange := Panel.new()
+	losange.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s_los := StyleModerne.boite(couleur,Color(0,0,0,0),0,0)
+	s_los.shadow_color = Color(couleur,0.7)
+	s_los.shadow_size = 8
+	losange.add_theme_stylebox_override("panel",s_los)
+	p.add_child(losange)
+	placer(losange,24,30,14,14)
+	losange.pivot_offset = Vector2(7,7)
+	losange.rotation_degrees = 45
+	StyleModerne.libelle(p,"Équipe azur" if eq == 0 else "Équipe carmin",52,18,300,38,24,texte_c,true)
+	var compteur := RichTextLabel.new()
+	compteur.bbcode_enabled = true
+	compteur.scroll_active = false
+	compteur.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	compteur.add_theme_font_override("normal_font",police_grasse())
+	compteur.add_theme_font_override("bold_font",police_grasse())
+	compteur.add_theme_font_size_override("normal_font_size",16)
+	compteur.add_theme_font_size_override("bold_font_size",20)
+	compteur.add_theme_color_override("default_color",Color("cdbcc9"))
+	compteur.text = "[right][b][color=#ffffff]%d[/color][/b] / 5[/right]" % ids.size()
+	p.add_child(compteur)
+	placer(compteur,360,22,136,30)
+	var filet := ColorRect.new()
+	filet.color = Color(couleur,0.3)
+	filet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(filet)
+	placer(filet,20,66,480,1)
+	for i in 5:
+		var y := 80+i*160
+		if i < ids.size():
+			_carte_joueur_salle(p,ids[i],y)
+		else:
+			var libre := Panel.new()
+			libre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			libre.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.015),Color(1,1,1,0.14),16))
+			p.add_child(libre)
+			placer(libre,20,y,480,148)
+			var rond := Panel.new()
+			rond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rond.add_theme_stylebox_override("panel",StyleModerne.boite(Color(0,0,0,0),Color(1,1,1,0.22),22))
+			libre.add_child(rond)
+			placer(rond,170,52,44,44)
+			rond.add_child(IconeVectorielle.creer("plus",Color("8f7d8c"),Vector2(44,44),1.6))
+			StyleModerne.libelle(libre,"Place libre",228,52,160,44,16,Color("8f7d8c"))
+
+## Carte d'un joueur du salon : illustration de sa classe à droite, liseré de
+## couleur, nom (couronne pour l'hôte), badge VOUS, état.
+func _carte_joueur_salle(parent: Control,id,y: float) -> void:
+	var f: Dictionary = salon.membres[id]
+	var c := CatalogueArena.classe(f.classe)
+	var accent := StyleModerne.accent(f.classe)
+	var present: bool = f.get("connecte",true)
+	var disponible: bool = f.get("etape","salon") == "salon"
+	var moi: bool = id == Reseau.identite
+	var carte := Panel.new()
+	carte.name = "Joueur_"+str(f.nom)
+	carte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	carte.add_theme_stylebox_override("panel",StyleModerne.boite(Color("1c0b20"),Color(0.94,0.72,0.35,0.55) if moi else Color(1,1,1,0.07),16))
+	parent.add_child(carte)
+	placer(carte,20,y,480,148)
+	if not present:
+		carte.modulate = Color(1,1,1,0.6)
+	var masque := Panel.new()
+	masque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	masque.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	masque.add_theme_stylebox_override("panel",StyleModerne.boite(Color.WHITE,Color(0,0,0,0),15,0))
+	carte.add_child(masque)
+	placer(masque,1,1,478,146)
+	var image := TextureRect.new()
+	image.texture = _recadrer(c.portrait_selection if c.portrait_selection else c.portrait,300.0/146.0,0.2)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_SCALE
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not present:
+		var gris := ShaderMaterial.new()
+		gris.shader = preload("res://ui/desaturation.gdshader")
+		gris.set_shader_parameter("saturation",0.2)
+		image.material = gris
+	masque.add_child(image)
+	placer(image,178,0,300,146)
+	var fondu := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0,Color("1c0b20"))
+	g.gradient.add_point(0.35,Color("1c0b20"))
+	g.gradient.add_point(0.62,Color(0.11,0.043,0.125,0.75))
+	g.gradient.set_color(g.gradient.get_point_count()-1,Color(0.11,0.043,0.125,0.1))
+	fondu.texture = g
+	fondu.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fondu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	masque.add_child(fondu)
+	placer(fondu,0,0,478,146)
+	var liseret := Panel.new()
+	liseret.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s_lis := StyleModerne.boite(accent,Color(0,0,0,0),0,0)
+	s_lis.shadow_color = Color(accent,0.6)
+	s_lis.shadow_size = 10
+	liseret.add_theme_stylebox_override("panel",s_lis)
+	masque.add_child(liseret)
+	placer(liseret,0,0,5,146)
+	var x_nom := 24.0
+	if id == salon.hote:
+		var couronne := IconeVectorielle.creer("couronne",Color("f0c27a"),Vector2(20,20))
+		couronne.tooltip_text = "Hôte"
+		carte.add_child(couronne)
+		couronne.position = Vector2(24,26)
+		x_nom = 50.0
+	var nom := StyleModerne.libelle(carte,str(f.nom),x_nom,18,300,34,22,Color.WHITE,true)
+	nom.add_theme_color_override("font_shadow_color",Color(0,0,0,0.6))
+	nom.add_theme_constant_override("shadow_offset_y",2)
+	StyleModerne.libelle(carte," ".join(c.nom.to_upper().split("")).replace("   ","  "),24,52,260,20,12,accent,true)
+	if moi:
+		StyleModerne.pastille(carte,"VOUS",24,76,Color(0.94,0.72,0.35,0.16),Color(0.94,0.72,0.35,0.5),Color("ffd99a"),11)
+	var libelle_etat := "Prêt"
+	var couleur_etat := Color("7ef0a8")
+	var etat_pastille := PastilleEtat.Etat.CONNECTE
+	if not present:
+		libelle_etat = "Déconnecté"
+		couleur_etat = Color("ff8a96")
+		etat_pastille = PastilleEtat.Etat.DECONNECTE
+	elif not disponible:
+		libelle_etat = "Résultats"
+		couleur_etat = Color("d6b3ff")
+		etat_pastille = PastilleEtat.Etat.NEUTRE
+	elif not f.pret:
+		libelle_etat = "En attente"
+		couleur_etat = Color("ffc66e")
+		etat_pastille = PastilleEtat.Etat.EN_COURS
+	var etat := StyleModerne.pastille(carte,"     "+libelle_etat,24,104,Color(couleur_etat,0.1),Color(couleur_etat,0.4),couleur_etat,14)
+	etat.name = "Etat"
+	var point := PastilleEtat.new(etat_pastille)
+	etat.add_child(point)
+	placer(point,12,11,8,8)
+
+## Messages du salon, la couleur du nom suit l'équipe de celui qui parle.
 func maj_chat():
-	var lignes := PackedStringArray()
-	for m in messages.slice(maxi(0,messages.size()-4)):
-		for i in range(0,m.length(),58):
-			lignes.append(m.substr(i,58))
-	chat_label.text="\n".join(lignes.slice(maxi(0,lignes.size()-4)))
+	if not is_instance_valid(chat_liste):
+		return
+	for enfant in chat_liste.get_children():
+		enfant.queue_free()
+	var equipes := {}
+	for id in salon.get("membres",{}):
+		var f: Dictionary = salon.membres[id]
+		equipes[str(f.nom)] = int(f.equipe)
+	for m in messages.slice(maxi(0,messages.size()-6)):
+		var texte_m := str(m)
+		var nom := ""
+		var corps := texte_m
+		var separateur := texte_m.find(" : ")
+		if separateur > 0:
+			nom = texte_m.substr(0,separateur)
+			corps = texte_m.substr(separateur+3)
+		var l := RichTextLabel.new()
+		l.bbcode_enabled = true
+		l.fit_content = true
+		l.scroll_active = false
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.custom_minimum_size.x = 684
+		l.add_theme_font_size_override("normal_font_size",15)
+		l.add_theme_font_size_override("bold_font_size",15)
+		l.add_theme_font_override("bold_font",police_grasse())
+		l.add_theme_color_override("default_color",Color("f1e2ea"))
+		var corps_sur := corps.replace("[","[lb]")
+		if nom:
+			var couleur := "9fd0ff" if equipes.get(nom,0) == 0 else "ffa0aa"
+			if not equipes.has(nom):
+				couleur = "f0c27a"
+			l.text = "[b][color=#%s]%s[/color][/b]   %s" % [couleur,nom.replace("[","[lb]"),corps_sur]
+		else:
+			l.text = "[color=#cdbcc9]%s[/color]" % corps_sur
+		chat_liste.add_child(l)
 
+## Ouvre (ou reconstruit) la fenêtre des paramètres sur l'onglet i.
 func option_page(i):
 	tab_options=i
-	afficher("Paramètres")
+	ouvrir_parametres()
 
-func options_page():
-	reseau_edits.clear()
+## Paramètres (v0.6.6, option A) : fenêtre par-dessus n'importe quel écran,
+## onglets à gauche (Audio, Graphismes, Commandes, Général), réglages à
+## droite en sections. Échap, × ou Annuler la ferment sans rien garder ;
+## Appliquer enregistre. Le brouillon survit aux reconstructions (changement
+## d'onglet, touche capturée).
+var parametres_calque: Control
+var parametres_appliquer: BoutonJouer
+var parametres_modifs: Control
+var test_reseau_etat := ""
+const ONGLETS_OPTIONS := ["Audio","Graphismes","Commandes","Général"]
+
+func ouvrir_parametres() -> void:
 	if brouillon.is_empty():
 		brouillon=Preferences.options.duplicate(true)
 		brouillon.port=port
-	plaque(170,165,1580,827,true)
-	titre("Paramètres",530,174,860,85,58,OR)
-	var c := CatalogueArena.classe(profil.classe)
-	image_ui(c.illustration if c.illustration else c.portrait,204,296,380,527)
-	titre(c.nom,229,817,334,57,34,OR)
+		brouillon.adresse=adresse
+		test_reseau_etat = ""
+	if not is_instance_valid(interface):
+		return
+	# Reconstruction (onglet, touche capturée) : l'ancienne fenêtre est remplacée
+	# sans abandonner le brouillon.
+	parametres_calque = null
+	parametres_calque = _dans_fenetre(options_page)
+
+func options_page():
+	reseau_edits.clear()
+	var voile := ColorRect.new()
+	voile.color = Color(0.024,0.008,0.031,0.72)
+	voile.mouse_filter = Control.MOUSE_FILTER_STOP
+	interface.add_child(voile)
+	placer(voile,0,0,1920,1080)
+	var f := StyleModerne.panneau_jeu(interface,330,150,1260,780)
+	f.name = "Parametres"
+	f.clip_contents = true
+	var nav := Panel.new()
+	nav.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s_nav := StyleModerne.boite(Color(0,0,0,0.22),Color(0,0,0,0),0,0)
+	s_nav.corner_radius_top_left = 21
+	s_nav.corner_radius_bottom_left = 21
+	nav.add_theme_stylebox_override("panel",s_nav)
+	f.add_child(nav)
+	placer(nav,1,1,279,778)
+	var sep := ColorRect.new()
+	sep.color = Color(0.94,0.72,0.35,0.18)
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.add_child(sep)
+	placer(sep,280,0,1,780)
+	StyleModerne.libelle(f,"Paramètres",28,28,240,40,26,StyleModerne.TEXTE,true)
+	var formes := ["audio","ecran","clavier","reglages"]
 	for i in 4:
-		action(["Audio","Graphismes","Commandes","Général"][i],option_page.bind(i),585+i*272,279,265,76,tab_options==i)
+		_onglet_parametres(f,i,formes[i],18,86+i*60)
+	StyleModerne.libelle(f,"Rang Arena "+Protocole.VERSION_JEU,28,736,240,24,12,Color("8f7d8c"))
+	StyleModerne.libelle(f,ONGLETS_OPTIONS[tab_options],316,22,700,40,24,StyleModerne.TEXTE,true)
+	var fermer := Button.new()
+	fermer.name = "Fermer"
+	f.add_child(fermer)
+	placer(fermer,1260-28-44,19,44,44)
+	StyleModerne.bouton_icone(fermer,"Fermer (Échap)",true)
+	StyleModerne.libelle(fermer,"×",0,-2,44,44,26,Color("e6d6e1"),true,HORIZONTAL_ALIGNMENT_CENTER)
+	fermer.pressed.connect(fermer_fenetre)
+	var trait_haut := ColorRect.new()
+	trait_haut.color = Color(0.94,0.72,0.35,0.14)
+	trait_haut.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.add_child(trait_haut)
+	placer(trait_haut,281,82,979,1)
+	var contenu := Control.new()
+	contenu.name = "Contenu"
+	contenu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.add_child(contenu)
+	placer(contenu,316,106,908,580)
 	match tab_options:
-		0:
-			for i in 5:
-				var y := 392+i*73
-				gauche(["Général","Musique","Ambiances","Effets","Interface"][i],610,y,277,59,32)
-				var s := HSlider.new()
-				interface.add_child(s)
-				s.value=brouillon.volumes[i]
-				placer(s,890,y,580,59)
-				for k in ["slider","grabber_area","grabber_area_highlight"]:
-					var f := style(Color("320f31") if k=="slider" else Color("c32db3"),11)
-					f.set_content_margin_all(10)
-					f.border_color=OR
-					s.add_theme_stylebox_override(k,f)
-				for k in ["grabber","grabber_highlight"]:
-					s.add_theme_icon_override(k,preload("res://ui/rang/art/bouton.webp"))
-				var l := titre("%d %%"%s.value,1480,y,151,59,30,OR)
-				s.value_changed.connect(func(v): brouillon.volumes[i]=int(v); l.text="%d %%"%v; Preferences.volume(brouillon))
-			interrupteur("Couper le son","muet",760)
-		1:
-			choix("Résolution en fenêtre","resolution",390,["1024 × 576","1280 × 720","1600 × 900","1920 × 1080","2560 × 1440"])
-			interrupteur("Plein écran","plein",474)
-			interrupteur("Synchronisation verticale","vsync",558)
-			choix("Limite de FPS","fps",642,["30","60","90","120","144","Illimitée"],[30,60,90,120,144,0])
-			choix("Qualité · Anticrénelage","qualite",726,["Faible · Désactivé","Moyenne · 2×","Élevée · 4×"])
-		2:
-			for i in 14:
-				var x := 604+(i/7)*539
-				var y := 375+(i%7)*65
-				var nom:String= "Sort %d"%(i+1) if i<10 else ["Fin de tour","Annuler","Caractéristiques","Grimoire"][i-10]
-				gauche(nom,x,y,284,60,26)
-				var b := action(OS.get_keycode_string(brouillon.touches[i]),func(): touche=i; notifier("Appuie sur une touche. Les doublons seront échangés."),x+285,y,200,59)
-				b.focus_mode=Control.FOCUS_NONE
-		3:
-			gauche("Langue",610,385,385,56,30)
-			titre("Français",1100,385,465,56,29,OR)
-			for i in 2:
-				var k := "adresse" if i==0 else "port"
-				gauche("Adresse serveur" if i==0 else "Port",610,464+85*i,404,58,30)
-				var e := entree(interface,"",str(brouillon[k]),487)
-				placer(e,1100,464+85*i,487,68)
-				e.text_changed.connect(func(t): brouillon[k]=t)
-				reseau_edits[k] = e
-			gauche("Adresse API",610,634,404,58,30)
-			var api_edit := entree(interface,"",str(brouillon.get("api",Api.url)),487)
-			placer(api_edit,1100,634,487,68)
-			api_edit.text_changed.connect(func(t): brouillon.api=t)
-			if Api.connecte():
-				gauche("Compte : "+Api.nom_public(),610,724,480,60,26,OR)
-				# Les lambdas capturent les variables à leur création : le bouton
-				# est relié après coup pour pouvoir l'afficher en chargement.
-				var sortie := action("Se déconnecter",func(): pass,1100,724,240,66)
-				sortie.pressed.connect(func():
-					IndicateurChargement.demarrer(sortie,"Déconnexion…")
-					await Api.deconnexion()
-					notifier("Compte déconnecté."))
-			var test_b := action("Tester le serveur",func(): pass,1350,724,240,66)
-			test_b.pressed.connect(func(): tester_reseau(test_b))
-	action("Réinitialiser",func(): brouillon=Preferences.DEFAUT.duplicate(true); Preferences.volume(brouillon); option_page(tab_options),606,862,465,85)
-	action("Appliquer",appliquer_options,1108,862,493,85,true)
-	Fiole.ornement(interface,145,894,124)
-	Fiole.ornement(interface,1654,894,124)
+		0: _parametres_audio(contenu)
+		1: _parametres_graphismes(contenu)
+		2: _parametres_commandes(contenu)
+		3: _parametres_general(contenu)
+	var bas := Panel.new()
+	bas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s_bas := StyleModerne.boite(Color(0,0,0,0.18),Color(0,0,0,0),0,0)
+	s_bas.corner_radius_bottom_right = 21
+	bas.add_theme_stylebox_override("panel",s_bas)
+	f.add_child(bas)
+	placer(bas,281,696,978,83)
+	var trait_bas := ColorRect.new()
+	trait_bas.color = Color(0.94,0.72,0.35,0.14)
+	trait_bas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.add_child(trait_bas)
+	placer(trait_bas,281,696,979,1)
+	var reinit := Button.new()
+	reinit.name = "Reinitialiser"
+	reinit.text = "Réinitialiser"
+	reinit.flat = true
+	reinit.focus_mode = Control.FOCUS_NONE
+	reinit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	reinit.tooltip_text = "Remettre les réglages par défaut (Appliquer pour enregistrer)"
+	reinit.add_theme_font_size_override("font_size",14)
+	reinit.add_theme_color_override("font_color",Color("a8949f"))
+	reinit.add_theme_color_override("font_hover_color",Color("ffd99a"))
+	f.add_child(reinit)
+	placer(reinit,308,718,120,40)
+	reinit.pressed.connect(func():
+		var adresse_garde: String = brouillon.adresse
+		var port_garde = brouillon.port
+		var api_garde = brouillon.get("api",Api.url)
+		brouillon=Preferences.DEFAUT.duplicate(true)
+		brouillon.adresse = adresse_garde
+		brouillon.port = port_garde
+		brouillon.api = api_garde
+		Preferences.volume(brouillon)
+		option_page(tab_options))
+	parametres_modifs = _pastille_modifs(f)
+	parametres_modifs.position = Vector2(440,725)
+	var annuler := Button.new()
+	annuler.name = "Annuler"
+	annuler.text = "Annuler"
+	f.add_child(annuler)
+	placer(annuler,1260-28-200-14-130,712,130,52)
+	StyleModerne.bouton(annuler,"secondaire")
+	annuler.add_theme_font_override("font",police_grasse())
+	annuler.add_theme_font_size_override("font_size",17)
+	annuler.focus_mode = Control.FOCUS_NONE
+	annuler.pressed.connect(fermer_fenetre)
+	annuler.custom_minimum_size = Vector2(130,52)
+	annuler.add_theme_constant_override("h_separation",0)
+	for etat in ["normal","hover","pressed","focus","disabled"]:
+		var st := annuler.get_theme_stylebox(etat).duplicate() as StyleBoxFlat
+		st.content_margin_top = 4
+		st.content_margin_bottom = 4
+		annuler.add_theme_stylebox_override(etat,st)
+	annuler.size = Vector2(130,52)
+	parametres_appliquer = BoutonJouer.new("Appliquer")
+	parametres_appliquer.name = "Appliquer"
+	parametres_appliquer.taille_texte = 18
+	parametres_appliquer.espacement = 0.5
+	parametres_appliquer.pressed.connect(appliquer_options)
+	f.add_child(parametres_appliquer)
+	placer(parametres_appliquer,1260-28-200,712,200,52)
+	_maj_etat_parametres()
 
-func interrupteur(nom,cle,y):
-	gauche(nom,610,y,735,65,30)
+func _onglet_parametres(f: Control,i: int,forme: String,x: float,y: float) -> void:
+	var actif := tab_options == i
+	var b := Button.new()
+	b.name = "Onglet"+ONGLETS_OPTIONS[i]
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var fond := StyleModerne.boite(Color(0.94,0.72,0.35,0.14) if actif else Color(0,0,0,0),Color(0,0,0,0),12,0)
+	for etat in ["normal","focus","disabled","pressed"]:
+		b.add_theme_stylebox_override(etat,fond)
+	b.add_theme_stylebox_override("hover",StyleModerne.boite(Color(0.94,0.72,0.35,0.18) if actif else Color(1,1,1,0.05),Color(0,0,0,0),12,0))
+	f.add_child(b)
+	placer(b,x,y,244,54)
+	b.pressed.connect(option_page.bind(i))
+	if actif:
+		var lis := ColorRect.new()
+		lis.color = Color("f0b85a")
+		lis.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lis)
+		placer(lis,0,12,3,30)
+	var couleur := Color("ffd28a") if actif else Color("a8949f")
+	if forme == "reglages":
+		var img := TextureRect.new()
+		img.texture = preload("res://ui/rang/reglages.png")
+		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		img.modulate = Color.WHITE if actif else Color(0.75,0.68,0.72)
+		b.add_child(img)
+		placer(img,16,16,22,22)
+	else:
+		var dessin := Control.new()
+		dessin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(dessin)
+		placer(dessin,16,16,22,22)
+		dessin.draw.connect(_dessin_onglet.bind(dessin,forme,couleur))
+	StyleModerne.libelle(b,ONGLETS_OPTIONS[i],52,0,180,54,17,Color.WHITE if actif else Color("cbb8c7"),true)
+
+## Icônes des onglets Audio, Graphismes et Commandes (traits, grille 24).
+func _dessin_onglet(d: Control,forme: String,c: Color) -> void:
+	var k := d.size.x/24.0
+	var ligne := func(points: Array):
+		var p := PackedVector2Array()
+		for v in points:
+			p.append(v*k)
+		d.draw_polyline(p,c,2.0,true)
+	match forme:
+		"audio":
+			ligne.call([Vector2(4,9),Vector2(8,9),Vector2(13,5),Vector2(13,19),Vector2(8,15),Vector2(4,15),Vector2(4,9)])
+			d.draw_arc(Vector2(13,12)*k,4.5*k,-0.9,0.9,12,c,2.0,true)
+			d.draw_arc(Vector2(13,12)*k,8*k,-0.9,0.9,16,c,2.0,true)
+		"ecran":
+			ligne.call([Vector2(3,5),Vector2(21,5),Vector2(21,16),Vector2(3,16),Vector2(3,5)])
+			ligne.call([Vector2(8,20),Vector2(16,20)])
+			ligne.call([Vector2(12,16),Vector2(12,20)])
+		"clavier":
+			ligne.call([Vector2(3,7),Vector2(21,7),Vector2(21,17),Vector2(3,17),Vector2(3,7)])
+			for x in [7,11,15]:
+				d.draw_circle(Vector2(x,11)*k,1.1*k,c)
+			ligne.call([Vector2(7,14),Vector2(17,14)])
+
+## Ligne de réglage : libellé à gauche, contrôle à droite (rend la ligne).
+func _ligne_reglage(parent: Control,libelle_t: String,y: float) -> Panel:
+	var l := Panel.new()
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	var vide := StyleModerne.boite(Color(0,0,0,0),Color(0,0,0,0),10,0)
+	l.add_theme_stylebox_override("panel",vide)
+	parent.add_child(l)
+	placer(l,0,y,908,58)
+	l.mouse_entered.connect(func(): l.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.03),Color(0,0,0,0),10,0)))
+	l.mouse_exited.connect(func():
+		if not l.get_global_rect().has_point(l.get_global_mouse_position()):
+			l.add_theme_stylebox_override("panel",vide))
+	StyleModerne.libelle(l,libelle_t,12,0,380,58,17,Color("f1e2ea"),true)
+	return l
+
+func _parametres_audio(c: Control) -> void:
+	StyleModerne.surtitre(c,"Volume",12,0)
+	var noms := ["Général","Musique","Ambiances","Effets","Interface"]
+	for i in 5:
+		var l := _ligne_reglage(c,noms[i],26+i*58)
+		var s := HSlider.new()
+		s.name = "Volume"+noms[i]
+		s.max_value = 100
+		s.value = brouillon.volumes[i]
+		StyleModerne.curseur(s)
+		l.add_child(s)
+		placer(s,224,19,598,20)
+		var valeur := StyleModerne.libelle(l,"%d %%" % int(s.value),830,0,66,58,16,Color("ffd99a"),true,HORIZONTAL_ALIGNMENT_RIGHT)
+		s.value_changed.connect(func(v):
+			brouillon.volumes[i]=int(v)
+			valeur.text="%d %%" % int(v)
+			Preferences.volume(brouillon)
+			_maj_etat_parametres())
+	StyleModerne.surtitre(c,"Son",12,334)
+	interrupteur("Couper le son","muet",360,c)
+
+func _parametres_graphismes(c: Control) -> void:
+	StyleModerne.surtitre(c,"Affichage",12,0)
+	choix("Résolution en fenêtre","resolution",26,["1024 × 576","1280 × 720","1600 × 900","1920 × 1080","2560 × 1440"],[],c)
+	interrupteur("Plein écran","plein",84,c)
+	interrupteur("Synchronisation verticale","vsync",142,c)
+	StyleModerne.surtitre(c,"Performances",12,218)
+	choix("Limite de FPS","fps",244,["30","60","90","120","144","Illimitée"],[30,60,90,120,144,0],c)
+	choix("Qualité · Anticrénelage","qualite",302,["Faible · Désactivé","Moyenne · 2×","Élevée · 4×"],[],c)
+
+func _parametres_commandes(c: Control) -> void:
+	StyleModerne.surtitre(c,"Sorts",12,0)
+	for i in 10:
+		var carte := Panel.new()
+		carte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		carte.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.03),Color(1,1,1,0.06),12))
+		c.add_child(carte)
+		var cx := (i%5)*184.0
+		var cy := 28.0+(i/5)*108.0
+		placer(carte,cx,cy,172,98)
+		StyleModerne.libelle(carte,"Sort %d" % (i+1),0,8,172,22,13,Color("cbb8c7"),true,HORIZONTAL_ALIGNMENT_CENTER)
+		var t := _touche_clavier(carte,i)
+		t.position = Vector2((172-t.size.x)/2.0,36)
+	StyleModerne.surtitre(c,"Combat",12,258)
+	var noms := ["Fin de tour","Annuler","Caractéristiques","Grimoire"]
+	for i in 4:
+		var l := Panel.new()
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_stylebox_override("panel",StyleModerne.boite(Color(0,0,0,0),Color(0,0,0,0),10,0))
+		c.add_child(l)
+		placer(l,(i%2)*466.0,284+(i/2)*70.0,442,64)
+		StyleModerne.libelle(l,noms[i],12,0,260,64,17,Color("f1e2ea"),true)
+		var t := _touche_clavier(l,10+i)
+		t.position = Vector2(442-12-t.size.x,8)
+	var aide := StyleModerne.libelle(c,"Clique sur une touche puis appuie sur la nouvelle. Si elle est déjà utilisée, les deux raccourcis sont échangés.",12,430,880,24,14,Color("a8949f"))
+	aide.name = "AideTouches"
+
+## Touche façon keycap ; au clic elle écoute la prochaine touche (« Appuie… »).
+func _touche_clavier(parent: Control,i: int) -> Button:
+	var ecoute := touche == i
+	var b := Button.new()
+	b.name = "Touche%d" % i
+	b.text = "Appuie…" if ecoute else nom_clavier(brouillon.touches[i])
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_override("font",police_grasse())
+	b.add_theme_font_size_override("font_size",14 if ecoute else 20)
+	var normal := StyleModerne.boite(Color("2c1433"),Color("ffd28a") if ecoute else Color(0.94,0.72,0.35,0.4),10,2 if ecoute else 1)
+	normal.border_width_bottom = 4
+	normal.border_color = Color("ffd28a") if ecoute else Color(0.94,0.72,0.35,0.4)
+	normal.shadow_color = Color(0.94,0.72,0.35,0.35) if ecoute else Color(0,0,0,0.4)
+	normal.shadow_size = 12 if ecoute else 2
+	var survol := normal.duplicate() as StyleBoxFlat
+	survol.border_color = Color("ffd28a")
+	survol.shadow_color = Color(0.94,0.72,0.35,0.35)
+	survol.shadow_size = 12
+	for etat in ["normal","focus","disabled"]:
+		b.add_theme_stylebox_override(etat,normal)
+	b.add_theme_stylebox_override("hover",survol)
+	b.add_theme_stylebox_override("pressed",survol)
+	for cle in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		b.add_theme_color_override(cle,Color("ffd28a") if ecoute else Color("ffe6b0"))
+	var largeur := maxf(64.0,police_grasse().get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,14 if ecoute else 20).x+28)
+	parent.add_child(b)
+	b.size = Vector2(largeur,50)
+	b.pressed.connect(func():
+		touche = -1 if touche == i else i
+		option_page(2))
+	return b
+
+func _parametres_general(c: Control) -> void:
+	StyleModerne.surtitre(c,"Langue",12,0)
+	var l := _ligne_reglage(c,"Langue du jeu",26)
+	var langue := OptionButton.new()
+	langue.name = "Langue"
+	langue.add_item("Français")
+	StyleModerne.liste(langue)
+	l.add_child(langue)
+	placer(langue,596,7,300,44)
+	StyleModerne.surtitre(c,"Réseau",12,104)
+	var champs := [["Adresse du serveur","adresse"],["Port","port"],["Adresse de l’API","api"]]
+	for i in 3:
+		var ligne := _ligne_reglage(c,champs[i][0],130+i*58)
+		var cle: String = champs[i][1]
+		var e := LineEdit.new()
+		e.name = "Champ_"+cle
+		e.text = str(brouillon.get(cle,Api.url if cle == "api" else ""))
+		StyleModerne.champ(e)
+		ligne.add_child(e)
+		placer(e,596,7,300,44)
+		e.text_changed.connect(func(t): brouillon[cle]=t; _maj_etat_parametres())
+		if cle != "api":
+			reseau_edits[cle] = e
+	var couleurs_test := {"":Color("9a8fa0"),"cours":Color("ffb03b"),"ok":Color("3ddc84"),"ko":Color("ff5a6a")}
+	var textes_test := {"":"Pas encore testé","cours":"Test en cours…","ok":"Serveur joignable","ko":"Aucune réponse du serveur"}
+	var etat_test := {"":PastilleEtat.Etat.NEUTRE,"cours":PastilleEtat.Etat.EN_COURS,"ok":PastilleEtat.Etat.CONNECTE,"ko":PastilleEtat.Etat.DECONNECTE}
+	var point := PastilleEtat.new(etat_test[test_reseau_etat])
+	point.name = "EtatTest"
+	c.add_child(point)
+	var texte_t: String = textes_test[test_reseau_etat]
+	var largeur_t := police_grasse().get_string_size(texte_t,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+	placer(point,908-12-200-14-largeur_t-18,321,9,9)
+	StyleModerne.libelle(c,texte_t,908-12-200-14-largeur_t,306,largeur_t+4,40,14,couleurs_test[test_reseau_etat],true)
+	var test_b := Button.new()
+	test_b.name = "TesterServeur"
+	test_b.text = "Tester la connexion"
+	test_b.focus_mode = Control.FOCUS_NONE
+	test_b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	test_b.add_theme_font_override("font",police_grasse())
+	test_b.add_theme_font_size_override("font_size",15)
+	for etat in ["normal","focus","disabled"]:
+		test_b.add_theme_stylebox_override(etat,StyleModerne.boite(Color(0.94,0.72,0.35,0.1),Color(0.94,0.72,0.35,0.45),10))
+	test_b.add_theme_stylebox_override("hover",StyleModerne.boite(Color(0.94,0.72,0.35,0.18),Color("ffd28a"),10))
+	test_b.add_theme_stylebox_override("pressed",StyleModerne.boite(Color(0.94,0.72,0.35,0.18),Color("ffd28a"),10))
+	for cle in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		test_b.add_theme_color_override(cle,Color("ffd99a"))
+	c.add_child(test_b)
+	placer(test_b,908-12-200,305,200,42)
+	test_b.pressed.connect(func(): tester_reseau(test_b))
+	StyleModerne.surtitre(c,"Compte",12,372)
+	if Api.actif:
+		var compte := _ligne_reglage(c,"",398)
+		var connecte_api := Api.connecte()
+		var pc := PastilleEtat.new(PastilleEtat.Etat.CONNECTE if connecte_api else PastilleEtat.Etat.DECONNECTE)
+		compte.add_child(pc)
+		placer(pc,14,25,9,9)
+		StyleModerne.libelle(compte,Api.nom_public() if connecte_api else "Compte déconnecté",34,0,400,58,17,Color("f1e2ea"),true)
+		if connecte_api:
+			var sortie := Button.new()
+			sortie.name = "SeDeconnecter"
+			sortie.text = "Se déconnecter"
+			compte.add_child(sortie)
+			placer(sortie,908-12-170,8,170,42)
+			StyleModerne.bouton(sortie,"danger")
+			sortie.add_theme_font_override("font",police_grasse())
+			sortie.add_theme_font_size_override("font_size",15)
+			sortie.focus_mode = Control.FOCUS_NONE
+			# Les lambdas capturent les variables à leur création : le bouton
+			# est relié après coup pour pouvoir l'afficher en chargement.
+			sortie.pressed.connect(func():
+				IndicateurChargement.demarrer(sortie,"Déconnexion…")
+				await Api.deconnexion()
+				notifier("Compte déconnecté."))
+	else:
+		var local_l := _ligne_reglage(c,"Mode local (sans compte)",398)
+		local_l.name = "ModeLocal"
+
+## Interrupteur doré d'une option booléenne.
+func interrupteur(nom,cle,y,parent: Control = null):
+	var l := _ligne_reglage(parent if parent else interface,nom,y)
 	var b := CheckButton.new()
-	interface.add_child(b)
+	b.name = "Interrupteur_"+str(cle)
+	StyleModerne.interrupteur(b)
 	b.button_pressed=brouillon[cle]
-	b.text="Oui" if b.button_pressed else "Non"
-	placer(b,1430,y,161,63)
-	b.toggled.connect(func(v): b.text="Oui" if v else "Non"; brouillon[cle]=v; Preferences.volume(brouillon))
+	l.add_child(b)
+	placer(b,908-12-64,10,64,38)
+	b.toggled.connect(func(v): brouillon[cle]=v; Preferences.volume(brouillon); _maj_etat_parametres())
 
-func choix(nom,cle,y,items,valeurs=[]):
-	gauche(nom,610,y,475,65,30)
+## Liste déroulante d'une option (valeurs facultatives à la place de l'indice).
+func choix(nom,cle,y,items,valeurs=[],parent: Control = null):
+	var l := _ligne_reglage(parent if parent else interface,nom,y)
 	var b := OptionButton.new()
-	interface.add_child(b)
+	b.name = "Choix_"+str(cle)
 	for item in items:
 		b.add_item(item)
-	placer(b,1100,y,487,67)
+	StyleModerne.liste(b)
+	l.add_child(b)
+	placer(b,596,7,300,44)
 	b.select(brouillon[cle] if valeurs.is_empty() else valeurs.find(brouillon[cle]))
-	b.item_selected.connect(func(i): brouillon[cle]=i if valeurs.is_empty() else valeurs[i])
+	b.item_selected.connect(func(i): brouillon[cle]=i if valeurs.is_empty() else valeurs[i]; _maj_etat_parametres())
+
+## Brouillon différent des réglages enregistrés ?
+func parametres_modifies() -> bool:
+	if brouillon.is_empty():
+		return false
+	for cle in brouillon:
+		if cle in ["adresse","port","api"]:
+			continue
+		if Preferences.options.get(cle) != brouillon[cle]:
+			return true
+	return str(brouillon.get("adresse","")).strip_edges() != adresse or str(brouillon.get("port","")) != str(port) \
+		or (Api.actif and str(brouillon.get("api",Api.url)).strip_edges() != Api.url)
+
+## Pastille « Modifications non enregistrées » et Appliquer allumé ou grisé.
+func _maj_etat_parametres() -> void:
+	var modifie := parametres_modifies()
+	if is_instance_valid(parametres_modifs):
+		parametres_modifs.visible = modifie
+	if is_instance_valid(parametres_appliquer):
+		parametres_appliquer.disabled = not modifie
 
 func valide_reseau() -> bool:
 	var p := str(brouillon.port)
@@ -1265,17 +2401,26 @@ func tester_reseau(b: Button = null):
 		_erreur_reseau("adresse","Adresse inaccessible.")
 		return
 	IndicateurChargement.demarrer(b,"Test…")
+	_etat_test_reseau("cours")
 	var limite := Time.get_ticks_msec()+3500
 	while test.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTING and Time.get_ticks_msec()<limite:
 		test.poll()
 		await get_tree().create_timer(0.08).timeout
 	IndicateurChargement.arreter(b)
-	if onglet=="Paramètres":
-		if test.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED:
-			notifier("Serveur ENet joignable.",Notifications.Genre.SUCCES)
-		else:
-			notifier("Aucune réponse du serveur.",Notifications.Genre.ERREUR)
+	var joignable := test.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED
+	if is_instance_valid(parametres_calque) and parametres_calque == fenetre_ouverte:
+		_etat_test_reseau("ok" if joignable else "ko")
+	elif joignable:
+		notifier("Serveur ENet joignable.",Notifications.Genre.SUCCES)
+	else:
+		notifier("Aucune réponse du serveur.",Notifications.Genre.ERREUR)
 	test.close()
+
+## Résultat du test réseau, affiché à côté du bouton (onglet Général).
+func _etat_test_reseau(etat: String) -> void:
+	test_reseau_etat = etat
+	if etat != "cours" and is_instance_valid(parametres_calque) and parametres_calque == fenetre_ouverte and tab_options == 3:
+		option_page(3)
 
 func appliquer_options():
 	if not valide_reseau():
@@ -1294,6 +2439,7 @@ func appliquer_options():
 		notifier("Paramètres enregistrés.",Notifications.Genre.SUCCES)
 	else:
 		notifier("Impossible d’enregistrer les paramètres.",Notifications.Genre.ERREUR)
+	_maj_etat_parametres()
 
 func _input(e):
 	if Reseau.serveur or not e is InputEventKey or not e.pressed or e.echo or is_instance_valid(combat):
@@ -1493,6 +2639,12 @@ func _dans_fenetre(construire: Callable) -> Control:
 	return calque
 
 func fermer_fenetre() -> void:
+	if is_instance_valid(parametres_calque) and fenetre_ouverte == parametres_calque:
+		# Paramètres fermés sans Appliquer : rien n'est gardé.
+		brouillon = {}
+		touche = -1
+		parametres_calque = null
+		Preferences.volume(Preferences.options)
 	if is_instance_valid(fenetre_ouverte):
 		fenetre_ouverte.get_parent().remove_child(fenetre_ouverte)
 		fenetre_ouverte.queue_free()
@@ -1613,88 +2765,386 @@ func valider_connexion() -> void:
 	else:
 		notifier(erreur,Notifications.Genre.ERREUR)
 
+## Historique (v0.6.6, option A, façon LoL) : à gauche les statistiques
+## (Compte ou Personnage, anneau du taux de victoire, dégâts, soins, puis
+## chaque classe) ; à droite les parties : bande bleue (victoire), rouge
+## (défaite) ou grise, mode, date relative (date exacte en infobulle),
+## personnage, dégâts avec barre, soins et les deux équipes en miniatures.
+var hist_vue := "compte"
+var hist_classes: Array = []
+var hist_classes_ok := false
+const HIST_PAR_PAGE := 7
+
 func historique_page() -> void:
-	plaque(60,120,640,880,true)
-	plaque(730,120,1130,880,true)
-	titre("Statistiques",80,150,600,70,46,OR)
-	titre("Historique",750,150,1090,70,46,OR)
+	var gauche_p := StyleModerne.panneau_jeu(interface,40,108,440,912)
+	gauche_p.name = "Statistiques"
+	var droite_p := StyleModerne.panneau_jeu(interface,520,108,1360,912)
+	droite_p.name = "Historique"
+	StyleModerne.libelle(gauche_p,"Statistiques",24,20,390,40,28,StyleModerne.TEXTE,true)
+	StyleModerne.libelle(droite_p,"Historique",24,20,600,40,28,StyleModerne.TEXTE,true)
 	if not hist_cache:
-		titre("Chargement…",750,480,1090,60,32,OR)
+		var attente := StyleModerne.libelle(droite_p,"Chargement…",0,400,1360,40,22,Color("cdbcc9"),true,HORIZONTAL_ALIGNMENT_CENTER)
+		attente.name = "Chargement"
 		_charger_historique()
 		return
-	_bloc_stats(hist_stats,"Compte · "+Api.nom_public(),240)
-	if not hist_stats_perso.is_empty():
-		_bloc_stats(hist_stats_perso,"Personnage · "+profil.nom,610)
+	_stats_historique(gauche_p)
+	var total: int = hist_page.get("total",0)
+	StyleModerne.libelle(droite_p,"%d partie%s" % [total,"s" if total > 1 else ""],1000,28,336,30,14,Color("a8949f"),false,HORIZONTAL_ALIGNMENT_RIGHT)
 	var matchs: Array = hist_page.get("matches",[])
 	if matchs.is_empty():
-		titre("Aucune partie enregistrée.",750,480,1090,60,30)
+		StyleModerne.libelle(droite_p,"Aucune partie enregistrée pour l’instant.",0,400,1360,40,22,Color("cdbcc9"),true,HORIZONTAL_ALIGNMENT_CENTER)
+	var degats_max := 1
+	for m in matchs:
+		degats_max = maxi(degats_max,int(_participant_moi(m).get("damage_dealt",0)))
 	for i in matchs.size():
-		_ligne_match(matchs[i],765,240+i*96)
-	var total: int = hist_page.get("total",0)
-	if hist_decalage > 0:
-		action("‹ Plus récentes",func(): hist_decalage = maxi(0,hist_decalage-7); hist_cache = false; afficher("Historique"),770,915,300,66)
-	if hist_decalage+7 < total:
-		action("Plus anciennes ›",func(): hist_decalage += 7; hist_cache = false; afficher("Historique"),1520,915,300,66)
-	if total:
-		titre("%d–%d sur %d" % [hist_decalage+1,mini(total,hist_decalage+7),total],1090,920,400,56,24,OR)
+		_ligne_match(droite_p,matchs[i],24,72+i*110,degats_max)
+	if total > HIST_PAR_PAGE:
+		var pages := ceili(float(total)/HIST_PAR_PAGE)
+		var page := hist_decalage/HIST_PAR_PAGE+1
+		var precedent := Button.new()
+		precedent.name = "PagePrecedente"
+		droite_p.add_child(precedent)
+		placer(precedent,560,852,40,40)
+		StyleModerne.bouton_icone(precedent,"Parties plus récentes")
+		precedent.add_child(IconeVectorielle.creer("chevron_g",Color("f0c27a"),Vector2(20,20)))
+		precedent.get_child(precedent.get_child_count()-1).position = Vector2(10,10)
+		precedent.disabled = hist_decalage <= 0
+		precedent.pressed.connect(func(): hist_decalage = maxi(0,hist_decalage-HIST_PAR_PAGE); hist_cache = false; afficher("Historique",true))
+		StyleModerne.libelle(droite_p,"Page %d / %d" % [page,pages],610,852,140,40,15,Color("cdbcc9"),true,HORIZONTAL_ALIGNMENT_CENTER)
+		var suivant := Button.new()
+		suivant.name = "PageSuivante"
+		droite_p.add_child(suivant)
+		placer(suivant,760,852,40,40)
+		StyleModerne.bouton_icone(suivant,"Parties plus anciennes")
+		suivant.add_child(IconeVectorielle.creer("chevron_d",Color("f0c27a"),Vector2(20,20)))
+		suivant.get_child(suivant.get_child_count()-1).position = Vector2(10,10)
+		suivant.disabled = hist_decalage+HIST_PAR_PAGE >= total
+		suivant.pressed.connect(func(): hist_decalage += HIST_PAR_PAGE; hist_cache = false; afficher("Historique",true))
+		for b in [precedent,suivant]:
+			if b.disabled:
+				b.modulate = Color(1,1,1,0.4)
 
 func _charger_historique() -> void:
-	var page: Dictionary = await Api.historique(hist_decalage,7)
+	var page: Dictionary = await Api.historique(hist_decalage,HIST_PAR_PAGE)
 	var stats: Dictionary = await Api.statistiques()
 	var perso: Dictionary = await Api.statistiques(profil.id) if profil.get("id","") else {"ok":false}
+	var classes: Dictionary = await Api.statistiques_classes()
 	if not page.ok or not stats.ok:
 		notifier(Api.message(page if not page.ok else stats),Notifications.Genre.ERREUR)
 		return
 	hist_page = page.data
 	hist_stats = stats.data
 	hist_stats_perso = perso.data if perso.ok else {}
+	hist_classes_ok = classes.ok and classes.data is Array
+	hist_classes = classes.data if hist_classes_ok else []
 	hist_cache = true
 	if onglet == "Historique":
-		afficher("Historique")
+		afficher("Historique",true)
 
-func _bloc_stats(d: Dictionary,intitule: String,y: int) -> void:
-	gauche(intitule,100,y,560,50,28,OR)
-	var lignes := [["Parties",d.get("games",0)],["Victoires",d.get("wins",0)],["Défaites",d.get("losses",0)],
-		["Nuls",d.get("draws",0)],["Victoires (%)",d.get("win_rate",0)],["Dégâts infligés",d.get("damage_dealt",0)],
-		["Dégâts subis",d.get("damage_taken",0)],["Soins",d.get("healing_done",0)]]
-	for i in lignes.size():
-		var x := 100+(i%2)*290
-		var ly := y+56+(i/2)*72
-		gauche(lignes[i][0],x,ly,270,32,20)
-		var valeur: float = float(lignes[i][1])
-		gauche(("%.1f %%" % valeur) if i == 4 else str(int(valeur)),x,ly+28,270,40,30,TEXTE)
+## Colonne de gauche : Compte / Personnage, anneau, tuiles, classes.
+func _stats_historique(p: Control) -> void:
+	var bascule := Panel.new()
+	bascule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bascule.add_theme_stylebox_override("panel",StyleModerne.boite(Color(0,0,0,0.3),Color(1,1,1,0.08),12))
+	p.add_child(bascule)
+	placer(bascule,24,74,392,48)
+	for i in 2:
+		var cle := "compte" if i == 0 else "personnage"
+		var actif := hist_vue == cle
+		var b := Button.new()
+		b.name = "Vue"+cle.capitalize()
+		b.text = "Compte" if i == 0 else "Personnage"
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.add_theme_font_override("font",police_grasse())
+		b.add_theme_font_size_override("font_size",15)
+		var fond := StyleModerne.boite(Color(0.94,0.72,0.35,0.2) if actif else Color(0,0,0,0),Color(0,0,0,0),9,0)
+		for etat in ["normal","focus","disabled","pressed"]:
+			b.add_theme_stylebox_override(etat,fond)
+		b.add_theme_stylebox_override("hover",StyleModerne.boite(Color(0.94,0.72,0.35,0.25) if actif else Color(1,1,1,0.05),Color(0,0,0,0),9,0))
+		for c in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+			b.add_theme_color_override(c,Color("ffe2b0") if actif else Color("a8949f"))
+		b.pressed.connect(func(): hist_vue = cle; afficher("Historique",true))
+		p.add_child(b)
+		placer(b,28+i*194,78,190,40)
+	var d: Dictionary = hist_stats if hist_vue == "compte" else hist_stats_perso
+	var qui := "Compte · "+Api.nom_public()
+	if hist_vue != "compte":
+		var c := CatalogueArena.classe(profil.classe)
+		qui = "Personnage · %s (%s)" % [profil.nom,c.nom if c else profil.classe] if profil.get("id","") else "Personnage · aucun"
+	StyleModerne.libelle(p,qui,24,128,392,24,14,Color("cbb8c7"))
+	var victoires := int(d.get("wins",0))
+	var defaites := int(d.get("losses",0))
+	var nuls := int(d.get("draws",0))
+	var anneau := Control.new()
+	anneau.name = "Anneau"
+	anneau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(anneau)
+	placer(anneau,24,164,132,132)
+	anneau.draw.connect(func():
+		var centre := Vector2(66,66)
+		draw_halo(anneau,centre)
+		var t := victoires+defaites
+		if t == 0:
+			anneau.draw_arc(centre,59,0,TAU,72,Color(1,1,1,0.12),14,true)
+		else:
+			var part := float(victoires)/t
+			anneau.draw_arc(centre,59,-PI/2,-PI/2+TAU*part,72,StyleModerne.VICTOIRE,14,true)
+			anneau.draw_arc(centre,59,-PI/2+TAU*part,-PI/2+TAU,72,StyleModerne.DEFAITE,14,true)
+		anneau.draw_circle(centre,52,Color("1a0b1e")))
+	var taux := float(d.get("win_rate",0))
+	var taux_l := StyleModerne.libelle(anneau,"%d %%" % roundi(taux),0,36,132,40,30,Color.WHITE,true,HORIZONTAL_ALIGNMENT_CENTER)
+	taux_l.tooltip_text = "%.1f %% de victoires" % taux
+	StyleModerne.libelle(anneau,"victoires",0,74,132,20,12,Color("a8949f"),true,HORIZONTAL_ALIGNMENT_CENTER)
+	var parties := RichTextLabel.new()
+	parties.bbcode_enabled = true
+	parties.scroll_active = false
+	parties.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parties.add_theme_font_override("bold_font",police_grasse())
+	parties.add_theme_font_size_override("normal_font_size",15)
+	parties.add_theme_font_size_override("bold_font_size",26)
+	parties.add_theme_color_override("default_color",Color("cbb8c7"))
+	var n := int(d.get("games",0))
+	parties.text = "[b][color=#ffffff]%d[/color][/b] partie%s" % [n,"s" if n > 1 else ""]
+	p.add_child(parties)
+	placer(parties,180,190,236,40)
+	var vdn := RichTextLabel.new()
+	vdn.bbcode_enabled = true
+	vdn.scroll_active = false
+	vdn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vdn.add_theme_font_override("normal_font",police_grasse())
+	vdn.add_theme_font_size_override("normal_font_size",15)
+	vdn.text = "[color=#7fc0ff]%dV[/color]   [color=#ff8a96]%dD[/color]   [color=#b6aabb]%dN[/color]" % [victoires,defaites,nuls]
+	p.add_child(vdn)
+	placer(vdn,180,236,236,26)
+	var tuiles := [["Dégâts infligés",d.get("damage_dealt",0),Color("ffd0a0")],["Dégâts subis",d.get("damage_taken",0),Color("ff9aa4")],
+		["Soins",d.get("healing_done",0),Color("a8f0a0")]]
+	for i in 3:
+		var tuile := Panel.new()
+		tuile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tuile.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.04),Color(1,1,1,0.08),12))
+		p.add_child(tuile)
+		placer(tuile,24+i*134,316,124,70)
+		StyleModerne.libelle(tuile,tuiles[i][0],12,10,104,18,12,Color("a8949f"),true)
+		StyleModerne.libelle(tuile,_milliers(int(tuiles[i][1])),12,32,104,28,20,tuiles[i][2],true)
+	_filet_section(p,24,406,392)
+	StyleModerne.surtitre(p,"Par classe",24,422,300)
+	var ordre: Array = []
+	var par_classe := {}
+	for ligne in hist_classes:
+		par_classe[str(ligne.get("class_id",""))] = ligne
+		ordre.append(str(ligne.get("class_id","")))
+	for cle in CatalogueArena.CLASSES:
+		if cle not in ordre:
+			ordre.append(cle)
+	if not hist_classes_ok:
+		StyleModerne.libelle(p,"Indisponible (mets l’API à jour en 0.6.6).",24,450,392,40,14,Color("a8949f"))
+		return
+	for i in mini(ordre.size(),8):
+		var cle: String = ordre[i]
+		var c := CatalogueArena.classe(cle)
+		if c == null:
+			continue
+		var ligne: Dictionary = par_classe.get(cle,{})
+		_ligne_classe(p,c,cle,ligne,24,452+i*56)
 
-func _ligne_match(m: Dictionary,x: int,y: int) -> void:
-	plaque(x,y,1060,86)
-	var moi: Dictionary = {}
-	for p in m.participants:
-		if p.character_id != null and p.character_id == m.get("own_character_id"):
-			moi = p
-	var resultat := "Annulé"
-	var couleur := Color("c9a6d6")
+func draw_halo(c: Control,centre: Vector2) -> void:
+	for i in 4:
+		c.draw_circle(centre,66+i*3,Color(0.29,0.64,1,0.03))
+
+## Une classe : portrait rond, nom, « 4 parties · 50 % », barre de victoires.
+func _ligne_classe(p: Control,c: ClassePersonnage,cle: String,ligne: Dictionary,x: float,y: float) -> void:
+	var jeux := int(ligne.get("games",0))
+	var rond := Panel.new()
+	rond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rond.add_theme_stylebox_override("panel",StyleModerne.boite(StyleModerne.accent(cle),Color(0,0,0,0),20,0))
+	p.add_child(rond)
+	placer(rond,x,y+3,40,40)
+	var tete := TextureRect.new()
+	tete.texture = c.portrait
+	tete.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tete.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tete.material = masque_rond()
+	tete.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rond.add_child(tete)
+	placer(tete,2,2,36,36)
+	var opacite := 1.0 if jeux else 0.45
+	rond.modulate.a = opacite
+	StyleModerne.libelle(p,c.nom,x+52,y+2,160,24,15,Color(1,1,1,opacite),true)
+	var detail := "Pas encore jouée"
+	var part := 0.0
+	if jeux:
+		part = float(ligne.get("wins",0))/jeux
+		detail = "%d partie%s · %d %%" % [jeux,"s" if jeux > 1 else "",roundi(float(ligne.get("win_rate",part*100)))]
+	StyleModerne.libelle(p,detail,x+200,y+2,192,24,14,Color("cbb8c7"),true,HORIZONTAL_ALIGNMENT_RIGHT)
+	var piste := Panel.new()
+	piste.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	piste.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.08),Color(0,0,0,0),3,0))
+	p.add_child(piste)
+	placer(piste,x+52,y+32,340,5)
+	if part > 0:
+		var barre := Panel.new()
+		barre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		barre.add_theme_stylebox_override("panel",StyleModerne.boite(StyleModerne.VICTOIRE,Color(0,0,0,0),3,0))
+		piste.add_child(barre)
+		placer(barre,0,0,340*part,5)
+
+func _participant_moi(m: Dictionary) -> Dictionary:
+	for part in m.get("participants",[]):
+		if part.character_id != null and part.character_id == m.get("own_character_id"):
+			return part
+	return {}
+
+## Une partie de l'historique.
+func _ligne_match(p: Control,m: Dictionary,x: int,y: int,degats_max: int) -> void:
+	var moi := _participant_moi(m)
+	var resultat := "Annulée"
+	var couleur := StyleModerne.ANNULEE
+	var couleur_texte := Color("b6aabb")
 	if m.status == "completed":
 		if m.winner_team == null:
-			resultat = "Nul"
+			resultat = "Égalité"
+			couleur = Color("c9a6d6")
+			couleur_texte = Color("dcc4e6")
 		elif not moi.is_empty() and int(m.winner_team) == int(moi.team):
 			resultat = "Victoire"
-			couleur = Color("afe18b")
+			couleur = StyleModerne.VICTOIRE
+			couleur_texte = Color("7fc0ff")
 		else:
 			resultat = "Défaite"
-			couleur = Color("e58fa6")
-	gauche(_date_locale(str(m.ended_at)),x+20,y+4,190,40,22,OR)
-	gauche("Entraînement" if m.mode == "training" else "%dv%d" % [int(m.team_size),int(m.team_size)],x+20,y+42,190,38,22)
-	titre(resultat,x+210,y,180,86,32,couleur)
-	var nom: String = moi.get("name","—")
+			couleur = StyleModerne.DEFAITE
+			couleur_texte = Color("ff8a96")
+	var ligne := Panel.new()
+	ligne.name = "Partie%d" % (y/110)
+	ligne.mouse_filter = Control.MOUSE_FILTER_PASS
+	ligne.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.025),Color(couleur,0.3),12))
+	p.add_child(ligne)
+	placer(ligne,x,y,1312,98)
+	var masque := Panel.new()
+	masque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	masque.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	masque.add_theme_stylebox_override("panel",StyleModerne.boite(Color.WHITE,Color(0,0,0,0),11,0))
+	ligne.add_child(masque)
+	placer(masque,1,1,1310,96)
+	var teinte := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0,Color(couleur,0.16))
+	g.gradient.set_color(1,Color(couleur,0.0))
+	teinte.texture = g
+	teinte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	teinte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	masque.add_child(teinte)
+	placer(teinte,0,0,590,96)
+	var bande := ColorRect.new()
+	bande.color = couleur
+	bande.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	masque.add_child(bande)
+	placer(bande,0,0,6,96)
+	StyleModerne.libelle(ligne,resultat,22,12,200,28,20,couleur_texte,true)
+	var mode := "Entraînement"
+	if m.mode != "training":
+		var n := int(m.get("team_size",1))
+		mode = "Duel · 1v1" if n <= 1 else "Équipes · %dv%d" % [n,n]
+	StyleModerne.libelle(ligne,mode,22,40,200,22,14,Color("e6d6e1"),true)
+	var date := StyleModerne.libelle(ligne,_date_relative(str(m.ended_at)),22,62,200,22,13,Color("a8949f"))
+	date.mouse_filter = Control.MOUSE_FILTER_STOP
+	date.tooltip_text = _date_exacte(str(m.ended_at))
+	date.mouse_default_cursor_shape = Control.CURSOR_HELP
 	var classe := CatalogueArena.classe(str(moi.get("class_id","")))
-	gauche(nom+(" · "+classe.nom if classe else ""),x+400,y+4,360,40,26)
-	gauche("%d tours · %d min" % [int(m.turns),int(m.duration_seconds)/60],x+400,y+44,360,36,21,OR)
-	gauche("⚔ %d   ✚ %d" % [int(moi.get("damage_dealt",0)),int(moi.get("healing_done",0))],x+780,y,270,86,25)
+	var cle := str(moi.get("class_id",""))
+	var rond := Panel.new()
+	rond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rond.add_theme_stylebox_override("panel",StyleModerne.boite(StyleModerne.accent(cle),Color(0,0,0,0),30,0))
+	ligne.add_child(rond)
+	placer(rond,232,19,60,60)
+	if classe:
+		var tete := TextureRect.new()
+		tete.texture = classe.portrait
+		tete.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tete.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tete.material = masque_rond()
+		tete.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rond.add_child(tete)
+		placer(tete,3,3,54,54)
+	StyleModerne.libelle(ligne,str(moi.get("name","—")),306,14,250,26,18,Color.WHITE,true)
+	StyleModerne.libelle(ligne,classe.nom if classe else "",306,40,250,20,13,StyleModerne.accent(cle),true)
+	var tours := int(m.get("turns",0))
+	StyleModerne.libelle(ligne,"%d tour%s · %d min" % [tours,"s" if tours > 1 else "",int(m.get("duration_seconds",0))/60],306,60,250,22,13,Color("a8949f"))
+	var degats := int(moi.get("damage_dealt",0))
+	StyleModerne.libelle(ligne,"Dégâts",562,12,70,26,13,Color("a8949f"),true)
+	StyleModerne.libelle(ligne,_milliers(degats),636,10,200,30,20,Color("ffd0a0"),true)
+	var piste := Panel.new()
+	piste.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	piste.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.08),Color(0,0,0,0),3,0))
+	ligne.add_child(piste)
+	placer(piste,562,46,240,5)
+	if degats > 0:
+		var barre := TextureRect.new()
+		var gb := GradientTexture2D.new()
+		gb.gradient = Gradient.new()
+		gb.gradient.set_color(0,Color("ff9a4a"))
+		gb.gradient.set_color(1,Color("ffd27a"))
+		barre.texture = gb
+		barre.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		barre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		piste.add_child(barre)
+		placer(barre,0,0,maxf(3.0,240.0*degats/degats_max),5)
+	StyleModerne.libelle(ligne,"Soins",562,60,70,26,13,Color("a8949f"),true)
+	StyleModerne.libelle(ligne,_milliers(int(moi.get("healing_done",0))),636,60,200,26,16,Color("a8f0a0"),true)
+	var equipes := [[],[]]
+	for part in m.get("participants",[]):
+		equipes[clampi(int(part.get("team",0)),0,1)].append(part)
+	for eq in 2:
+		var liste: Array = equipes[eq]
+		for i in liste.size():
+			var part: Dictionary = liste[i]
+			var c := CatalogueArena.classe(str(part.get("class_id","")))
+			var mini := Panel.new()
+			mini.mouse_filter = Control.MOUSE_FILTER_STOP
+			mini.tooltip_text = "%s · %s" % [str(part.get("name","")),c.nom if c else ""]
+			mini.add_theme_stylebox_override("panel",StyleModerne.boite(StyleModerne.VICTOIRE if eq == 0 else StyleModerne.DEFAITE,Color(0,0,0,0),15,0))
+			ligne.add_child(mini)
+			placer(mini,1312-22-(liste.size()-i)*34,14+eq*38,30,30)
+			if c:
+				var tete := TextureRect.new()
+				tete.texture = c.portrait
+				tete.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				tete.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				tete.material = masque_rond()
+				tete.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				mini.add_child(tete)
+				placer(tete,2,2,26,26)
 
-static func _date_locale(iso: String) -> String:
+## Date ISO de l'API en heure locale (unix).
+static func _unix_local(iso: String) -> int:
 	var unix := Time.get_unix_time_from_datetime_string(iso.substr(0,19))
-	unix += Time.get_time_zone_from_system().get("bias",0)*60
-	var d := Time.get_datetime_dict_from_unix_time(unix)
-	return "%02d/%02d  %02d:%02d" % [d.day,d.month,d.hour,d.minute]
+	return unix + Time.get_time_zone_from_system().get("bias",0)*60
+
+## « il y a 16 h », « il y a 3 jours »… comme LoL.
+static func _date_relative(iso: String) -> String:
+	var ecart := int(Time.get_unix_time_from_system()) - int(Time.get_unix_time_from_datetime_string(iso.substr(0,19)))
+	if ecart < 60:
+		return "à l’instant"
+	if ecart < 3600:
+		return "il y a %d min" % (ecart/60)
+	if ecart < 86400:
+		return "il y a %d h" % (ecart/3600)
+	var jours := ecart/86400
+	if jours < 30:
+		return "hier" if jours == 1 else "il y a %d jours" % jours
+	if jours < 365:
+		return "il y a %d mois" % maxi(1,jours/30)
+	var ans := jours/365
+	return "il y a %d an%s" % [ans,"s" if ans > 1 else ""]
+
+const MOIS := ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"]
+
+## « 24 décembre 2026 · 19:59 » (heure locale).
+static func _date_exacte(iso: String) -> String:
+	var d := Time.get_datetime_dict_from_unix_time(_unix_local(iso))
+	return "%d %s %d · %02d:%02d" % [d.day,MOIS[d.month-1],d.year,d.hour,d.minute]
+
 
 
 # --- Amis (v0.6.3) ----------------------------------------------------------------
@@ -1814,38 +3264,263 @@ func est_selectionne(f: Dictionary) -> bool:
 		return f.get("id","") != "" and f.get("id","") == profil.get("id","")
 	return f.nom == profil.nom and f.classe == profil.classe
 
+## Mes personnages (v0.6.6, variante 2) : l'îlot du personnage choisi sous le
+## projecteur ; à gauche les cartes des personnages (portrait en fond, celle
+## choisie plus grande avec ses rôles) ; en bas une barre avec le nom, les
+## rôles, les PV, la corbeille, les couleurs, le grimoire et JOUER.
 func personnages_page() -> void:
 	var c := CatalogueArena.classe(profil.classe)
+	var accent := StyleModerne.accent(profil.classe)
 	var scene := ScenePersonnage.new()
+	scene.name = "Scene"
 	interface.add_child(scene)
-	placer(scene,520,100,1400,820)
+	placer(scene,340,70,1560,880)
 	scene.installer(c,couleurs_de(profil))
+	var poussieres := Poussieres.new()
+	interface.add_child(poussieres)
+	placer(poussieres,1000,170,300,400)
+	_degrade(Vector2(0,820),Vector2(1920,260),Color(0.07,0.02,0.04,0.0),Color("0f050a"),true)
+	_degrade(Vector2(0,84),Vector2(640,996),Color(0.04,0.016,0.05,0.9),Color(0.04,0.016,0.05,0.0),false)
 
-	panneau_moderne(40,112,460,896)
-	etiquette("Mes personnages",70,128,300,56,36)
-	var total := "%d / %d" % [profils.size(),MAX_PERSONNAGES] if Api.actif else str(profils.size())
-	etiquette(total,350,134,120,46,22,OR).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var liste_p := StyleModerne.panneau_jeu(interface,28,108,440,904)
+	liste_p.name = "ListePersonnages"
+	StyleModerne.libelle(liste_p,"Mes personnages",22,20,300,44,30,StyleModerne.TEXTE,true)
+	var compteur := "%d / %d" % [profils.size(),MAX_PERSONNAGES] if Api.actif else str(profils.size())
+	StyleModerne.libelle(liste_p,compteur,300,26,118,36,15,Color("ffd99a"),true,HORIZONTAL_ALIGNMENT_RIGHT)
+	var trait_sep := ColorRect.new()
+	trait_sep.color = Color(0.94,0.72,0.35,0.22)
+	trait_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	liste_p.add_child(trait_sep)
+	placer(trait_sep,22,72,396,1)
 	var defilement := ScrollContainer.new()
 	defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	interface.add_child(defilement)
-	placer(defilement,60,196,420,712)
+	liste_p.add_child(defilement)
+	placer(defilement,22,86,400,676)
 	var liste := VBoxContainer.new()
 	liste.add_theme_constant_override("separation",10)
-	liste.custom_minimum_size.x = 404
+	liste.custom_minimum_size.x = 396
 	defilement.add_child(liste)
 	for f in profils:
-		liste.add_child(_ligne_personnage(f))
-	bouton_moderne("+   Créer un personnage",ouvrir_creation,60,924,420,68,"pointille")
-
-	etiquette("ÎLOT DU "+c.nom.to_upper(),560,112,800,30,17,c.teinte.lightened(0.5))
-	etiquette(profil.nom if profil.nom else c.nom,560,140,900,70,56)
-	etiquette("%s   ·   ♥ %s PV" % [c.role,c.pv],560,208,900,36,22,Color("f1dcc8"))
-	bouton_moderne("Jouer",jouer_personnage,1600,920,280,78,"principal")
-	bouton_moderne("Sorts",ouvrir_sorts,1446,929,140,60)
-	bouton_moderne("Couleurs",modifier_couleurs,1286,929,146,60)
+		liste.add_child(_carte_personnage(f))
+	var creer := bouton(liste_p,"",ouvrir_creation,396,72)
+	creer.name = "CreerPersonnage"
+	placer(creer,22,776,396,72)
+	StyleModerne.bouton(creer,"pointille")
+	creer.focus_mode = Control.FOCUS_NONE
+	var rond := Panel.new()
+	rond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rond.add_theme_stylebox_override("panel",StyleModerne.boite(Color("f0b85a"),Color("ffe0a0"),15,1))
+	creer.add_child(rond)
+	placer(rond,84,21,30,30)
+	rond.add_child(IconeVectorielle.creer("plus",Color("2a1206"),Vector2(30,30),3.0))
+	StyleModerne.libelle(creer,"Créer un personnage",126,0,240,72,18,Color("ffd28a"),true)
 	if Api.actif:
-		bouton_moderne("Supprimer",confirmer.bind("Supprimer %s ?\nCette action est définitive." % profil.nom,supprimer_personnage,
-			"Supprimer","Suppression…","Annuler","danger"),1132,929,140,60,"danger")
+		var libres := maxi(0,MAX_PERSONNAGES-profils.size())
+		StyleModerne.libelle(liste_p,"%d emplacement%s libre%s" % [libres,"s" if libres > 1 else "","s" if libres > 1 else ""],
+			22,856,396,26,13,Color("a8949f"),false,HORIZONTAL_ALIGNMENT_CENTER)
+
+	_barre_personnage(c,accent)
+
+## Barre du bas de Mes personnages.
+func _barre_personnage(c: ClassePersonnage,accent: Color) -> void:
+	var barre := StyleModerne.panneau_jeu(interface,500,924,1380,112,18)
+	barre.name = "BarrePersonnage"
+	var liseret := Panel.new()
+	liseret.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s_lis := StyleModerne.boite(accent,Color(0,0,0,0),3,0)
+	s_lis.shadow_color = Color(accent,0.6)
+	s_lis.shadow_size = 12
+	liseret.add_theme_stylebox_override("panel",s_lis)
+	barre.add_child(liseret)
+	placer(liseret,-1,20,5,72)
+	var nom_t: String = profil.nom if profil.nom else c.nom
+	var police := police_grasse()
+	var nom := StyleModerne.libelle(barre,nom_t,32,12,560,50,40,Color("ffe1a6"),true)
+	nom.name = "NomPersonnage"
+	nom.add_theme_color_override("font_shadow_color",Color("7a4316"))
+	nom.add_theme_constant_override("shadow_offset_y",2)
+	var largeur_nom := minf(560.0,police.get_string_size(nom_t,HORIZONTAL_ALIGNMENT_LEFT,-1,40).x)
+	StyleModerne.libelle(barre,c.nom.to_upper(),32+largeur_nom+16,26,200,24,13,accent,true)
+	var x := 32.0
+	for role in c.role.split(" · "):
+		var pill := StyleModerne.pastille(barre,role,x,66,Color(1,1,1,0.06))
+		x += pill.size.x+8
+	var pv := StyleModerne.pastille(barre,"     %s PV" % _milliers(c.pv),x,66,Color(1,0.35,0.47,0.08),
+		Color(1,0.47,0.55,0.35),Color("ffd0d8"))
+	var coeur := IconeVectorielle.creer("coeur",Color("ff6f8a"),Vector2(14,14))
+	pv.add_child(coeur)
+	placer(coeur,12,8,14,14)
+	var droite := 1380.0-22.0-284.0
+	var jouer := BoutonJouer.new("JOUER",true)
+	jouer.name = "Jouer"
+	jouer.taille_texte = 27
+	jouer.pressed.connect(jouer_personnage)
+	barre.add_child(jouer)
+	placer(jouer,droite,20,284,72)
+	var sorts_b := Button.new()
+	sorts_b.name = "Sorts"
+	sorts_b.pressed.connect(ouvrir_sorts)
+	barre.add_child(sorts_b)
+	placer(sorts_b,droite-6-64-10,24,64,64)
+	StyleModerne.bouton_icone(sorts_b,"Sorts")
+	var livre := TextureRect.new()
+	livre.texture = preload("res://ui/rang/livre.png")
+	livre.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	livre.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	livre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sorts_b.add_child(livre)
+	placer(livre,13,13,38,38)
+	var couleurs_b := Button.new()
+	couleurs_b.name = "Couleurs"
+	couleurs_b.pressed.connect(modifier_couleurs)
+	barre.add_child(couleurs_b)
+	placer(couleurs_b,sorts_b.position.x-10-64,24,64,64)
+	StyleModerne.bouton_icone(couleurs_b,"Couleurs")
+	var roue := IconeVectorielle.creer("roue",Color.WHITE,Vector2(32,32))
+	couleurs_b.add_child(roue)
+	placer(roue,16,16,32,32)
+	if Api.actif:
+		var sep := ColorRect.new()
+		sep.color = Color(1,1,1,0.14)
+		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		barre.add_child(sep)
+		placer(sep,couleurs_b.position.x-14,34,1,44)
+		var corbeille := Button.new()
+		corbeille.name = "Supprimer"
+		corbeille.pressed.connect(confirmer.bind("Supprimer %s ?\nCette action est définitive." % profil.nom,supprimer_personnage,
+			"Supprimer","Suppression…","Annuler","danger"))
+		barre.add_child(corbeille)
+		placer(corbeille,couleurs_b.position.x-28-64,24,64,64)
+		StyleModerne.bouton_icone(corbeille,"Supprimer",true)
+		corbeille.add_child(IconeVectorielle.creer("corbeille",Color("ff9d9d"),Vector2(26,26)))
+		corbeille.get_child(corbeille.get_child_count()-1).position = Vector2(19,19)
+
+## Carte d'un personnage : portrait en fond qui se fond dans la carte, nom,
+## classe ; la carte choisie est plus grande, liserete d'or et montre ses rôles.
+func _carte_personnage(f: Dictionary) -> Button:
+	var c := CatalogueArena.classe(f.classe)
+	var accent := StyleModerne.accent(f.classe)
+	var actif := est_selectionne(f)
+	var h := 124 if actif else 88
+	var b := Button.new()
+	b.name = "Carte_"+str(f.nom)
+	b.custom_minimum_size = Vector2(396,h)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = "%s · %s" % [f.nom,c.nom]
+	var bord := Color("f0b85a") if actif else Color(1,1,1,0.08)
+	var normal := StyleModerne.boite(Color("1c0b20"),bord,14,1)
+	if actif:
+		normal.shadow_color = Color(accent,0.33)
+		normal.shadow_size = 16
+	var survol := normal.duplicate() as StyleBoxFlat
+	survol.border_color = Color("f0b85a") if actif else Color(1,0.84,0.55,0.45)
+	for etat in ["normal","focus","disabled"]:
+		b.add_theme_stylebox_override(etat,normal)
+	b.add_theme_stylebox_override("hover",survol)
+	b.add_theme_stylebox_override("pressed",survol)
+	b.pressed.connect(selectionner_profil.bind(f))
+	var masque := Panel.new()
+	masque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	masque.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	masque.add_theme_stylebox_override("panel",StyleModerne.boite(Color.WHITE,Color(0,0,0,0),13,0))
+	b.add_child(masque)
+	placer(masque,1,1,394,h-2)
+	var portrait := TextureRect.new()
+	portrait.name = "Portrait"
+	portrait.texture = _recadrer(c.portrait_selection if c.portrait_selection else c.portrait,150.0/(h-2),0.18)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_SCALE
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait.modulate = Color(1,1,1,1.0 if actif else 0.75)
+	masque.add_child(portrait)
+	placer(portrait,0,0,150,h-2)
+	var fondu := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0,Color(0.11,0.043,0.125,0.0))
+	g.gradient.add_point(0.7,Color(0.11,0.043,0.125,0.75))
+	g.gradient.set_color(g.gradient.get_point_count()-1,Color("1c0b20"))
+	fondu.texture = g
+	fondu.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fondu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	masque.add_child(fondu)
+	placer(fondu,0,0,151,h-2)
+	if actif:
+		var teinte := TextureRect.new()
+		var gt := GradientTexture2D.new()
+		gt.gradient = Gradient.new()
+		gt.gradient.set_color(0,Color(accent,0.19))
+		gt.gradient.set_color(1,Color(accent,0.0))
+		teinte.texture = gt
+		teinte.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		teinte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		masque.add_child(teinte)
+		placer(teinte,0,0,280,h-2)
+	var y0 := 18.0 if actif else 16.0
+	var nom := StyleModerne.libelle(b,str(f.nom),132,y0,250,30,22,Color.WHITE,true)
+	nom.add_theme_color_override("font_shadow_color",Color(0,0,0,0.6))
+	nom.add_theme_constant_override("shadow_offset_y",2)
+	var losange := Panel.new()
+	losange.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	losange.add_theme_stylebox_override("panel",StyleModerne.boite(accent,Color(0,0,0,0),0,0))
+	b.add_child(losange)
+	placer(losange,134,y0+40,8,8)
+	losange.pivot_offset = Vector2(4,4)
+	losange.rotation_degrees = 45
+	StyleModerne.libelle(b," ".join(c.nom.to_upper().split("")).replace("   ","  "),150,y0+33,240,22,11,accent,true)
+	if actif:
+		var x := 132.0
+		var roles := c.role.split(" · ")
+		for i in mini(2,roles.size()):
+			var pill := StyleModerne.pastille(b,roles[i],x,y0+62,Color(1,1,1,0.08),Color(1,1,1,0.14),Color("f1dfe9"),13)
+			x += pill.size.x+6
+	b.mouse_entered.connect(func(): b.modulate = Color(1.13,1.13,1.13))
+	b.mouse_exited.connect(func(): b.modulate = Color.WHITE)
+	return b
+
+## Partie d'une image au rapport largeur/hauteur voulu, centrée en largeur et
+## autour de centre_y (fraction de la hauteur) : portraits en bandeau.
+static func _recadrer(tex: Texture2D,rapport: float,centre_y: float) -> Texture2D:
+	if tex == null:
+		return null
+	var w := float(tex.get_width())
+	var h := float(tex.get_height())
+	var rw := w
+	var rh := w/rapport
+	if rh > h:
+		rh = h
+		rw = h*rapport
+	var top := clampf(centre_y*h-rh/2.0,0.0,h-rh)
+	var a := AtlasTexture.new()
+	a.atlas = tex
+	a.region = Rect2((w-rw)/2.0,top,rw,rh)
+	return a
+
+## Dégradé rectangulaire (vertical ou horizontal) sous l'interface.
+func _degrade(pos: Vector2,taille: Vector2,depart: Color,arrivee: Color,vertical: bool) -> TextureRect:
+	var r := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0,depart)
+	g.gradient.set_color(1,arrivee)
+	g.fill_from = Vector2.ZERO
+	g.fill_to = Vector2(0,1) if vertical else Vector2(1,0)
+	r.texture = g
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interface.add_child(r)
+	placer(r,pos.x,pos.y,taille.x,taille.y)
+	return r
+
+## 11000 → « 11 000 ».
+static func _milliers(n: int) -> String:
+	var t := str(absi(n))
+	var sortie := ""
+	while t.length() > 3:
+		sortie = " "+t.substr(t.length()-3)+sortie
+		t = t.substr(0,t.length()-3)
+	return ("-" if n < 0 else "")+t+sortie
 
 ## Ligne de la liste des personnages ; cb remplace la sélection (fenêtre
 ## « Choisir un personnage » d'une invitation).

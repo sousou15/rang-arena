@@ -133,6 +133,12 @@ func statistiques(personnage := "") -> Dictionary:
 		"/statistics/characters/" + personnage if personnage else "/statistics/me")
 
 
+## Statistiques par classe du compte (API 0.6.6) : liste de
+## {class_id, games, wins, losses, draws, win_rate, …}, la plus jouée d'abord.
+func statistiques_classes() -> Dictionary:
+	return await requete(HTTPClient.METHOD_GET, "/statistics/me/classes")
+
+
 ## Amis (v0.6.3) : {friends, incoming, outgoing}.
 func amis() -> Dictionary:
 	return await requete(HTTPClient.METHOD_GET, "/friends")

@@ -8,6 +8,8 @@ extends CanvasLayer
 # répond pas) ; la présence et les invitations passent par le serveur de jeu.
 
 signal inviter(compte: String)
+## Liste ou présences modifiées (pastille « amis en ligne » des Salons).
+signal amis_changes
 
 const OR := Color("#eac18a")
 const TEXTE := Color("#f7e4d7")
@@ -109,9 +111,18 @@ func presence(compte: String) -> String:
 	return presences.get(compte, "hors_ligne")
 
 
+## Amis actuellement connectés au serveur de jeu (vide si le statut est
+## indisponible).
+func amis_en_ligne() -> Array:
+	if not Reseau.connecte():
+		return []
+	return donnees.get("friends", []).filter(func(a): return presence(str(a.account_id)) != "hors_ligne")
+
+
 # --- Construction --------------------------------------------------------------
 
 func reconstruire() -> void:
+	amis_changes.emit()
 	if not is_instance_valid(_cadre):
 		return
 	for enfant in _cadre.get_children():

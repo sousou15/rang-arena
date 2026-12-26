@@ -1,0 +1,138 @@
+class_name IconeVectorielle
+extends Control
+## Petites icônes au trait (v0.6.6), dessinées sur une grille de 24 unités et
+## mises à l'échelle : nettes à toutes les tailles, sans fichier image.
+## Formes : corbeille, copier, coller, envoyer, couronne, echange, sortie,
+## coeur, globe, roue (cercle chromatique), coche, plus, chevron_g, chevron_d,
+## stats, historique, epee, croix_soin, bouclier.
+
+var forme := "corbeille"
+var couleur := Color("f0b85a")
+var epaisseur := 2.0
+
+
+static func creer(nom: String, teinte: Color, taille: Vector2, largeur_trait := 2.0) -> IconeVectorielle:
+	var i := IconeVectorielle.new()
+	i.forme = nom
+	i.couleur = teinte
+	i.epaisseur = largeur_trait
+	i.size = taille
+	i.custom_minimum_size = taille
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return i
+
+
+func _ligne(points: Array, k: float, fermer := false) -> void:
+	var p := PackedVector2Array()
+	for v in points:
+		p.append(v * k)
+	if fermer:
+		p.append(points[0] * k)
+	draw_polyline(p, couleur, epaisseur, true)
+
+
+func _draw() -> void:
+	var k := minf(size.x, size.y) / 24.0
+	match forme:
+		"corbeille":
+			_ligne([Vector2(4, 7), Vector2(20, 7)], k)
+			_ligne([Vector2(9, 7), Vector2(9, 4.5), Vector2(15, 4.5), Vector2(15, 7)], k)
+			_ligne([Vector2(6.5, 7), Vector2(7.5, 20), Vector2(16.5, 20), Vector2(17.5, 7)], k)
+			_ligne([Vector2(10, 11), Vector2(10, 16.5)], k)
+			_ligne([Vector2(14, 11), Vector2(14, 16.5)], k)
+		"copier":
+			_ligne([Vector2(9, 9), Vector2(20, 9), Vector2(20, 20), Vector2(9, 20)], k, true)
+			_ligne([Vector2(5, 15), Vector2(4, 15), Vector2(4, 4), Vector2(15, 4), Vector2(15, 5)], k)
+		"coller":
+			_ligne([Vector2(16, 4), Vector2(18, 4), Vector2(19, 5), Vector2(19, 20), Vector2(5, 20),
+				Vector2(5, 5), Vector2(6, 4), Vector2(8, 4)], k)
+			_ligne([Vector2(8, 2.5), Vector2(16, 2.5), Vector2(16, 6), Vector2(8, 6)], k, true)
+			_ligne([Vector2(9, 12), Vector2(15, 12)], k)
+			_ligne([Vector2(9, 16), Vector2(13, 16)], k)
+		"envoyer":
+			_ligne([Vector2(22, 2), Vector2(11, 13)], k)
+			_ligne([Vector2(22, 2), Vector2(15, 22), Vector2(11, 13), Vector2(2, 9)], k, true)
+		"couronne":
+			var p := PackedVector2Array()
+			for v in [Vector2(3, 18), Vector2(4, 7), Vector2(9, 12), Vector2(12, 5), Vector2(15, 12),
+					Vector2(20, 7), Vector2(21, 18)]:
+				p.append(v * k)
+			draw_colored_polygon(p, couleur)
+			draw_rect(Rect2(Vector2(3, 19) * k, Vector2(18, 2.2) * k), couleur)
+		"echange":
+			_ligne([Vector2(4, 8), Vector2(20, 8)], k)
+			_ligne([Vector2(16, 4), Vector2(20, 8), Vector2(16, 12)], k)
+			_ligne([Vector2(20, 16), Vector2(4, 16)], k)
+			_ligne([Vector2(8, 12), Vector2(4, 16), Vector2(8, 20)], k)
+		"sortie":
+			_ligne([Vector2(10, 4), Vector2(4, 4), Vector2(4, 20), Vector2(10, 20)], k)
+			_ligne([Vector2(9, 12), Vector2(21, 12)], k)
+			_ligne([Vector2(17, 8), Vector2(21, 12), Vector2(17, 16)], k)
+		"coeur":
+			var c := PackedVector2Array()
+			for i in 33:
+				var t := TAU * i / 32.0
+				var x := 16.0 * pow(sin(t), 3)
+				var y := -(13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t))
+				c.append((Vector2(12, 11) + Vector2(x, y) * 0.58) * k)
+			draw_colored_polygon(c, couleur)
+		"globe":
+			draw_arc(Vector2(12, 12) * k, 9 * k, 0, TAU, 40, couleur, epaisseur, true)
+			_ligne([Vector2(3, 12), Vector2(21, 12)], k)
+			var meridien := PackedVector2Array()
+			for i in 25:
+				var a := -PI / 2 + PI * i / 24.0
+				meridien.append((Vector2(12, 12) + Vector2(cos(a) * 4.2, sin(a) * 9)) * k)
+			draw_polyline(meridien, couleur, epaisseur, true)
+			var oppose := PackedVector2Array()
+			for v in meridien:
+				oppose.append(Vector2(24 * k - v.x, v.y))
+			draw_polyline(oppose, couleur, epaisseur, true)
+			_ligne([Vector2(5, 7.5), Vector2(19, 7.5)], k)
+			_ligne([Vector2(5, 16.5), Vector2(19, 16.5)], k)
+		"roue":
+			var centre := size / 2.0
+			var rayon := minf(size.x, size.y) / 2.0
+			draw_circle(centre, rayon, Color(0.94, 0.72, 0.35, 0.7))
+			draw_circle(centre, rayon - 1, Color("2a1430"))
+			var segments := 48
+			for i in segments:
+				var a0 := TAU * i / segments - PI / 2
+				var a1 := TAU * (i + 1) / segments - PI / 2
+				var teinte := Color.from_hsv(float(i) / segments, 0.72, 1.0)
+				var r := rayon - 3
+				draw_colored_polygon(PackedVector2Array([centre, centre + Vector2(cos(a0), sin(a0)) * r,
+					centre + Vector2(cos(a1), sin(a1)) * r]), teinte)
+			draw_circle(centre, rayon * 0.36, Color(1, 1, 1, 0.85))
+			draw_circle(centre, rayon * 0.28, Color("1d0c21"))
+		"coche":
+			_ligne([Vector2(5, 12.5), Vector2(10, 17.5), Vector2(19.5, 7)], k)
+		"plus":
+			_ligne([Vector2(12, 5), Vector2(12, 19)], k)
+			_ligne([Vector2(5, 12), Vector2(19, 12)], k)
+		"chevron_g":
+			_ligne([Vector2(15, 5), Vector2(8, 12), Vector2(15, 19)], k)
+		"chevron_d":
+			_ligne([Vector2(9, 5), Vector2(16, 12), Vector2(9, 19)], k)
+		"stats":
+			for seg in [[4, 20, 4, 10], [10, 20, 10, 4], [16, 20, 16, 13], [22, 20, 2, 20]]:
+				_ligne([Vector2(seg[0], seg[1]), Vector2(seg[2], seg[3])], k)
+		"historique":
+			draw_arc(Vector2(12, 12) * k, 9 * k, deg_to_rad(-140), deg_to_rad(180), 32, couleur, epaisseur, true)
+			_ligne([Vector2(3, 4), Vector2(3, 9), Vector2(8, 9)], k)
+			_ligne([Vector2(12, 7), Vector2(12, 12), Vector2(15, 14)], k)
+		"epee":
+			_ligne([Vector2(19, 3), Vector2(21, 3), Vector2(21, 5), Vector2(9, 17)], k)
+			_ligne([Vector2(19, 3), Vector2(7, 15)], k)
+			_ligne([Vector2(5, 13), Vector2(11, 19)], k)
+			_ligne([Vector2(7.5, 16.5), Vector2(4, 20)], k)
+		"croix_soin":
+			var croix := PackedVector2Array()
+			for v in [Vector2(9, 3), Vector2(15, 3), Vector2(15, 9), Vector2(21, 9), Vector2(21, 15),
+					Vector2(15, 15), Vector2(15, 21), Vector2(9, 21), Vector2(9, 15), Vector2(3, 15),
+					Vector2(3, 9), Vector2(9, 9)]:
+				croix.append(v * k)
+			draw_colored_polygon(croix, couleur)
+		"bouclier":
+			_ligne([Vector2(12, 3), Vector2(20, 6), Vector2(19, 13), Vector2(12, 21), Vector2(5, 13),
+				Vector2(4, 6)], k, true)

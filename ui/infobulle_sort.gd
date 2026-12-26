@@ -37,11 +37,8 @@ func _ready():
 	style.shadow_size = 8
 	style.shadow_offset = Vector2(0, 4)
 
-	var cadre := StyleBoxTexture.new()
-	cadre.texture=preload("res://ui/rang/cadre.png")
-	cadre.set_texture_margin_all(70)
-	cadre.set_content_margin_all(25)
-	add_theme_stylebox_override("panel",cadre)
+	# Style plat classique partout (v0.6.6) : grimoire, barre de combat, fiche.
+	add_theme_stylebox_override("panel",style)
 
 	hide()
 

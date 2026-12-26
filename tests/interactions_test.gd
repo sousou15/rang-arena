@@ -1,5 +1,5 @@
 extends "res://arena/menu.gd"
-## Interactions du menu (v0.6.5).
+## Interactions du menu (v0.6.5, écrans refaits en v0.6.6).
 ## Sans compte (--sans-compte) : Échap, « Quitter sans enregistrer ? »,
 ## confirmation avant de quitter, erreurs à côté des champs, notifications,
 ## chargement (plein écran et bouton), accueil option A et nouvel en-tête.
@@ -48,6 +48,8 @@ func _ready() -> void:
 	await creation_et_echap()
 	await sorts()
 	await fenetres_modernes()
+	await ecrans_v066()
+	await parametres_fenetre()
 	await quitter_le_jeu()
 	print("INTERACTIONS : OK" if echecs == 0 else "INTERACTIONS : %d échec(s)" % echecs)
 	get_tree().quit(1 if echecs else 0)
@@ -91,7 +93,7 @@ func accueil_et_entete() -> void:
 	verifier(interface.find_child("Historique", true, false) == null, "accueil local : pas d'historique")
 	for n in ["OngletAccueil", "OngletPersonnages", "OngletSorts", "OngletSalons", "Paramètres", "Quitterlejeu"]:
 		verifier(interface.find_child(n, true, false) != null, "en-tête : " + n)
-	verifier(not statut_label.text.contains("Message"), "la barre d'état ne garde que les connexions")
+	verifier(not texte_statut().contains("Message"), "la barre d'état ne garde que les connexions")
 	await capture("accueil", 1.5)
 	interface.find_child("ChangerPersonnage", true, false).pressed.emit()
 	verifier(onglet == "Création", "Changer de personnage : vers Mes personnages (création si vide)")
@@ -199,6 +201,121 @@ func fenetres_modernes() -> void:
 	await capture("invitation_ami", 0.4)
 	invitation.queue_free()
 
+## Écrans v0.6.6 : Mes personnages (variante 2), grimoire (option B),
+## Salons (option A sans titre), salle d'attente (face à face), pastilles.
+func ecrans_v066() -> void:
+	var profils_avant := profils.duplicate(true)
+	var profil_avant := profil.duplicate(true)
+	profils = [{"nom":"Youssef","classe":"flambeur","communs":CatalogueArena.COMMUNS.slice(0,4),"teinte":Color.WHITE},
+		{"nom":"Vorgal","classe":"farba","communs":CatalogueArena.COMMUNS.slice(0,4),"teinte":Color.WHITE}]
+	charger_profil(profils[1])
+	afficher("Personnages",true)
+	var cartes := interface.find_children("Carte_*","Button",true,false)
+	var choisie := interface.find_child("Carte_Vorgal",true,false) as Button
+	var autre := interface.find_child("Carte_Youssef",true,false) as Button
+	verifier(cartes.size() == 2 and choisie.custom_minimum_size.y > autre.custom_minimum_size.y, "personnages : la carte choisie est plus grande")
+	var barre := interface.find_child("BarrePersonnage",true,false)
+	verifier(barre != null and barre.find_child("Couleurs",false,false) is Button and barre.find_child("Sorts",false,false) is Button \
+		and barre.find_child("Jouer",false,false) is BoutonJouer, "personnages : barre avec Couleurs, Sorts et JOUER")
+	verifier((barre.find_child("Couleurs",false,false) as Button).tooltip_text == "Couleurs", "personnages : infobulle Couleurs")
+	verifier(barre.find_child("Supprimer",false,false) == null, "mode local : pas de corbeille")
+	verifier((barre.find_child("NomPersonnage",false,false) as Label).text == "Vorgal", "personnages : nom dans la barre")
+	await capture("v066_personnages", 1.2)
+	autre.pressed.emit()
+	verifier(profil.nom == "Youssef" and onglet == "Personnages", "personnages : clic sur une carte = sélection")
+
+	afficher("Sorts")
+	var gauche_p := interface.find_child("SortsClasse",true,false)
+	var droite_p := interface.find_child("SortsCommuns",true,false)
+	verifier(gauche_p.find_children("Sort_*","Panel",false,false).size() == 6, "grimoire : six sorts de classe")
+	verifier(droite_p.find_children("Commun_*","Button",false,false).size() == CatalogueArena.COMMUNS.size(), "grimoire : une carte par sort commun")
+	var enreg := interface.find_child("Enregistrer",true,false) as BoutonJouer
+	verifier(not enreg.disabled and enreg.text == "Enregistrer", "grimoire : 4 sorts, Enregistrer actif")
+	(interface.find_child("Case1",true,false) as Button).pressed.emit()
+	enreg = interface.find_child("Enregistrer",true,false) as BoutonJouer
+	verifier(profil.communs.size() == 3 and enreg.disabled and enreg.text == "Choisis encore 1 sort", "grimoire : case retirée, Enregistrer grisé avec la raison")
+	verifier(interface.find_child("ModificationsNonEnregistrees",true,false) != null, "grimoire : « Modifications non enregistrées »")
+	(interface.find_child("Case4",true,false) as Button).pressed.emit()
+	verifier(grimoire_cible == 3, "grimoire : case « + » visée")
+	var libre: String = ""
+	for id in CatalogueArena.COMMUNS:
+		if id not in profil.communs:
+			libre = id
+			break
+	(interface.find_child("Commun_"+libre,true,false) as Button).pressed.emit()
+	verifier(profil.communs.size() == 4 and profil.communs[3] == libre and grimoire_cible == -1, "grimoire : carte placée dans la case")
+	var bulle := interface.find_child("InfobulleSort",true,false) as Control
+	verifier(bulle != null and bulle.get_theme_stylebox("panel") is StyleBoxFlat, "infobulle de sort : style plat (sans cadre doré)")
+	await capture("v066_grimoire", 0.8)
+	abandonner_modifications()
+	afficher("Accueil",true)
+
+	afficher("Salons")
+	verifier(interface.find_child("Entrainement",true,false) == null and interface.find_child("Coller",true,false) != null, "salons : sans entraînement, avec Coller")
+	verifier(interface.find_child("Creer",true,false) is BoutonJouer and interface.find_child("Rejoindre",true,false) is BoutonJouer, "salons : boutons à coins coupés")
+	(interface.find_child("ParametresReseau",true,false) as Button).pressed.emit()
+	verifier(onglet == "Salons" and is_instance_valid(fenetre_ouverte) and tab_options == 3, "salons : le globe ouvre Paramètres › Général")
+	await capture("v066_salons", 0.8)
+	echap()
+
+	var membres := {
+		10:{"nom":"Moi","classe":"flambeur","equipe":0,"pret":true,"connecte":true},
+		11:{"nom":"Luna","classe":"lieur","equipe":0,"pret":false,"connecte":true},
+		12:{"nom":"Taboun","classe":"siphon","equipe":1,"pret":true,"connecte":false}}
+	Reseau.identite = 10
+	salon = {"code":"81BB6B","hote":10,"membres":membres}
+	messages.assign(["Luna : Je soigne.","Taboun : [b]test[/b]"])
+	afficher("Salon",true)
+	var lancer_b := interface.find_child("Lancer",true,false) as BoutonJouer
+	var raison := interface.find_child("Raison",true,false) as Label
+	verifier(lancer_b.disabled and raison.text.contains("Luna pas prêt") and raison.text.contains("Taboun déconnecté") \
+		and raison.text.contains("déséquilibrées"), "salle : LANCER grisé avec la raison écrite")
+	verifier((interface.find_child("VS",true,false) as MedaillonVS).format == "2 v 1", "salle : format en direct")
+	verifier((interface.find_child("Joueur_Taboun",true,false) as Control).modulate.a < 1.0, "salle : joueur déconnecté grisé")
+	verifier(chat_liste.get_child_count() == 2, "salle : discussion affichée")
+	await capture("v066_salle", 0.8)
+	salon = {}
+	messages.clear()
+	afficher("Accueil",true)
+
+	verifier(pastille_compte.etat == PastilleEtat.Etat.NEUTRE and pastille_jeu.etat == PastilleEtat.Etat.NEUTRE, "barre d'état : pastilles grises hors ligne")
+	verifier(nom_clavier(KEY_ESCAPE) == "Échap" and nom_clavier(KEY_G) == "G", "noms de touches en français")
+	verifier(_date_relative(Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system())-3*3600)) == "il y a 3 h", "historique : date relative")
+	verifier(_milliers(11000) == "11 000", "nombres groupés par milliers")
+	profils = profils_avant
+	profil = profil_avant
+
+## Paramètres (v0.6.6) : fenêtre par-dessus la page, brouillon abandonné à
+## la fermeture, pastille de modification, Appliquer.
+func parametres_fenetre() -> void:
+	afficher("Accueil",true)
+	interface.find_child("Paramètres",true,false).pressed.emit()
+	verifier(onglet == "Accueil" and is_instance_valid(fenetre_ouverte) and fenetre_ouverte == parametres_calque, "paramètres : fenêtre par-dessus l'accueil")
+	verifier(tab_options == 3, "paramètres : rouvert sur le dernier onglet")
+	option_page(0)
+	var appliquer := fenetre_ouverte.find_child("Appliquer",true,false) as BoutonJouer
+	verifier(appliquer.disabled and not parametres_modifs.visible, "paramètres : rien de modifié, Appliquer grisé")
+	var curseurs := fenetre_ouverte.find_children("*","HSlider",true,false)
+	verifier(curseurs.size() == 5, "paramètres : cinq curseurs de volume")
+	var avant: int = Preferences.options.volumes[1]
+	(curseurs[1] as HSlider).value = 12
+	verifier(parametres_modifs.visible and not appliquer.disabled, "paramètres : modification signalée, Appliquer actif")
+	option_page(2)
+	verifier(brouillon.volumes[1] == 12 and is_instance_valid(fenetre_ouverte), "paramètres : le brouillon survit au changement d'onglet")
+	(fenetre_ouverte.find_child("Touche10",true,false) as Button).pressed.emit()
+	verifier(touche == 10 and (fenetre_ouverte.find_child("Touche10",true,false) as Button).text == "Appuie…", "commandes : la touche écoute")
+	await capture("v066_parametres_commandes", 0.6)
+	(fenetre_ouverte.find_child("Touche10",true,false) as Button).pressed.emit()
+	verifier(touche == -1, "commandes : second clic, la touche n'écoute plus")
+	echap()
+	verifier(not is_instance_valid(fenetre_ouverte) and brouillon.is_empty() and touche == -1 and Preferences.options.volumes[1] == avant \
+		and onglet == "Accueil", "Échap : fenêtre fermée, rien gardé")
+	option_page(3)
+	verifier(fenetre_ouverte.find_child("TesterServeur",true,false) != null and fenetre_ouverte.find_child("EtatTest",true,false) != null, "général : test réseau et pastille")
+	await capture("v066_parametres_general", 0.6)
+	(fenetre_ouverte.find_child("Annuler",true,false) as Button).pressed.emit()
+	verifier(not is_instance_valid(fenetre_ouverte), "Annuler ferme les paramètres")
+
 func quitter_le_jeu() -> void:
 	interface.find_child("Quitterlejeu", true, false).pressed.emit()
 	verifier(is_instance_valid(fenetre_ouverte) and fenetre_ouverte.get_node_or_null("Confirmer") != null, "Quitter le jeu : confirmation")
@@ -240,4 +357,15 @@ func compte() -> void:
 	await patienter(func(): return onglet != "Connexion")
 	verifier(onglet == "Accueil" and not chargement_ouvert(), "connecté : accueil, chargement fermé")
 	verifier(interface.find_child("Historique", true, false) != null and interface.find_child("Amis", true, false) != null, "accueil compte : Historique et Amis")
+	verifier(pastille_compte.etat == PastilleEtat.Etat.CONNECTE, "barre d'état : pastille verte du compte")
 	await capture("accueil_compte", 1.5)
+	if not profils.is_empty():
+		afficher("Personnages")
+		verifier(interface.find_child("BarrePersonnage",true,false).find_child("Supprimer",false,false) != null, "compte : corbeille dans la barre")
+	afficher("Historique")
+	await patienter(func(): return hist_cache)
+	verifier(hist_classes_ok and interface.find_child("Statistiques",true,false) != null, "historique : statistiques par classe chargées")
+	var parties: int = hist_page.get("matches",[]).size()
+	verifier(interface.find_child("Historique",true,false).find_children("Partie*","Panel",false,false).size() == parties, "historique : une ligne par partie")
+	await capture("v066_historique", 1.0)
+	afficher("Accueil")

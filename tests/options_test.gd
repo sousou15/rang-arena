@@ -30,6 +30,8 @@ func _ready():
 	assert(cfg.get_value("options","touches")[10]==KEY_F3)
 	assert(cfg.get_value("options","volumes")[1]==37 and Engine.max_fps==90)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Preferences.FICHIER))
+	# Paramètres en fenêtre (v0.6.6) : les raccourcis ne s'appliquent qu'une fois fermée.
+	fermer_fenetre()
 	key.keycode=KEY_G
 	_input(key)
 	assert(onglet=="Sorts")

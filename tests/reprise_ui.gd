@@ -89,14 +89,14 @@ func _verifier_etats() -> void:
 	Api.actif = true
 	super._ready()
 	Api._passer(Api.Etat.CONNEXION)
-	var ok := statut_label.text.contains("Connexion au compte")
+	var ok := texte_statut().contains("Connexion au compte")
 	Api.compte = {"username":"Demo","discriminator":1}
 	Api._passer(Api.Etat.CONNECTE)
 	personnages_recus.emit()
-	ok = ok and onglet == "Accueil" and statut_label.text.contains("Compte connecté")
+	ok = ok and onglet == "Accueil" and texte_statut().contains("Compte connecté")
 	# Depuis la v0.6.3, le compte connecté ouvre aussi la connexion permanente
 	# au serveur de jeu (amis, présence) : son état suit, quel qu'il soit.
-	ok = ok and statut_label.text.contains("Serveur de jeu · ") and statut.is_empty()
+	ok = ok and texte_statut().contains("Serveur de jeu · ") and statut.is_empty()
 	Reseau.jeton = Protocole.nouveau_jeton()
 	Reseau.session_locale.enregistrer(Reseau.jeton,"127.0.0.1",7777,true)
 	Reseau.reprendre_partie("test")
@@ -109,6 +109,7 @@ func _verifier_etats() -> void:
 		var sorts := CatalogueArena.classe(classe).sorts
 		ok = ok and sorts.size() == 6
 		for sort in sorts:
-			ok = ok and sort.icone != null and sort.icone.get_size() == Vector2(512,512)
+			# v0.6.6 : icônes recadrées à 160 px avec un cadre uniforme.
+			ok = ok and sort.icone != null and sort.icone.get_size() == Vector2(160,160)
 	print("PASS ETATS" if ok else "FAIL ETATS")
 	get_tree().quit(0 if ok else 1)
