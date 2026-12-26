@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.6
+# Rang Arena — prototype 0.6.7
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,41 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.6.7 — accueil, fiche de caractéristiques, paramètres du combat
+
+Le protocole reste **8** et l'API ne change pas (0.6.6 suffit) : un client 0.6.6 et un
+client 0.6.7 jouent ensemble.
+
+- **Accueil** : barre du personnage en bas à gauche, comme dans Mes personnages (liseré de
+  la couleur de la classe, nom, classe, rôles, PV) avec deux boutons icônes :
+  **Caractéristiques** et **Changer de personnage** (infobulles). Le socle s'éclaire de la
+  couleur de la classe (halo et anneau), des poussières flottent dans le faisceau et le
+  personnage respire doucement. À droite : la pastille « N amis en ligne » (ouvre la liste
+  d'amis), le panneau **Jouer** (Salon entre amis en grand bouton à coins coupés,
+  Entraînement contre l'IA, Préparer mes sorts, Historique), puis deux cartes :
+  **Dernière partie** (résultat, mode, tours, date relative avec la date exacte en
+  infobulle, dégâts, équipes ; un clic ouvre l'historique) et **Ton compte** (anneau de
+  victoires, parties, V/D/N, classe la plus jouée). En haut à gauche, les **Nouveautés** de
+  la version ; « Voir tout » liste celles des versions précédentes. Sans compte (mode
+  local) : seulement Jouer et Nouveautés. Les cartes viennent des routes existantes
+  (`/matches`, `/statistics/me`, `/statistics/me/classes`), pas plus d'une fois toutes les
+  20 s.
+- **Fiche de caractéristiques** (touche C au menu, bouton Caractéristiques en combat) : en-tête
+  avec le portrait rond, le nom, la classe, les rôles et les PV, puis une tuile par
+  caractéristique en trois groupes (Ressources, Offensive, Défense et contrôle) : le total en
+  grand, la base en dessous et, en combat, le bonus ou le malus en pastille verte ou rouge
+  dont l'infobulle donne l'origine (sort · lanceur · valeur). Échap, C ou ✕ la ferment ; en
+  combat, un clic à côté aussi.
+- **Paramètres du combat** : même fenêtre que le menu (code commun dans
+  `ui/commun/fenetre_parametres.gd`), onglets Audio / Graphismes / Commandes / Combat, avec
+  « Le combat continue » sous le titre. L'onglet Combat regroupe l'opacité du chat, les
+  effets au-dessus des personnages, leurs durées, les infobulles de sorts et les sons du
+  tour. La fenêtre reste ouverte après Appliquer.
+- **Carte des effets en combat** : fermée par défaut, elle s'ouvre au clic sur un portrait de
+  la timeline (un second clic sur le même portrait ou ✕ la ferme ; le ◇ a disparu). Elle se
+  cache pendant que la fiche de survol d'un combattant est affichée, au lieu de la recouvrir.
+- Correctif : au menu, une touche capturée dans Commandes n'écoutait plus après coup.
 
 ## Mise à jour 0.6.6 — écrans refaits (personnages, grimoire, salons, salle, historique, paramètres)
 

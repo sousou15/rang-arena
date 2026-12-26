@@ -1,5 +1,22 @@
 # Vérifications du prototype
 
+## 0.6.7 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `interactions_test.tscn` sans compte | blocs 0.6.6 + accueil 0.6.7 (barre du personnage, nouveautés, rien du compte en local, « Voir tout » ouvre la liste) ; fiche : 12 tuiles, aucun bonus hors combat, malus de PM en pastille rouge avec infobulle et total corrigé | 90/90 OK |
+| `interactions_test.tscn` avec l'API | blocs 0.6.6 + carte « Ton compte » chargée, amis en ligne et dernière partie, clic sur la dernière partie → historique | 15/15 OK |
+| `captures_combat.tscn` | carte des effets fermée par défaut, ouverte au clic sur un portrait, refermée par un second clic ou ✕, cachée pendant la fiche de survol ; Paramètres du combat dans la fenêtre commune : onglet Combat par défaut, curseur d'opacité du chat → brouillon, pastille de modification, Appliquer actif ; 4 onglets et fiche capturés | OK |
+| `lancer_tests.sh` | inchangé | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` | inchangé | BOUT EN BOUT : OK |
+| `reprise_ui.sh` | inchangé | OK |
+| `options_test.tscn` | Paramètres au menu par la fenêtre commune | OK |
+
+Captures vérifiées sous Xvfb : accueil (compte joueur1 avec 15 parties, et mode local),
+fenêtre des nouveautés, fiche de caractéristiques au menu et en combat, paramètres du combat
+(4 onglets).
+
+
 ## 0.6.6 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |

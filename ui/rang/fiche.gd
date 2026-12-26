@@ -59,6 +59,18 @@ func bouton(t,x,y,w,h,cb,principal:=false):
 			s.modulate_color=Color(1.3,1.3,1.3)
 		b.add_theme_stylebox_override(k,s)
 
+## Fiche de caractéristiques (v0.6.7, option B) : en-tête avec le portrait
+## rond, le nom, la classe, les rôles et les PV ; une tuile par
+## caractéristique, rangée en Ressources, Offensive, Défense et contrôle :
+## le total en grand, la base en dessous, et le bonus en pastille verte ou
+## rouge dont l'infobulle donne l'origine (sort · lanceur · valeur).
+## Les fonctions cadre(), image(), texte() et bouton() restent pour l'écran
+## de résultats du combat.
+const NOMS := ["Vitalité","PA","PM","Portée","Intensité","Critique","Amplification","Résistances","Emprise","Entrave","Ténacité","Concentration"]
+const ICONES := ["vitalite","pa","pm","portee","intensite","critique","amplification","resistances","emprise","entrave","tenacite","concentration"]
+const SECTIONS := [["Ressources",[0,1,2,3]],["Offensive",[4,5,6]],["Défense et contrôle",[7,8,9,10,11]]]
+const FENETRE := Rect2(240,130,1440,820)
+
 static func ouvrir(parent,e:Entite,c:ClassePersonnage):
 	var f := new()
 	f.name="Fiche"
@@ -75,34 +87,148 @@ static func ouvrir(parent,e:Entite,c:ClassePersonnage):
 					var k: String = info.stat
 					sources[k] = str(sources.get(k,"")) + s.nom+" · "+parent.entites_reseau[info.source].nom+" · "+info.valeur+"\n"
 		f.fond.gui_input.connect(func(event):
-			if event is InputEventMouseButton and event.pressed and not Rect2(215,115,1490,803).has_point(event.position):
+			if event is InputEventMouseButton and event.pressed and not FENETRE.has_point(event.position):
 				f.queue_free())
-	f.cadre(215,115,1490,803)
-	f.texte("Caractéristiques",440,145,1040,78,56,OR)
-	f.bouton("×",1570,161,76,66,f.queue_free)
-	f.image(c.illustration if c.illustration else c.portrait,260,226,475,482)
-	f.texte(e.nom+" · "+c.nom,256,719,480,60,32,OR)
-	f.texte(c.role,256,785,480,55,22)
-	for x in [171,1612]:
-		Fiole.ornement(f.fond,x,811,129)
+	f._construire(e,c,sources)
+
+static func _cle_classe(c: ClassePersonnage) -> String:
+	return c.resource_path.get_base_dir().get_file()
+
+func _placer(n: Control,x: float,y: float,w: float,h: float) -> void:
+	n.position = Vector2(x,y)
+	n.size = Vector2(w,h)
+
+func _construire(e: Entite,c: ClassePersonnage,sources: Dictionary) -> void:
+	var accent := StyleModerne.accent(_cle_classe(c))
+	var p := StyleModerne.panneau_jeu(fond,FENETRE.position.x,FENETRE.position.y,FENETRE.size.x,FENETRE.size.y)
+	p.name = "Caracteristiques"
+	p.clip_contents = true
+	# Illustration estompée en haut à droite.
+	var illu := TextureRect.new()
+	illu.texture = c.illustration if c.illustration else c.portrait
+	illu.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	illu.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	illu.modulate = Color(1,1,1,0.32)
+	illu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(illu)
+	_placer(illu,1440-70-240,-30,240,330)
+	var fondu := TextureRect.new()
+	var g := GradientTexture2D.new()
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0,Color(0.1,0.04,0.11,0.0))
+	g.gradient.set_color(1,Color(0.08,0.03,0.09,1.0))
+	g.fill_from = Vector2(0,0.3)
+	g.fill_to = Vector2(0,1)
+	fondu.texture = g
+	fondu.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fondu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(fondu)
+	_placer(fondu,1440-70-260,0,280,300)
+	# En-tête : portrait rond, nom, classe, rôles, PV.
+	var anneau := Panel.new()
+	anneau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s_anneau := StyleModerne.boite(accent,Color("ffd9a8"),52,2)
+	s_anneau.shadow_color = Color(accent,0.45)
+	s_anneau.shadow_size = 16
+	anneau.add_theme_stylebox_override("panel",s_anneau)
+	p.add_child(anneau)
+	_placer(anneau,32,32,104,104)
+	var tete := TextureRect.new()
+	tete.texture = c.portrait
+	tete.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tete.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var masque := ShaderMaterial.new()
+	masque.shader = Shader.new()
+	masque.shader.code = "shader_type canvas_item;\nvoid fragment() {\n\tCOLOR = texture(TEXTURE, UV);\n\tCOLOR.a *= 1.0 - smoothstep(0.47, 0.5, length(UV - vec2(0.5)));\n}\n"
+	tete.material = masque
+	tete.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	anneau.add_child(tete)
+	_placer(tete,3,3,98,98)
+	StyleModerne.surtitre(p,"Caractéristiques",158,40,400)
+	var nom := StyleModerne.libelle(p,e.nom,158,60,700,48,38,Color("ffe1a6"),true)
+	nom.add_theme_color_override("font_shadow_color",Color("7a4316"))
+	nom.add_theme_constant_override("shadow_offset_y",2)
+	var largeur_nom := minf(700.0,StyleModerne.police_grasse().get_string_size(e.nom,HORIZONTAL_ALIGNMENT_LEFT,-1,38).x)
+	StyleModerne.libelle(p," ".join(c.nom.to_upper().split("")).replace("   ","  "),158+largeur_nom+14,74,300,28,15,accent,true)
+	var x := 158.0
+	for role in c.role.split(" · "):
+		var pill := StyleModerne.pastille(p,role,x,112,Color(1,1,1,0.07),Color(1,1,1,0.14),Color("f1dfe9"),13)
+		x += pill.size.x+8
+	var pv := StyleModerne.pastille(p,"     %s PV" % _milliers(e.pv_max),x,112,Color(1,0.35,0.47,0.08),Color(1,0.47,0.55,0.35),Color("ffd0d8"),13)
+	var coeur := IconeVectorielle.creer("coeur",Color("ff6f8a"),Vector2(13,13))
+	pv.add_child(coeur)
+	coeur.position = Vector2(12,8)
+	var fermer := Button.new()
+	fermer.name = "Fermer"
+	p.add_child(fermer)
+	_placer(fermer,1440-26-44,24,44,44)
+	StyleModerne.bouton_icone(fermer,"Fermer (Échap)",true)
+	StyleModerne.libelle(fermer,"×",0,-2,44,44,26,Color("e6d6e1"),true,HORIZONTAL_ALIGNMENT_CENTER)
+	fermer.pressed.connect(queue_free)
+	# Tuiles.
 	var base := c.creer_entite(Vector2i.ZERO,0)
-	var noms := ["Vitalité","PA","PM","Portée","Intensité","Critique","Amplification","Résistances","Emprise","Entrave","Ténacité","Concentration"]
-	for i in 4:
-		f.texte(["Caractéristique","Base","Bonus","Total"][i],[760,1120,1290,1460][i],223,350 if i==0 else 156,54,30,OR,i==0)
-	for i in noms.size():
-		var a:int=valeurs(base)[i]
-		var b:int=valeurs(e)[i]
-		var u := " %" if i in [5,6] else ""
-		var y := 285+i*48
-		f.texte(noms[i],760,y,352,45,27,CLAIR,true)
-		f.texte(str(a)+u,1120,y,156,45,26)
-		f.texte("—" if b==a else "%+d"%[b-a]+u,1290,y,156,45,26,CLAIR if a==b else (Color("90ee85") if b>a else Color("ff7373")))
-		var stat = {6:"Amplification critique",7:"Densité générale"}.get(i,noms[i])
-		if sources.has(stat):
-			var bonus = f.fond.get_child(-1)
-			bonus.mouse_filter = Control.MOUSE_FILTER_STOP
-			bonus.tooltip_text = sources[stat].strip_edges()
-		f.texte(str(b)+u,1460,y,156,45,27,OR)
+	var va: Array = valeurs(base)
+	var vb: Array = valeurs(e)
+	var y := 166.0
+	var largeur := (1440.0-64.0-4*14.0)/5.0
+	for section in SECTIONS:
+		StyleModerne.surtitre(p,section[0],32,y,500)
+		y += 22
+		var indices: Array = section[1]
+		for j in indices.size():
+			var i: int = indices[j]
+			var stat = {6:"Amplification critique",7:"Densité générale"}.get(i,NOMS[i])
+			var tuile := _tuile(i,int(va[i]),int(vb[i]),accent,str(sources.get(stat,"")).strip_edges())
+			p.add_child(tuile)
+			_placer(tuile,32+j*(largeur+14),y,largeur,150)
+		y += 150+18
+
+## Tuile d'une caractéristique.
+func _tuile(i: int,a: int,b: int,accent: Color,origine: String) -> Panel:
+	var u := " %" if i in [5,6] else ""
+	var t := Panel.new()
+	t.name = "Stat_"+ICONES[i]
+	t.mouse_filter = Control.MOUSE_FILTER_PASS
+	var normal := StyleModerne.boite(Color(1,1,1,0.035),Color(1,1,1,0.08),16)
+	var survol := StyleModerne.boite(Color(1,1,1,0.05),Color(1,0.84,0.55,0.7),16)
+	t.add_theme_stylebox_override("panel",normal)
+	t.mouse_entered.connect(func(): t.add_theme_stylebox_override("panel",survol))
+	t.mouse_exited.connect(func(): t.add_theme_stylebox_override("panel",normal))
+	var rond := Panel.new()
+	rond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rond.add_theme_stylebox_override("panel",StyleModerne.boite(Color(accent,0.12),Color(accent,0.35),17,1))
+	t.add_child(rond)
+	_placer(rond,18,16,34,34)
+	var icone := IconeVectorielle.creer(ICONES[i],accent,Vector2(18,18),1.8)
+	rond.add_child(icone)
+	icone.position = Vector2(8,8)
+	StyleModerne.libelle(t,NOMS[i],62,16,150,34,15,Color("e6d6e1"),true)
+	var couleur_total := Color("ffe1a6")
+	if b != a:
+		var positif := b > a
+		couleur_total = Color("b8f5ae") if positif else Color("ffa3a3")
+		var texte_bonus := ("+" if positif else "−")+_milliers(absi(b-a))+u
+		var bonus := StyleModerne.pastille(t,texte_bonus,0,20,Color(0.47,0.9,0.47,0.12) if positif else Color(1,0.39,0.39,0.12),
+			Color(0.47,0.9,0.47,0.4) if positif else Color(1,0.43,0.43,0.45),Color("90ee85") if positif else Color("ff7373"),13)
+		bonus.name = "Bonus"
+		bonus.position.x = t.size.x
+		bonus.mouse_filter = Control.MOUSE_FILTER_STOP
+		bonus.mouse_default_cursor_shape = Control.CURSOR_HELP
+		bonus.tooltip_text = origine if origine else "Bonus d’un effet actif"
+		t.resized.connect(func(): bonus.position.x = t.size.x-16-bonus.size.x)
+	var total := StyleModerne.libelle(t,_milliers(b)+u,18,70,240,48,40,couleur_total,true)
+	total.name = "Total"
+	StyleModerne.libelle(t,"base "+_milliers(a)+u,18,118,240,20,13,Color("a8949f"))
+	return t
+
+## 11000 → « 11 000 ».
+static func _milliers(n: int) -> String:
+	var t := str(absi(n))
+	var sortie := ""
+	while t.length() > 3:
+		sortie = " "+t.substr(t.length()-3)+sortie
+		t = t.substr(0,t.length()-3)
+	return ("-" if n < 0 else "")+t+sortie
 
 static func valeurs(e):
 	var c=e.caracteristiques

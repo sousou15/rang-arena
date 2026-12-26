@@ -4,7 +4,9 @@ extends Control
 ## mises à l'échelle : nettes à toutes les tailles, sans fichier image.
 ## Formes : corbeille, copier, coller, envoyer, couronne, echange, sortie,
 ## coeur, globe, roue (cercle chromatique), coche, plus, chevron_g, chevron_d,
-## stats, historique, epee, croix_soin, bouclier.
+## stats, historique, epee, croix_soin, bouclier ; caractéristiques (v0.6.7) :
+## vitalite, pa, pm, portee, intensite, critique, amplification, resistances,
+## emprise, entrave, tenacite, concentration.
 
 var forme := "corbeille"
 var couleur := Color("f0b85a")
@@ -136,3 +138,63 @@ func _draw() -> void:
 		"bouclier":
 			_ligne([Vector2(12, 3), Vector2(20, 6), Vector2(19, 13), Vector2(12, 21), Vector2(5, 13),
 				Vector2(4, 6)], k, true)
+		"vitalite":
+			var c := PackedVector2Array()
+			for i in 33:
+				var t := TAU * i / 32.0
+				c.append((Vector2(12, 11.5) + Vector2(16.0 * pow(sin(t), 3), -(13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t))) * 0.5) * k)
+			draw_polyline(c, couleur, epaisseur, true)
+		"pa":
+			_ligne([Vector2(13, 2), Vector2(4, 14), Vector2(11, 14), Vector2(10, 22), Vector2(19, 10), Vector2(12, 10)], k, true)
+		"pm":
+			_ligne([Vector2(12, 3), Vector2(12, 21)], k)
+			_ligne([Vector2(3, 12), Vector2(21, 12)], k)
+			_ligne([Vector2(9, 6), Vector2(12, 3), Vector2(15, 6)], k)
+			_ligne([Vector2(9, 18), Vector2(12, 21), Vector2(15, 18)], k)
+			_ligne([Vector2(6, 9), Vector2(3, 12), Vector2(6, 15)], k)
+			_ligne([Vector2(18, 9), Vector2(21, 12), Vector2(18, 15)], k)
+		"portee":
+			draw_arc(Vector2(12, 12) * k, 4 * k, 0, TAU, 24, couleur, epaisseur, true)
+			_ligne([Vector2(12, 2), Vector2(12, 7)], k)
+			_ligne([Vector2(12, 17), Vector2(12, 22)], k)
+			_ligne([Vector2(2, 12), Vector2(7, 12)], k)
+			_ligne([Vector2(17, 12), Vector2(22, 12)], k)
+		"intensite":
+			var flamme := PackedVector2Array()
+			for v in [Vector2(12, 2), Vector2(13.5, 6), Vector2(17, 10), Vector2(17, 14), Vector2(15.5, 18), Vector2(12, 19.5),
+					Vector2(8.5, 18), Vector2(7, 14), Vector2(8, 10.5), Vector2(9, 8), Vector2(11, 11), Vector2(12, 7), Vector2(12, 2)]:
+				flamme.append(v * k)
+			draw_polyline(flamme, couleur, epaisseur, true)
+		"critique":
+			var etoile := PackedVector2Array()
+			for i in 11:
+				var a := -PI / 2 + i * PI / 5
+				var r := 9.5 if i % 2 == 0 else 4.2
+				etoile.append((Vector2(12, 12.5) + Vector2(cos(a), sin(a)) * r) * k)
+			draw_polyline(etoile, couleur, epaisseur, true)
+		"amplification":
+			_ligne([Vector2(6, 11), Vector2(12, 5), Vector2(18, 11)], k)
+			_ligne([Vector2(6, 19), Vector2(12, 13), Vector2(18, 19)], k)
+		"resistances":
+			_ligne([Vector2(12, 3), Vector2(20, 6), Vector2(19, 13), Vector2(12, 21), Vector2(5, 13), Vector2(4, 6)], k, true)
+			_ligne([Vector2(12, 7), Vector2(12, 16)], k)
+		"emprise":
+			draw_arc(Vector2(9, 15) * k, 4 * k, 0, TAU, 24, couleur, epaisseur, true)
+			draw_arc(Vector2(15, 9) * k, 4 * k, 0, TAU, 24, couleur, epaisseur, true)
+		"entrave":
+			draw_arc(Vector2(12, 5.5) * k, 2.5 * k, 0, TAU, 20, couleur, epaisseur, true)
+			_ligne([Vector2(12, 8), Vector2(12, 21)], k)
+			_ligne([Vector2(8, 21), Vector2(16, 21)], k)
+			draw_arc(Vector2(12, 13) * k, 7 * k, 0.15, PI - 0.15, 20, couleur, epaisseur, true)
+		"tenacite":
+			_ligne([Vector2(3, 20), Vector2(9, 10), Vector2(13, 16), Vector2(16, 12), Vector2(21, 20)], k, true)
+		"concentration":
+			var oeil := PackedVector2Array()
+			for i in 25:
+				var t := PI * i / 24.0
+				oeil.append((Vector2(12, 12) + Vector2(-cos(t) * 10, -sin(t) * 6)) * k)
+			for i in 25:
+				var t := PI * i / 24.0
+				oeil.append((Vector2(12, 12) + Vector2(cos(t) * 10, sin(t) * 6)) * k)
+			draw_polyline(oeil, couleur, epaisseur, true)
+			draw_arc(Vector2(12, 12) * k, 3 * k, 0, TAU, 20, couleur, epaisseur, true)

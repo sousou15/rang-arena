@@ -17,7 +17,12 @@ var dernier_tour := -1
 var averti := false
 var touche := -1
 var brouillon := {}
-var onglet := 0
+## Paramètres en combat (v0.6.7) : même fenêtre que le menu (FenetreParametres),
+## onglets Audio, Graphismes, Commandes et Combat, sans Général.
+var tab_options := 3
+var parametres_modifs: Control
+var parametres_appliquer: BoutonJouer
+const ONGLETS_COMBAT := ["audio","graphismes","commandes","combat"]
 var engrenage: Button
 
 func _ready():
@@ -119,6 +124,7 @@ func fermer():
 	fenetre = null
 	page = ""
 	touche = -1
+	brouillon = {}
 	Preferences.volume(Preferences.options)
 	effacer()
 
@@ -159,89 +165,42 @@ func ouvrir(nom):
 			bulle.lier(ligne,s,jeu.joueur_local,jeu.etat)
 	else:
 		brouillon = Preferences.options.duplicate(true)
-		options(0)
+		option_page(tab_options)
 
-func options(i):
-	onglet = i
-	touche = -1
-	if fenetre:
+## Ouvre ou reconstruit la fenêtre des paramètres sur l'onglet i ; le
+## brouillon est gardé (changement d'onglet, touche capturée).
+func option_page(i):
+	tab_options = i
+	if is_instance_valid(fenetre):
 		fenetre.hide()
 		fenetre.queue_free()
-	fenetre = UI.panneau(self,478,157,964,766,true)
-	UI.texte(fenetre,"Paramètres",100,29,764,66,42)
-	UI.bouton(fenetre,"×",858,45,48,45,fermer)
-	for j in 4:
-		var b := UI.bouton(fenetre,["Audio","Graphismes","Commandes","Combat"][j],52+j*216,109,210,56,options.bind(j),22)
-		if i==j:
-			b.add_theme_stylebox_override("normal",UI.fond(Color("84286c")))
-	match i:
-		0:
-			for j in 5:
-				curseur(["Général","Musique","Ambiances","Effets","Interface"][j],195+67*j,j)
-			case_option("Couper le son","muet",546)
-		1:
-			var k := 0
-			for cle in ["resolution","qualite","fps"]:
-				var liste := OptionButton.new()
-				UI.texte(fenetre,["Résolution","Anticrénelage","Images / seconde"][k],80,200+k*80,340,50,26)
-				var valeurs = [Preferences.TAILLES,["Désactivé","2×","4×"],[30,60,90,120,144,0]][k]
-				for v in valeurs:
-					liste.add_item("Illimité" if str(v)=="0" else str(v))
-				liste.select(valeurs.find(brouillon.fps) if k==2 else brouillon[cle])
-				liste.item_selected.connect(func(idx): brouillon[cle] = valeurs[idx] if cle=="fps" else idx)
-				UI.poser(fenetre,liste,452,200+k*80,356,50)
-				k+=1
-			case_option("Plein écran","plein",456)
-			case_option("Synchronisation verticale","vsync",526)
-		2:
-			for j in 14:
-				var x := 68+430*int(j>=7)
-				var y := 189+61*(j%7)
-				UI.texte(fenetre,"Sort %d"%(j+1) if j<10 else ["Fin du tour","Annuler","Caractéristiques","Grimoire"][j-10],x,y,222,48,22)
-				var b := UI.bouton(fenetre,OS.get_keycode_string(brouillon.touches[j]),x+224,y,150,48,attendre.bind(j))
-				b.name = "T"+str(j)
-		3:
-			curseur("Opacité du chat",205,-1)
-			var noms := ["Effets actifs","Durées des effets","Infobulles de sorts","Son de début de tour","Alerte à 10 secondes"]
-			for j in 5:
-				case_option(noms[j],["effets","durees","bulles","son_tour","son_fin"][j],273+j*67)
-	UI.bouton(fenetre,"Annuler",183,643,274,62,fermer,24)
-	UI.bouton(fenetre,"Appliquer",509,643,274,62,appliquer,24)
+	page = "Paramètres"
+	if brouillon.is_empty():
+		brouillon = Preferences.options.duplicate(true)
+	fenetre = FenetreParametres.construire(self,_racine_fenetres(),ONGLETS_COMBAT,"Le combat continue")
 
-func attendre(j):
-	if touche>=0:
-		fenetre.get_node("T"+str(touche)).text = OS.get_keycode_string(brouillon.touches[touche])
-	touche = j
-	fenetre.get_node("T"+str(j)).text = "…"
+## Conteneur plein écran des fenêtres (le CanvasLayer n'est pas un Control).
+func _racine_fenetres() -> Control:
+	var racine := get_node_or_null("Fenetres") as Control
+	if racine == null:
+		racine = Control.new()
+		racine.name = "Fenetres"
+		racine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		racine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(racine)
+	return racine
 
-func appliquer():
+func fermer_fenetre():
+	fermer()
+
+func parametres_modifies() -> bool:
+	return FenetreParametres.brouillon_modifie(brouillon)
+
+func appliquer_options():
 	Preferences.appliquer(brouillon)
 	chat.disposer()
 	effets.actualiser()
-	fermer()
-
-func case_option(t,cle,y):
-	var c := CheckButton.new()
-	c.text = t
-	c.add_theme_font_size_override("font_size",22)
-	c.button_pressed = brouillon[cle]
-	c.toggled.connect(func(v): brouillon[cle]=v)
-	UI.poser(fenetre,c,165,y,624,54)
-
-func curseur(nom,y,j):
-	UI.texte(fenetre,nom,68,y,260,52,24)
-	var c := HSlider.new()
-	c.min_value = 15 if j<0 else 0
-	c.value = brouillon.chat_opacite if j<0 else brouillon.volumes[j]
-	var l := UI.texte(fenetre,"%d %%"%c.value,760,y,120,52,23)
-	c.value_changed.connect(func(v):
-		l.text = "%d %%"%v
-		if j<0:
-			brouillon.chat_opacite = int(v)
-		else:
-			brouillon.volumes[j] = int(v)
-			Preferences.volume(brouillon))
-	UI.poser(fenetre,c,338,y,414,52)
+	FenetreParametres.maj_etat(self)
 
 func _input(e):
 	if not visible or jeu.connexion_perdue or jeu.has_node("Fiche"):
@@ -267,7 +226,8 @@ func _input(e):
 			if autre>=0:
 				brouillon.touches[autre]=brouillon.touches[touche]
 			brouillon.touches[touche]=k
-		options(2)
+		touche = -1
+		option_page(tab_options)
 	elif k==KEY_F and e.ctrl_pressed:
 		ping.visible = not ping.visible
 	elif k==KEY_ESCAPE or k==touches[11]:

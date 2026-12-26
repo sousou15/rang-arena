@@ -70,11 +70,26 @@ func _ready() -> void:
 	for j in 10:
 		fiche.effets.append({"source":10+j,"sort":"rondache","duree":1,"malus":false,"valeur":"500 bouclier"})
 	o.effets.actualiser()
-	assert(o.effets.groupes.size()>7 and o.effets.carte.size.y==98)
+	# v0.6.7 : fermée par défaut, ouverte au clic sur un portrait.
+	assert(o.effets.carte == null)
+	o.effets.selection(combat.joueur_local)
+	assert(o.effets.groupes.size()>7 and o.effets.carte.size.y==98 and o.effets.carte.find_child("Fermer",true,false).text == "×")
 	o.effets.basculer()
 	await capture("Pile")
 	fiche.effets = avant
 	o.effets.actualiser()
+	o.effets.selection(combat.joueur_local)
+	assert(not o.effets.ouverte and o.effets.carte == null)
+	o.effets.selection(combat.joueur_local)
+	combat.infos_survol.fiche_tactique.show()
+	o.effets._process(0.0)
+	assert(not o.effets.visible)
+	combat.infos_survol.fiche_tactique.masquer()
+	o.effets._process(0.0)
+	assert(o.effets.visible)
+	o.effets.fermer()
+	assert(o.effets.carte == null)
+	print("PASS CARTE EFFETS")
 	o.chat.oublier_messages()
 	assert(o.chat.lignes.size() == total-1)
 	print("PASS HUD")
@@ -83,9 +98,16 @@ func _ready() -> void:
 	o.ouvrir("Grimoire")
 	await capture("Grimoire")
 	o.ouvrir("Paramètres")
+	# Fenêtre commune (v0.6.7) : Audio, Graphismes, Commandes, Combat.
+	assert(o.fenetre is Panel and o.tab_options == 3)
 	for i in 4:
-		o.options(i)
+		o.option_page(i)
 		await capture("Opt"+str(i))
+	var avant_chat: int = o.brouillon.chat_opacite
+	(o.fenetre.find_child("Curseur_Opacité du chat",true,false) as HSlider).value = 40
+	assert(o.brouillon.chat_opacite == 40 and o.parametres_modifs.visible and not o.parametres_appliquer.disabled)
+	o.brouillon.chat_opacite = avant_chat
+	print("PASS PARAMETRES COMBAT")
 	o.fermer()
 	o.ouvrir("Caractéristiques")
 	await capture("Stats")

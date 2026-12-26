@@ -94,6 +94,31 @@ func accueil_et_entete() -> void:
 	for n in ["OngletAccueil", "OngletPersonnages", "OngletSorts", "OngletSalons", "Paramètres", "Quitterlejeu"]:
 		verifier(interface.find_child(n, true, false) != null, "en-tête : " + n)
 	verifier(not texte_statut().contains("Message"), "la barre d'état ne garde que les connexions")
+	# v0.6.7 : barre du personnage, nouveautés ; rien du compte en local.
+	verifier(interface.find_child("BarrePersonnage", true, false) != null and interface.find_child("Nouveautes", true, false) != null, "accueil 0.6.7 : barre du personnage et nouveautés")
+	for n in ["AmisEnLigne", "DernierePartie", "TonCompte"]:
+		verifier(interface.find_child(n, true, false) == null, "accueil local : pas de " + n)
+	interface.find_child("VoirTout", true, false).pressed.emit()
+	verifier(is_instance_valid(fenetre_ouverte) and fenetre_ouverte.find_child("TitreNouveautes", true, false) != null, "Voir tout : fenêtre des nouveautés")
+	await capture("v067_nouveautes", 0.5)
+	fermer_fenetre()
+	interface.find_child("Caracteristiques", true, false).pressed.emit()
+	var fiche: Node = get_node_or_null("Fiche")
+	verifier(fiche != null and fiche.find_children("Stat_*", "Panel", true, false).size() == 12, "fiche 0.6.7 : 12 tuiles de caractéristiques")
+	verifier(fiche != null and fiche.find_child("Bonus", true, false) == null, "fiche hors combat : aucun bonus")
+	await capture("v067_fiche", 0.6)
+	if fiche:
+		fiche.free()
+	# Bonus et malus : la tuile montre le total, la base et la pastille.
+	var c := CatalogueArena.classe(profil.classe)
+	var e := c.creer_entite(Vector2i.ZERO, 0)
+	e.retrait_pm = 1
+	preload("res://ui/rang/fiche.gd").ouvrir(self, e, c)
+	var tuile_pm: Node = get_node("Fiche").find_child("Stat_pm", true, false)
+	var pastille_pm: Control = tuile_pm.find_child("Bonus", true, false)
+	verifier(pastille_pm != null and pastille_pm.get_child(0).text.begins_with("−1") and pastille_pm.tooltip_text != "", "fiche : malus de PM en pastille avec infobulle")
+	verifier(tuile_pm.find_child("Total", true, false).text == str(c.creer_entite(Vector2i.ZERO, 0).pm_max - 1), "fiche : total des PM avec le malus")
+	get_node("Fiche").free()
 	await capture("accueil", 1.5)
 	interface.find_child("ChangerPersonnage", true, false).pressed.emit()
 	verifier(onglet == "Création", "Changer de personnage : vers Mes personnages (création si vide)")
@@ -358,7 +383,13 @@ func compte() -> void:
 	verifier(onglet == "Accueil" and not chargement_ouvert(), "connecté : accueil, chargement fermé")
 	verifier(interface.find_child("Historique", true, false) != null and interface.find_child("Amis", true, false) != null, "accueil compte : Historique et Amis")
 	verifier(pastille_compte.etat == PastilleEtat.Etat.CONNECTE, "barre d'état : pastille verte du compte")
+	await patienter(func(): return accueil_donnees.has("stats") or accueil_donnees.has("erreur"))
+	verifier(accueil_donnees.has("stats") and interface.find_child("TonCompte", true, false).find_child("Anneau", true, false) != null, "accueil compte : carte Ton compte chargée")
+	verifier(interface.find_child("AmisEnLigne", true, false) != null and interface.find_child("DernierePartie", true, false) != null, "accueil compte : amis en ligne et dernière partie")
 	await capture("accueil_compte", 1.5)
+	interface.find_child("DernierePartie", true, false).pressed.emit()
+	verifier(onglet == "Historique", "Dernière partie : ouvre l'historique")
+	afficher("Accueil")
 	if not profils.is_empty():
 		afficher("Personnages")
 		verifier(interface.find_child("BarrePersonnage",true,false).find_child("Supprimer",false,false) != null, "compte : corbeille dans la barre")

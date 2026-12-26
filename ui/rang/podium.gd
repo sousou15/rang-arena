@@ -2,7 +2,7 @@ extends SubViewportContainer
 
 var pivot: Node3D
 
-func disque(parent: Node3D, r: float, y: float, h: float, couleur: Color, x := 0.0, z := 0.0) -> void:
+func disque(parent: Node3D, r: float, y: float, h: float, couleur: Color, x := 0.0, z := 0.0) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var forme := CylinderMesh.new()
 	forme.radial_segments = 96
@@ -16,8 +16,11 @@ func disque(parent: Node3D, r: float, y: float, h: float, couleur: Color, x := 0
 	m.material_override = mat
 	parent.add_child(m)
 	m.position = Vector3(x,y,z)
+	return m
 
-func installer(c: ClassePersonnage) -> bool:
+## `accent` (v0.6.7, accueil) : si sa transparence n'est pas nulle, l'anneau
+## intérieur du socle brille dans cette couleur (couleur de la classe).
+func installer(c: ClassePersonnage, accent := Color(0,0,0,0)) -> bool:
 	stretch = true
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
@@ -47,7 +50,13 @@ func installer(c: ClassePersonnage) -> bool:
 	disque(scene,1.50,-0.012,0.024,Color("833939"))
 	disque(scene,1.30,0,0.006,or_fin)
 	disque(scene,1.28,0.004,0.006,Color("552137"))
-	disque(scene,0.96,0.008,0.004,or_fin)
+	var anneau := disque(scene,0.96,0.008,0.004,or_fin)
+	if accent.a > 0.0:
+		var lumiere := StandardMaterial3D.new()
+		lumiere.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lumiere.albedo_color = accent.lightened(0.15)
+		anneau.material_override = lumiere
+		anneau.name = "AnneauAccent"
 	disque(scene,0.94,0.011,0.004,Color("763545"))
 	for i in 32:
 		var a := i*TAU/32

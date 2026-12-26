@@ -1,4 +1,8 @@
 extends Control
+## Carte des effets actifs d'un combattant (v0.6.7) : fermée par défaut, elle
+## s'ouvre au clic sur un portrait de la timeline ; un clic sur le même
+## portrait ou sur × la ferme. Elle se cache pendant que la fiche de survol
+## d'un combattant est affichée, pour ne pas la recouvrir.
 const UI = preload("style.gd")
 var outils
 var suivi: Entite
@@ -6,7 +10,7 @@ var deplie := false
 var groupes := {}
 var carte: Panel
 var detail: Panel
-var epingle := false
+var ouverte := false
 
 func _ready():
 	outils = get_parent()
@@ -14,13 +18,21 @@ func _ready():
 	suivi = outils.jeu.joueur_local
 	outils.jeu.timeline.inspecter.connect(selection)
 
+func _process(_delta):
+	var survol = outils.jeu.get("infos_survol")
+	visible = not (survol != null and survol.fiche_tactique.visible)
+
 func selection(e):
-	if epingle and suivi==e:
-		suivi = outils.jeu.joueur_local
-		epingle = false
-	else:
-		suivi = e
-		epingle = true
+	if ouverte and suivi==e:
+		fermer()
+		return
+	suivi = e
+	ouverte = true
+	deplie = false
+	actualiser()
+
+func fermer():
+	ouverte = false
 	deplie = false
 	actualiser()
 
@@ -41,7 +53,7 @@ func actualiser():
 		carte = null
 	fermer_detail()
 	groupes.clear()
-	if not Preferences.options.effets:
+	if not Preferences.options.effets or not ouverte or suivi == null:
 		return
 	var jeu = outils.jeu
 	for f in jeu.dernier_instantane.participants:
@@ -53,14 +65,14 @@ func actualiser():
 				groupes[k] = []
 			groupes[k].append(d)
 	var n := groupes.size()
-	if not n and not epingle:
-		return
 	if n<=7:
 		deplie = false
 	carte = UI.panneau(self,16,123,366,98 if n else 52)
 	var titre := suivi.nom+"  ·  "+str(jeu.definitions_participants[suivi].nom)
 	UI.texte(carte,titre,10,3,300,40,21)
-	UI.bouton(carte,"×" if epingle else "◇",318,6,40,33,selection.bind(suivi))
+	var fermer_b := UI.bouton(carte,"×",318,6,40,33,fermer)
+	fermer_b.name = "Fermer"
+	fermer_b.tooltip_text = "Fermer"
 	for i in mini(n,7):
 		if i==6 and n>7:
 			UI.bouton(carte,"+"+str(n-6),301,46,54,43,basculer,17)
