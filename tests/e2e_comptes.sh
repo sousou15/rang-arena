@@ -81,7 +81,7 @@ ami() { # log arguments...
 	DERNIER=$!
 	PIDS+=("$DERNIER")
 }
-rm -f "$TMP/tag_ami"
+rm -f "$TMP/tag_ami" "$TMP/reco_fini"
 XDG_DATA_HOME="$TMP/donnees_ami_invite" ami "$TMP/ami_invite.log" --mode=invite --email=joueur10@rang.test; INVITE=$DERNIER
 XDG_DATA_HOME="$TMP/donnees_ami_hote" ami "$TMP/ami_hote.log" --mode=hote --email=joueur9@rang.test; HOTE=$DERNIER
 wait $HOTE; c1=$?
@@ -93,6 +93,7 @@ grep -q "PASS PRESENCE en ligne" "$TMP/ami_hote.log"; resultat "présence « en 
 grep -q "PASS INVITATION" "$TMP/ami_invite.log" && grep -q "PASS SALON_AMI" "$TMP/ami_invite.log" && [ $c2 -eq 0 ]
 resultat "invitation reçue et salon rejoint" $?
 grep -q "PASS PRESENCE en salon" "$TMP/ami_hote.log" && [ $c1 -eq 0 ]; resultat "présence « en salon » mise à jour" $?
+grep -q "PASS RECO_SALON" "$TMP/ami_invite.log"; resultat "compte reconnecté dans le salon : présence de l'ami rétablie" $?
 
 echo "== Serveur de jeu arrêté puis relancé pendant que joueur4 est au menu"
 XDG_DATA_HOME="$TMP/donnees_lobby" ami "$TMP/lobby.log" --mode=lobby --email=joueur4@rang.test; LOBBY=$DERNIER

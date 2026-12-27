@@ -1,5 +1,17 @@
 # Vérifications du prototype
 
+## 0.6.7.1 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `comptes_logique.tscn` | + `amis_api_indisponible` : pas de liste pendant la panne, nouvel essai à 5 s (ami en ligne, ami prévenu), 1 lecture + 3 essais puis abandon | 80/80 OK |
+| `e2e_comptes.sh` | + joueur10 se déconnecte puis se reconnecte au compte dans le salon de joueur9 : il revoit joueur9 « en salon » | BOUT EN BOUT : OK |
+| `lancer_tests.sh` | inchangé | TOUS LES TESTS : OK |
+
+Avant le correctif, le même scénario (reproduit avec deux clients et un vrai serveur) laissait
+la liste de présence vide après la reconnexion.
+
+
 ## 0.6.7 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |

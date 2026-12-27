@@ -5,6 +5,10 @@ var tickets := {}
 var personnages := {}
 var resultats := {}
 var en_panne := false
+## Seule la lecture des amis échoue (API qui redémarre au mauvais moment).
+var amis_en_panne := false
+## Nombre d'appels à lire_amis.
+var lectures_amis := 0
 var refuser_resultats := false
 var envois := 0
 ## compte -> [comptes amis]
@@ -64,7 +68,8 @@ func envoyer_resultat(r: Dictionary, rappel: Callable) -> void:
 
 
 func lire_amis(compte: String, rappel: Callable) -> void:
-	if en_panne:
+	lectures_amis += 1
+	if en_panne or amis_en_panne:
 		rappel.call({"ok": false, "indisponible": true})
 	else:
 		rappel.call({"ok": true, "amis": amis.get(compte, []).duplicate()})

@@ -9,6 +9,7 @@ const SCENARIOS_COMPTES := [
 	"personnage_officiel", "verification_au_lancement", "reprise_sans_api", "resultat_officiel",
 	"resultat_api_coupee", "annulation_dissolution", "redemarrage_serveur", "entrainement_officiel",
 	"refus_definitif", "controle_catalogue", "amis_presence", "amis_invitation", "amis_mise_a_jour",
+	"amis_api_indisponible",
 ]
 
 var api: PasserelleBackend
@@ -322,6 +323,32 @@ func amis_presence() -> void:
 	verifie(compter(2, "ami") == nb, "pas d'envoi sans changement d'état")
 	srv.connexion_perdue(3, t)
 	verifie(_derniere_presence(2, b) == "hors_ligne", "déconnecté : hors ligne")
+
+
+## v0.6.7.1 : API indisponible quand le joueur arrive → nouvel essai toutes
+## les 5 s, au plus 3 fois.
+func amis_api_indisponible() -> void:
+	var a: String = api.nouveau_compte("A")
+	var b: String = api.nouveau_compte("B")
+	api.rendre_amis(a, b)
+	connecter_compte(3, b, "Bob#0002")
+	api.amis_en_panne = true
+	connecter_compte(2, a, "Ana#0001")
+	verifie(compter(2, "amis") == 0, "API indisponible : pas encore de liste")
+	avancer(4000)
+	verifie(compter(2, "amis") == 0, "pas de nouvel essai avant 5 s")
+	api.amis_en_panne = false
+	avancer(1500)
+	verifie(_derniere_presence(2, b) == "en_ligne", "nouvel essai : ami en ligne")
+	verifie(_derniere_presence(3, a) == "en_ligne", "et l'ami est prévenu")
+	# Panne durable : 3 essais puis abandon.
+	var c: String = api.nouveau_compte("C")
+	api.amis_en_panne = true
+	var avant: int = api.lectures_amis
+	connecter_compte(4, c, "Cleo#0003")
+	for i in 6:
+		avancer(5500)
+	verifie(api.lectures_amis - avant == 4, "1 lecture + 3 essais, puis abandon")
 
 
 func amis_invitation() -> void:

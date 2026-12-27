@@ -3,6 +3,8 @@ extends "res://arena/menu.gd"
 #   --mode=hote   : envoie la demande, attend la présence, invite (création du salon)
 #   --mode=invite : accepte la demande, reçoit l'invitation, rejoint le salon
 # --email=… --dossier=/tmp/… (échange du Nom#0000 de l'invité)
+# v0.6.7.1 : l'invité se déconnecte puis se reconnecte au compte dans le salon ;
+# il doit revoir l'hôte « en salon » (fichier reco_fini pour libérer l'hôte).
 
 const MOT_DE_PASSE := "RangTest123!"
 
@@ -10,11 +12,11 @@ var mode := ""
 var dossier := "/tmp/rang_e2e"
 var ami := ""
 var vu := {}
+var email := ""
 
 
 func _ready() -> void:
 	super._ready()
-	var email := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mode="):
 			mode = a.get_slice("=", 1)
@@ -77,11 +79,13 @@ func _accepter() -> void:
 		var r: Dictionary = await Api.amis()
 		if r.ok and not r.data.incoming.is_empty():
 			var compte := str(r.data.incoming[0].account_id)
+			ami = compte
 			await Api.accepter_ami(compte)
 			Reseau.envoyer("amis_maj", {"compte": compte})
 			print("PASS ACCEPTATION")
 			return
 		if r.ok and not r.data.friends.is_empty():
+			ami = str(r.data.friends[0].account_id)
 			print("PASS ACCEPTATION déjà amis")
 			return
 		await get_tree().create_timer(1.0).timeout
@@ -96,21 +100,52 @@ func _message(type: String, d: Dictionary) -> void:
 				print("PASS PRESENCE en ligne")
 				inviter_ami(ami)
 			if mode == "hote" and ami and amis_panneau.presence(ami) == "en_salon" and vu.has("rejoint"):
-				print("PASS PRESENCE en salon")
-				get_tree().quit(0)
+				_fin_hote()
 		"invitation":
 			print("PASS INVITATION de ", d.de)
 			rejoindre_invitation(d.code)
 		"salon":
 			if d.membres.size() == 2:
-				if mode == "invite":
+				if mode == "invite" and not vu.has("salon"):
+					vu.salon = true
 					print("PASS SALON_AMI")
-					get_tree().create_timer(3).timeout.connect(get_tree().quit)
+					_reconnexion_dans_le_salon()
 				elif not vu.has("rejoint"):
 					vu.rejoint = true
 					print("PASS AMI_REJOINT")
 					if amis_panneau.presence(ami) == "en_salon":
-						print("PASS PRESENCE en salon")
-						get_tree().quit(0)
+						_fin_hote()
 		"refus":
 			print("REFUS ", d.get("message"))
+
+
+## L'hôte reste dans le salon jusqu'à la fin du test de reconnexion de l'invité.
+func _fin_hote() -> void:
+	if vu.has("fin"):
+		return
+	vu.fin = true
+	print("PASS PRESENCE en salon")
+	for i in 150:
+		if FileAccess.file_exists(dossier.path_join("reco_fini")):
+			break
+		await get_tree().create_timer(0.2).timeout
+	get_tree().quit(0)
+
+
+## Déconnexion puis reconnexion du compte sans quitter le salon : la connexion
+## au serveur de jeu reste ouverte, la présence de l'hôte doit revenir.
+func _reconnexion_dans_le_salon() -> void:
+	await get_tree().create_timer(1.0).timeout
+	await Api.deconnexion()
+	await get_tree().create_timer(1.0).timeout
+	var erreur: String = await Api.connexion(email, MOT_DE_PASSE, false)
+	var presence := ""
+	for i in 50:
+		presence = amis_panneau.presence(ami)
+		if presence == "en_salon":
+			break
+		await get_tree().create_timer(0.2).timeout
+	print("PASS RECO_SALON" if presence == "en_salon" and not salon.is_empty() and not erreur
+		else "FAIL RECO_SALON presence=%s salon=%s erreur=%s" % [presence, not salon.is_empty(), erreur])
+	FileAccess.open(dossier.path_join("reco_fini"), FileAccess.WRITE).store_string("1")
+	get_tree().quit(0)

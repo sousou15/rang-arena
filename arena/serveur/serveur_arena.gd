@@ -42,6 +42,11 @@ var _tickets_en_cours := {}
 ## Amis connus de chaque session : id -> {compte: true}. Lus dans l'API à la
 ## connexion puis à chaque « amis_maj » du client (ajout, retrait d'ami).
 var _amis := {}
+## Relectures des amis prévues après une API indisponible (v0.6.7.1) :
+## id -> {"essai": n, "a": instant}. Au plus RELECTURES_AMIS essais.
+var _amis_a_relire := {}
+const RELECTURES_AMIS := 3
+const DELAI_RELECTURE_AMIS_MS := 5000
 ## Dernier état de présence diffusé par compte (évite les envois en double).
 var _presence_diffusee := {}
 ## Anti-spam : id -> prochain instant autorisé, par commande.
@@ -144,11 +149,19 @@ func actualiser(maintenant: int) -> void:
 			_verifier_fin(s, maintenant)
 	if file != null:
 		file.actualiser(maintenant)
+	for id in _amis_a_relire.keys():
+		var relecture: Dictionary = _amis_a_relire[id]
+		if maintenant < relecture.a:
+			continue
+		_amis_a_relire.erase(id)
+		if sessions.existe(id) and sessions.est_connecte(id):
+			_charger_amis(id, relecture.essai)
 	if maintenant >= _prochain_menage:
 		_prochain_menage = maintenant + INTERVALLE_MENAGE_MS
 		for id in sessions.expirer(maintenant, config.expiration_session_ms,
 				func(id: int) -> bool: return salon_par_joueur.has(id)):
 			_amis.erase(id)
+			_amis_a_relire.erase(id)
 			_attente_commande.erase("%d:amis_maj" % id)
 			_attente_commande.erase("%d:inviter" % id)
 
@@ -615,11 +628,20 @@ func presence_de(compte: String) -> String:
 	return PRESENCE_COMBAT if s.membres[id].etape == ETAPE_COMBAT else PRESENCE_SALON
 
 
-func _charger_amis(id: int) -> void:
+## Lit les amis du compte dans l'API, puis envoie leur présence au joueur et
+## prévient ses amis. Si l'API est momentanément indisponible, nouvel essai
+## toutes les 5 s (3 au plus) : sans cela, le joueur ne verrait aucun ami en
+## ligne jusqu'à sa prochaine connexion.
+func _charger_amis(id: int, essai := 0) -> void:
 	var compte := sessions.compte_de(id)
 	passerelle.lire_amis(compte, func(r: Dictionary):
-		if not sessions.existe(id) or not r.get("ok", false):
+		if not sessions.existe(id):
 			return
+		if not r.get("ok", false):
+			if r.get("indisponible", false) and essai < RELECTURES_AMIS:
+				_amis_a_relire[id] = {"essai": essai + 1, "a": horloge.call() + DELAI_RELECTURE_AMIS_MS}
+			return
+		_amis_a_relire.erase(id)
 		var amis := {}
 		for ami in r.amis:
 			amis[ami] = true

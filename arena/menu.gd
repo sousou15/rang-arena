@@ -2619,6 +2619,11 @@ func _compte_change() -> void:
 			# Connexion permanente au serveur de jeu : amis, présence, invitations.
 			Reseau.connecter_lobby(adresse,port)
 			ouvrir_chargement("Chargement des personnages…")
+		if Reseau.connecte() and Reseau.serveur_comptes:
+			# Compte revenu sans que la connexion au serveur de jeu ait été coupée
+			# (dans un salon ou en combat) : la présence des amis a été vidée,
+			# le serveur relit la liste et la renvoie (v0.6.7.1).
+			Reseau.envoyer("amis_maj",{})
 		if amis_panneau:
 			amis_panneau.rafraichir()
 		await charger_personnages()

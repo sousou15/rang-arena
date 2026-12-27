@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.7
+# Rang Arena — prototype 0.6.7.1
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,17 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Correctif 0.6.7.1 — présence des amis après une reconnexion
+
+Protocole **8** et API inchangés ; le serveur de jeu est à mettre à jour.
+
+- **Client** : quand le compte se reconnecte alors que la connexion au serveur de jeu est
+  restée ouverte (dans un salon ou en combat), la présence des amis était vidée et jamais
+  renvoyée : tous les amis paraissaient hors ligne. Le client redemande maintenant la liste
+  au serveur (`amis_maj`).
+- **Serveur** : si l'API ne répond pas au moment où un joueur arrive, la lecture de ses amis
+  est retentée toutes les 5 s (3 fois au plus) au lieu d'être abandonnée.
 
 ## Mise à jour 0.6.7 — accueil, fiche de caractéristiques, paramètres du combat
 
