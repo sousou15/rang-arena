@@ -19,7 +19,7 @@ nombre_pa = 2
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_two_hands"
+animation_lanceur = "cast_chaos"
 identifiant = "chaos"
 nom = "Chaos"
 description = ""

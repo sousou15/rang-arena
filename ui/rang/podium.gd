@@ -20,7 +20,7 @@ func disque(parent: Node3D, r: float, y: float, h: float, couleur: Color, x := 0
 
 ## `accent` (v0.6.7, accueil) : si sa transparence n'est pas nulle, l'anneau
 ## intérieur du socle brille dans cette couleur (couleur de la classe).
-func installer(c: ClassePersonnage, accent := Color(0,0,0,0)) -> bool:
+func installer(c: ClassePersonnage, accent := Color(0,0,0,0), couleurs: Dictionary = {}) -> bool:
 	stretch = true
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
@@ -74,6 +74,7 @@ func installer(c: ClassePersonnage, accent := Color(0,0,0,0)) -> bool:
 		modele = c.creer_vue()
 		modele.scale = Vector3.ONE*c.taille_menu
 	pivot.add_child(modele)
+	preload("res://rang_fx/repere.gd").peindre(modele,c.classe_fx,couleurs)
 	pivot.position.y = 0.018
 	for clip in [c.idle_classe,c.idle_combat]:
 		for lecteur in modele.find_children("*","AnimationPlayer",true,false):

@@ -26,6 +26,11 @@ extends Node3D
 @export var son_mort: AudioStream
 var action_jusqua := 0
 var lecteur: AnimationPlayer
+var classe_fx := ""
+var palette := {}
+const Rig = preload("res://rang_fx/repere.gd")
+var rig: Rig
+var final := false
 
 
 func _ready():
@@ -33,10 +38,15 @@ func _ready():
 		lecteur = player
 		if lecteur.has_animation(anim_repos):
 			break
+	if not classe_fx.is_empty() and lecteur and not find_children("*","Skeleton3D",true,false).is_empty():
+		rig = Rig.new()
+		get_child(0).add_child(rig)
+		rig.installer(classe_fx)
+		rig.appliquer(palette)
+		lecteur.animation_finished.connect(_fin_clip)
 	var aucun: Array[Etat] = []
 	jouer_repos(aucun)
-	# Temporaire : pour vérifier la hauteur calculée (à retirer quand c'est bon)
-	pass
+
 
 
 # Hauteur réelle de l'entité, du sol au sommet de la tête (en mètres).
@@ -52,12 +62,19 @@ func hauteur() -> float:
 	return haut * global_transform.basis.get_scale().y
 
 
+func _fin_clip(clip: StringName) -> void:
+	if not final and lecteur.current_animation in ["",clip]:
+		action_jusqua = 0
+		_jouer(anim_repos,1.0)
+
 func jouer_marche():
+	if final:return
+	action_jusqua = 0
 	_jouer(anim_marche, vitesse_marche)
 
 
 func jouer_repos(etats: Array[Etat]):
-	if Time.get_ticks_msec() < action_jusqua:
+	if final or Time.get_ticks_msec() < action_jusqua:
 		return
 	var clip := anim_repos
 	for etat: Etat in etats:
@@ -81,12 +98,24 @@ func _jouer(clip: String, vitesse: float):
 		lecteur.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	if lecteur.is_playing() and lecteur.current_animation == clip and clip in [anim_repos,anim_marche]:
 		return
-	lecteur.play(clip, duree_fondu, vitesse)
+	if rig and clip not in [anim_repos,anim_marche]:
+		lecteur.get_animation(clip).loop_mode = Animation.LOOP_NONE
+		if lecteur.current_animation == clip:
+			lecteur.stop(true)
+	var fondu := duree_fondu
+	if classe_fx=="lieur" and clip in [anim_marche,anim_repos]:
+		fondu = 0.18
+	lecteur.play(clip, fondu, vitesse)
 
 func lancer_sort(clip: String, duree: float) -> void:
 	jouer_action(clip if lecteur and lecteur.has_animation(clip) else anim_lancer,duree)
 
 func jouer_action(clip: String,duree: float) -> void:
+	if rig:
+		if final:return
+		final = clip in [anim_mort,anim_victoire,"defeat"]
+		if lecteur.has_animation(clip):
+			duree = lecteur.get_animation(clip).length
 	action_jusqua = Time.get_ticks_msec() + int(duree * 1000)
 	if lecteur != null and lecteur.has_animation(clip):
 		_jouer(clip,1.0)
@@ -111,3 +140,17 @@ func teinter(couleur: Color) -> void:
 				var mat := base.duplicate() as StandardMaterial3D
 				mat.albedo_color = couleur
 				m.set_surface_override_material(i,mat)
+
+var glissade: Tween
+
+func en_glissade() -> bool:
+	return glissade != null and glissade.is_valid()
+
+func arreter_glissade() -> void:
+	if en_glissade():
+		glissade.kill()
+
+func glisser(but: Vector3) -> void:
+	arreter_glissade()
+	glissade = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	glissade.tween_property(self,"position",but,0.18)

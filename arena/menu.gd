@@ -497,7 +497,7 @@ func accueil() -> void:
 	var socle := preload("res://ui/rang/podium.gd").new()
 	interface.add_child(socle)
 	placer(socle,101,81,918,821)
-	if socle.installer(c,accent):
+	if socle.installer(c,accent,couleurs_de(profil)):
 		# Respiration discrète du personnage (le socle ne bouge pas).
 		var souffle := socle.create_tween().set_loops()
 		souffle.tween_property(socle.pivot,"scale",Vector3(1.006,1.012,1.006),2.0).set_trans(Tween.TRANS_SINE)
@@ -3760,7 +3760,8 @@ func _panneau_couleurs() -> void:
 		b.add_child(pastille)
 		placer(pastille,12,10,32,32)
 		var nom := Label.new()
-		nom.text = "%d · %s" % [i+1,ZONES[i]]
+		var zones = preload("res://rang_fx/repere.gd").ZONES.get(creation.classe,ZONES)
+		nom.text = "%d · %s" % [i+1,zones[i]]
 		nom.add_theme_font_size_override("font_size",18)
 		nom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(nom)

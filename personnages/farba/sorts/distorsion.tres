@@ -21,7 +21,7 @@ filtre = 0
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_two_hands"
+animation_lanceur = "cast_distorsion"
 identifiant = "distorsion"
 nom = "Distorsion"
 description = ""

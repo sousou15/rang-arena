@@ -99,6 +99,9 @@ func installer(c: ClassePersonnage, couleurs: Dictionary = {}) -> void:
 	monde.add_child(_camera)
 	_camera.position = Vector3(0, 1.35, 8.3)
 	_camera.look_at(Vector3(0, 0.3, 0))
+	if not c.classe_fx.is_empty():
+		_camera.fov = 30.0
+		_camera.look_at(Vector3(0, 0.70, 0))
 
 	var projecteur := DirectionalLight3D.new()
 	projecteur.light_color = Color("#ffe6c4")
@@ -162,7 +165,8 @@ func appliquer_couleurs(couleurs: Dictionary) -> void:
 	if _halo:
 		_halo.albedo_color = Color(c1, 0.55)
 	if _personnage:
-		teinter(_personnage, couleurs)
+		if not preload("res://rang_fx/repere.gd").peindre(_personnage,classe.classe_fx,couleurs):
+			teinter(_personnage, couleurs)
 
 static func teinter(noeud: Node, couleurs: Dictionary) -> void:
 	for maille in noeud.find_children("*", "MeshInstance3D", true, false):

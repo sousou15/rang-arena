@@ -26,6 +26,7 @@ extends DefinitionCombattant
 @export var position_ilot := Vector3.ZERO
 @export var rotation_ilot := Vector3.ZERO
 @export_group("Combat")
+@export var classe_fx := ""
 @export var taille_combat := 1.0
 @export var position_combat := Vector3.ZERO
 @export var rotation_combat := Vector3.ZERO
@@ -82,6 +83,9 @@ func creer_vue() -> EntiteVue:
 	var corps_3d := modele(false)
 	if corps_3d:
 		vue.add_child(corps_3d)
+		vue.classe_fx = classe_fx
+		if not classe_fx.is_empty():
+			vue.duree_fondu = 0.09
 		return vue
 	vue.hauteur_manuelle = 1.65
 	var corps := CapsuleMesh.new()

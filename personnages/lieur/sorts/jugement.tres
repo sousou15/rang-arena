@@ -15,7 +15,7 @@ soins = 20
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_two_hands"
+animation_lanceur = "cast_jugement"
 identifiant = "jugement"
 nom = "Jugement"
 description = "Frappe la cible et soigne les alliés adjacents à la cible."

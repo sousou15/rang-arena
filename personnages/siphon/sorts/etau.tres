@@ -21,7 +21,7 @@ filtre = 0
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_pull"
+animation_lanceur = "cast_etau"
 identifiant = "etau"
 nom = "Étau"
 description = ""

@@ -12,7 +12,7 @@ filtre = 1
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_one_hand"
+animation_lanceur = "cast_garde"
 identifiant = "garde"
 nom = "Garde liée"
 description = ""

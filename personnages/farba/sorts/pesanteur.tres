@@ -19,7 +19,7 @@ nombre_pm = 1
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_two_hands"
+animation_lanceur = "cast_pesanteur"
 identifiant = "pesanteur"
 nom = "Pesanteur"
 description = ""

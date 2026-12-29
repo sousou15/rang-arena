@@ -14,6 +14,7 @@ var entites: Dictionary = {}
 var references: Dictionary = {}
 var niveaux: Dictionary = {}
 var teintes := {}
+var palettes := {}
 var ids: Dictionary = {}
 var etat: EtatCombat
 var echeance := 0
@@ -64,6 +65,15 @@ func initialiser(membres: Dictionary, maintenant: int) -> bool:
 		references[cle] = fiche.classe
 		niveaux[cle] = 1
 		teintes[cle] = fiche.get("teinte",Color.WHITE)
+		# N'envoyer que les cinq couleurs normalisées, même en mode sans compte.
+		var palette := {}
+		if fiche.get("couleurs") is Dictionary:
+			for i in range(1,6):
+				var zone := "color_%d" % i
+				var valeur = fiche.couleurs.get(zone)
+				if valeur is String and Color.html_is_valid(valeur):
+					palette[zone] = "#" + Color.html(valeur).to_html(false)
+		palettes[cle] = palette
 		personnages[cle] = str(fiche.get("personnage",""))
 		ids[e] = cle
 		participants.append(e)
@@ -272,6 +282,7 @@ func instantane(maintenant: int, consommer := true) -> Dictionary:
 		fiche["effets"] = journal.fiche(entites[cle])
 		fiche["sorts"] = noms
 		fiche["teinte"] = teintes[cle]
+		fiche["couleurs"] = palettes[cle].duplicate()
 		participants.append(fiche)
 	for e in etat.entites:
 		ordre.append(ids[e])

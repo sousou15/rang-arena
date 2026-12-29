@@ -11,6 +11,7 @@
 [ext_resource type="Texture2D" path="res://personnages/siphon/illustrations/miniature.webp" id="miniature"]
 [ext_resource type="Texture2D" path="res://personnages/siphon/illustrations/portrait.webp" id="portrait"]
 [ext_resource type="Texture2D" path="res://personnages/siphon/illustrations/illustration.webp" id="illustration"]
+[ext_resource type="PackedScene" path="res://personnages/siphon/modeles/Siphon_Arena_v2.glb" id="glb"]
 [sub_resource type="Resource" id="stats"]
 script = ExtResource("2")
 intensite = 1500
@@ -20,6 +21,11 @@ emprise = 2
 entrave = 2
 [resource]
 script = ExtResource("1")
+scene = ExtResource("glb")
+classe_fx = "siphon"
+taille_menu = 1.12
+marche = "walking"
+vitesse = 1.75
 ordre = 20
 role = "Protection · Vol de vie · Placement"
 portrait = ExtResource("miniature")

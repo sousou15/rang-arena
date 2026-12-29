@@ -14,7 +14,7 @@ vol_vie = 50
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_pull"
+animation_lanceur = "cast_ponction"
 identifiant = "ponction"
 nom = "Ponction"
 description = "Vol de vie de 50 %."

@@ -12,7 +12,7 @@ filtre = 1
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_buff"
+animation_lanceur = "cast_carapace"
 identifiant = "carapace"
 nom = "Carapace"
 description = ""
