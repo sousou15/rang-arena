@@ -21,7 +21,7 @@ filtre = 0
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_pull"
+animation_lanceur = "cast_sang_brulant"
 identifiant = "sang_brulant"
 nom = "Sang brûlant"
 description = ""

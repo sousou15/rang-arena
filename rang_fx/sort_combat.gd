@@ -5,7 +5,9 @@ const SHADER = preload("res://rang_fx/reference.gdshader")
 const IDS = ["jugement","chaos","ponction","eclat","grace","rayon","halo","lueur",
 	"dissonance","pesanteur","echo","distorsion","voile","aspiration","carapace","onde",
 	"etau","garde","rondache","pas","souffle","bandage","tir","vigilance"]
-const SOI = ["carapace","onde","vigilance","rondache","bandage"]
+const Feu = preload("res://rang_fx/flambeur/feu.gd")
+var feu: Feu
+const SOI = ["aura_sang","fournaise","carapace","onde","vigilance","rondache","bandage"]
 const TEINTES = {"lieur":"ffac24","farba":"9634ff","siphon":"ff1878","commun":"42cdd4"}
 var camera: Camera3D
 var lanceur: EntiteVue
@@ -22,9 +24,9 @@ var duree := 1.0
 var impact := 0.0
 var vitesse := 1.0
 var parti := false
-var surface := ColorRect.new()
+var surface: ColorRect
 var mat := ShaderMaterial.new()
-var lampe := OmniLight3D.new()
+var lampe: OmniLight3D
 
 func installer(cam: Camera3D, acteur: EntiteVue, vise: EntiteVue, position_case: Vector3,
 		origine: Vector3, id: String, donnees: Dictionary, cadence: float) -> void:
@@ -38,6 +40,14 @@ func installer(cam: Camera3D, acteur: EntiteVue, vise: EntiteVue, position_case:
 	vitesse = cadence
 	impact = fiche.impact / 30.0
 	duree = 1.32 if id in ["garde","carapace","rondache","vigilance","echo"] else 1.08
+	if fiche.classe == "flambeur":
+		feu = Feu.new()
+		add_child(feu)
+		feu.installer(cle,lanceur,point_case)
+		process_priority = 80
+		return
+	surface = ColorRect.new()
+	lampe = OmniLight3D.new()
 	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mat.shader = SHADER
 	surface.material = mat
@@ -66,6 +76,10 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	temps += delta * vitesse
+	if feu:
+		if not feu.avancer(temps * 30.0):
+			queue_free()
+		return
 	if temps < fiche.charge/30.0:
 		return
 	var age := temps - impact

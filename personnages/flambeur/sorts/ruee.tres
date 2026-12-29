@@ -12,7 +12,7 @@ filtre = 0
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "run"
+animation_lanceur = "cast_ruee"
 identifiant = "ruee"
 nom = "Ruée furieuse"
 description = "Se rapproche en ligne droite, jusqu’au contact."

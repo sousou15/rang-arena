@@ -14,7 +14,7 @@ vol_vie = 0
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "attack_horizontal"
+animation_lanceur = "cast_fournaise"
 identifiant = "fournaise"
 nom = "Fournaise"
 description = ""

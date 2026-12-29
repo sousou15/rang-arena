@@ -14,7 +14,7 @@ vol_vie = 0
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "attack_horizontal"
+animation_lanceur = "cast_rage"
 identifiant = "rage"
 nom = "Rage du Terne"
 description = "Bonus de 45 dégâts de base sous 50 % PV."

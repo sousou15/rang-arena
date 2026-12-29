@@ -5,6 +5,7 @@ const CATALOGUE=preload("res://rang_fx/sorts.json")
 const TEINTE=preload("res://rang_fx/teinte.gdshader")
 const PHASES=["charge","depart","impact","depart_2","impact_2","retour","secondaire"]
 const ZONES={
+ "flambeur":["Écharpe et étoffes","Cheveux","Veste et pantalon","Ornements","Marques des bras"],
  "lieur":["Peau turquoise","Cheveux","Foulard","Pantalon","Intérieur des oreilles"],
  "siphon":["Combinaison","Cheveux","Cuir sombre","Laiton","Réservoirs"],
  "farba":["Robe","Barbe et cheveux","Cornes","Broderies dorées","Peau"]

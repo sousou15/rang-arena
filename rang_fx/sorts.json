@@ -321,5 +321,65 @@
     "destination": "Tete",
     "lanceur": "Halo fin qui monte depuis le torse",
     "cible": "Symbole d’œil au-dessus du lanceur pendant le bonus"
+  },
+  "flambade": {
+    "classe": "flambeur",
+    "nom": "Flambade",
+    "clip": "cast_flambade",
+    "charge": 1,
+    "depart": 5,
+    "impact": 14,
+    "origine": "Droite",
+    "destination": "Poitrine"
+  },
+  "sang_brulant": {
+    "classe": "flambeur",
+    "nom": "Sang brûlant",
+    "clip": "cast_sang_brulant",
+    "charge": 1,
+    "depart": 5,
+    "impact": 15,
+    "origine": "Droite",
+    "destination": "Poitrine"
+  },
+  "aura_sang": {
+    "classe": "flambeur",
+    "nom": "Aura de sang",
+    "clip": "cast_aura_sang",
+    "charge": 1,
+    "depart": 5,
+    "impact": 20,
+    "origine": "Poitrine",
+    "destination": "Poitrine"
+  },
+  "ruee": {
+    "classe": "flambeur",
+    "nom": "Ruée furieuse",
+    "clip": "cast_ruee",
+    "charge": 1,
+    "depart": 5,
+    "impact": 19,
+    "origine": "Bassin",
+    "destination": "Sol"
+  },
+  "rage": {
+    "classe": "flambeur",
+    "nom": "Rage du Terne",
+    "clip": "cast_rage",
+    "charge": 1,
+    "depart": 5,
+    "impact": 26,
+    "origine": "Droite",
+    "destination": "Sol"
+  },
+  "fournaise": {
+    "classe": "flambeur",
+    "nom": "Fournaise",
+    "clip": "cast_fournaise",
+    "charge": 1,
+    "depart": 5,
+    "impact": 14,
+    "origine": "Sol",
+    "destination": "Sol"
   }
 }

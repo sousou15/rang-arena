@@ -190,7 +190,7 @@ func _preparer_fx(lancement: Dictionary, coups: Array[Coup], avant: Dictionary) 
 		return false
 	var sort: Sort = acteur.sorts[lancement.sort]
 	var id := sort.identifiant
-	if id not in Effet.IDS:
+	if not CatalogueFX.CATALOGUE.data.has(id):
 		return false
 	var d: Dictionary = CatalogueFX.CATALOGUE.data[id]
 	var vue: EntiteVue = noeuds[acteur]
@@ -254,7 +254,7 @@ func _impact_visuel(a: Dictionary, secondaire: bool) -> void:
 				continue
 			var v: EntiteVue = noeuds[e]
 			var but := grille.cellule_vers_position(e.cellule)
-			if s.identifiant == "pas":
+			if s.identifiant in ["pas","ruee"]:
 				v.position = but
 			else:
 				v.glisser(but)
@@ -287,6 +287,12 @@ func _avancer_fx(delta: float) -> void:
 	var d: Dictionary = a.fiche
 	a.temps += delta*a.cadence
 	var image: float = a.temps*30.0
+	# La case finale vient exclusivement de l’instantané du serveur.
+	if a.sort.identifiant == "ruee" and a.mouvements.has(a.acteur) and noeuds.has(a.acteur):
+		var vue: EntiteVue = noeuds[a.acteur]
+		var debut := grille.cellule_vers_position(a.origine)
+		var fin_ruee := grille.cellule_vers_position(a.mouvements[a.acteur])
+		vue.position = debut.lerp(fin_ruee,smoothstep(0.0,d.impact,image))
 	if not a.frappe and image >= d.impact:
 		a.frappe = true
 		_impact_visuel(a,false)

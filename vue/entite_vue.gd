@@ -78,7 +78,7 @@ func jouer_repos(etats: Array[Etat]):
 		return
 	var clip := anim_repos
 	for etat: Etat in etats:
-		if repos_par_etat.has(etat.nom):
+		if repos_par_etat.has(etat.nom) and lecteur and lecteur.has_animation(repos_par_etat[etat.nom]):
 			clip = repos_par_etat[etat.nom]
 			break
 	_jouer(clip, 1.0)

@@ -14,7 +14,7 @@ filtre = 1
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_buff"
+animation_lanceur = "cast_aura_sang"
 identifiant = "aura_sang"
 nom = "Aura de sang"
 description = "+10 dégâts de base à tous les sorts offensifs jusqu’au prochain tour."
