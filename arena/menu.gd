@@ -447,6 +447,8 @@ func police_grasse() -> Font:
 ## Nouveautés montrées sur l'accueil (v0.6.7), la version en cours d'abord ;
 ## « Voir tout » ouvre la liste complète.
 const NOUVEAUTES := [
+	["0.8.2",["Quatre classes en 3D, avec animations","Effets visuels pour tous leurs sorts",
+		"Cinq zones de couleur par personnage"]],
 	["0.6.7",["Accueil : dernière partie et compte","Fiche de caractéristiques en tuiles",
 		"Mêmes paramètres au menu et en combat"]],
 	["0.6.6",["Mes personnages redessiné, avec la barre du bas","Salle d’attente face à face",

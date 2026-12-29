@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $Godot) {
     $cmd = Get-Command godot -ErrorAction SilentlyContinue
     if (-not $cmd) {
-        Write-Host 'Indique le chemin de Godot : .\lancer_serveur.ps1 -Godot "C:\Users\ezzyo\Desktop\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe"'
+        Write-Host 'Indique le chemin de Godot : .\lancer_serveur.ps1 -Godot "C:\chemin\Godot.exe"'
         exit 1
     }
     $Godot = $cmd.Source

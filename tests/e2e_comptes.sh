@@ -48,7 +48,9 @@ echo "== Serveur avec comptes"
 "$GODOT" --headless --path . -- --serveur "--port=$PORT" "--donnees=$TMP/serveur" > "$TMP/serveur.log" 2>&1 &
 SERVEUR=$!
 PIDS+=("$SERVEUR")
-sleep 3
+# Jusqu'à 30 s : depuis la 0.8, le serveur charge les modèles 3D au démarrage.
+n=0
+until grep -q "Catalogue de l'API conforme" "$TMP/serveur.log" || [ $n -ge 300 ]; do sleep 0.1; n=$((n + 1)); done
 grep -q "Catalogue de l'API conforme" "$TMP/serveur.log"; resultat "catalogue de l'API vérifié" $?
 
 echo "== Duel joueur1 contre joueur2, joueur2 tué en combat puis relancé"

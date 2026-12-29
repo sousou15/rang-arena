@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.6.7.1
+# Rang Arena — prototype 0.8.2
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,32 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mises à jour 0.8.0 à 0.8.2 — modèles 3D, animations et effets des sorts
+
+Protocole **8**, API et base de données inchangées (backend 0.6.6). Détails techniques et
+réglages dans [`INTEGRATION_FX.md`](INTEGRATION_FX.md).
+
+- **0.8.0 — Lieur, Siphon et Farba en 3D.** Modèles GLB exportés de Blender 4.3 avec un
+  squelette Mixamo (24 animations chacun : repos de classe et de combat, marche, coup reçu,
+  soin, mort, défaite, victoire, poussée, attraction, téléportation et un clip par sort). Au
+  menu, le personnage joue `idle_classe` ; en combat `idle_combat`, la marche et le clip du
+  sort lancé. `rang_fx/repere.gd` pose des points d'attache sur le squelette (mains, tête,
+  poitrine, sol…) et place les repères charge / départ / impact de `rang_fx/sorts.json`
+  (30 images/s). Couleurs : un masque PNG par classe et `rang_fx/teinte.gdshader` pour les
+  cinq zones (`color_1` à `color_5`), transmises par le serveur en combat. Les effets de sorts
+  sont dessinés à l'écran (`rang_fx/sort_combat.gd`, `rang_fx/reference.gdshader`) ; une file
+  côté client cale chiffres, glissades et morts sur l'impact, sans toucher au serveur.
+- **0.8.1 — Flambeur en 3D.** Même principe ; ses six sorts utilisent des maillages animés
+  image par image (`rang_fx/flambeur/*.res`, lus par `rang_fx/flambeur/feu.gd`), placés dans
+  le monde 3D.
+- **0.8.2 — rangement.** Version 0.8.2, nouveautés de l'accueil, documentation, message
+  d'aide de `lancer_serveur.ps1` sans chemin personnel, `.gitattributes` pour stocker les
+  modèles (`.glb`) et les effets (`.res`) avec Git LFS.
+- Le Lumpen garde pour l'instant son ancienne silhouette.
+
+Test des effets : `godot --headless --fixed-fps 30 --quit-after 1700 --path . res://tests/integration_fx.tscn -- --sans-compte`
+(message attendu : `INTEGRATION FX OK`).
 
 ## Correctif 0.6.7.1 — présence des amis après une reconnexion
 

@@ -1,5 +1,23 @@
 # Vérifications du prototype
 
+## 0.8.2 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
+
+Rangement après les modèles 3D (0.8.0 : Lieur, Siphon, Farba ; 0.8.1 : Flambeur), vérifié
+depuis un clone neuf de `b03533f` puis avec les changements 0.8.2.
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| Import du projet | GLB, textures, effets `.res` | 0 erreur de script |
+| `integration_fx.tscn` | palettes, 40 lancers sur 30 sorts, 201 images du Flambeur, enchaînement, marche, mort | INTEGRATION FX OK |
+| `interactions_test.tscn` sans compte | accueil (nouveautés 0.8.2), fenêtre « Voir tout », fiche, paramètres | INTERACTIONS : OK |
+| `options_test.tscn` | inchangé | OK |
+| `lancer_tests.sh` | inchangé | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` | contrôle du catalogue : attente jusqu'à 30 s (le serveur démarre plus lentement avec les modèles) | BOUT EN BOUT : OK |
+
+Captures vérifiées sous Xvfb : accueil et création du Flambeur et du Lieur, effets des sorts
+en combat (Flambade, Sang brûlant, Fournaise, Chaos, Jugement, Carapace), nouveautés.
+
+
 ## 0.6.7.1 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |
