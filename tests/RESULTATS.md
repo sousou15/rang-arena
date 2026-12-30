@@ -1,5 +1,11 @@
 # Vérifications du prototype
 
+## 0.8.4 — nouveau logo
+
+Import sans erreur, `lancer_tests.sh` : TOUS LES TESTS : OK. Capture de l'accueil vérifiée
+sous Xvfb : logo net dans l'en-tête, onglets non recouverts.
+
+
 ## 0.8.3 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |

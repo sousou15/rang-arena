@@ -301,7 +301,10 @@ func entete() -> void:
 	filet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	interface.add_child(filet)
 	placer(filet,0,84,1920,1)
-	image_ui(preload("res://ui/rang/logo.png"),40,8,130,68).name = "Logo"
+	# Logo doré « Rang Arena » (v0.8.4), 337 × 144 affiché en 168 × 72.
+	var logo := image_ui(preload("res://ui/rang/logo.png"),26,6,168,72)
+	logo.name = "Logo"
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var tabs := ["Accueil","Personnages","Sorts","Salons"]
 	var icones := ["accueil","persos","sorts","salons"]
 	var x := 196.0
@@ -448,6 +451,7 @@ func police_grasse() -> Font:
 ## Nouveautés montrées sur l'accueil (v0.6.7), la version en cours d'abord ;
 ## « Voir tout » ouvre la liste complète.
 const NOUVEAUTES := [
+	["0.8.4",["Nouveau logo doré Rang Arena"]],
 	["0.8.3",["Zoom à la molette en combat","Infobulles sur les caractéristiques",
 		"Historique bien plus rapide"]],
 	["0.8.2",["Quatre classes en 3D, avec animations","Effets visuels pour tous leurs sorts",
