@@ -1,5 +1,8 @@
 class_name CatalogueArena
 extends RefCounted
+## Fiches de classe chargées une fois et gardées (v0.8.3) : sans ce cache,
+## chaque appel rechargeait la fiche, ce qui rendait l'historique très lent.
+static var _fiches := {}
 static var CLASSES: Array[String] = decouvrir()
 
 static func decouvrir() -> Array[String]:
@@ -10,6 +13,7 @@ static func decouvrir() -> Array[String]:
 		if ResourceLoader.exists(chemin):
 			var fiche := load(chemin) as ClassePersonnage
 			if fiche != null:
+				_fiches[dossier] = fiche
 				ids.append(dossier)
 				ordres[dossier] = fiche.ordre
 	ids.sort_custom(func(a,b): return a < b if ordres[a] == ordres[b] else ordres[a] < ordres[b])
@@ -20,7 +24,9 @@ const CARTE = preload("res://donnees/grand_theatre.tres")
 static func classe(id: String) -> ClassePersonnage:
 	if id not in CLASSES:
 		return null
-	var c: ClassePersonnage = load("res://personnages/%s/classe.tres" % id)
+	if not _fiches.has(id):
+		_fiches[id] = load("res://personnages/%s/classe.tres" % id)
+	var c: ClassePersonnage = _fiches[id]
 	if c.portrait == null:
 		c.portrait = c.portrait_selection
 	return c

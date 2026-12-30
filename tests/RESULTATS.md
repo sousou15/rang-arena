@@ -1,5 +1,20 @@
 # Vérifications du prototype
 
+## 0.8.3 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `captures_combat.tscn` | + infobulles de la fiche (Intensité sous la tuile, Concentration au-dessus et alignée à droite, disparition à la sortie) ; zoom : 3 crans de molette = ×1,52, le point sous la souris ne bouge pas, glisser au bouton central borné au plateau, dézoom complet = vue de départ | PASS INFOBULLES FICHE, PASS ZOOM |
+| `interactions_test.tscn` sans compte | + infobulle de la tuile PM avec le malus ; blanc choisi enregistré en `#FEFEFE`, noir en `#000000`, retour sans modification | INTERACTIONS : OK |
+| `personnages_test` (dans `lancer_tests.sh`) | Réinitialiser rend exactement la couleur de départ (même `#FFFFFF`) | OK |
+| `lancer_tests.sh`, `e2e_comptes.sh`, `reprise_ui.sh`, `options_test.tscn`, `integration_fx.tscn` | inchangés | TOUS OK |
+
+Mesures (API locale, joueur1 avec 15 parties) : ouverture de l'Historique en 0,1 s pour les
+données et 12 ms de construction (avant : environ 7 s et 5 s) ; page suivante en 60 ms.
+Catalogue des classes au démarrage sans chargement de modèle ; 50 appels à
+`CatalogueArena.classe()` en 1 ms.
+
+
 ## 0.8.2 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
 
 Rangement après les modèles 3D (0.8.0 : Lieur, Siphon, Farba ; 0.8.1 : Flambeur), vérifié

@@ -20,7 +20,12 @@ void fragment(){
  else if(id==4){c=color_4.rgb;}
  else if(id==5){c=color_5.rgb;}
  float value = max(max(raw.r,raw.g),raw.b);
- ALBEDO = min(c.r,min(c.g,c.b))>0.9999 ? raw : c*(0.075+1.12*sqrt(value));
+ // Blanc pur (#FFFFFF) = couleur d'origine. Les teintes claires gardent le
+ // relief de la texture sans virer au gris (v0.8.3).
+ float ombre = 0.075+1.12*sqrt(value);
+ float clair = min(c.r,min(c.g,c.b));
+ ombre = mix(ombre, 0.72+0.3*sqrt(value), clair*clair);
+ ALBEDO = clair>0.9999 ? raw : c*ombre;
  vec3 orm = texture(matiere,UV).rgb;
  METALLIC = orm.b;
  ROUGHNESS = orm.g;

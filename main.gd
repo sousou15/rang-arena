@@ -27,6 +27,7 @@ var definitions_participants: Dictionary = {}
 var resultats_combat: CanvasLayer
 var infos_survol: InfosSurvol
 var decor := Decor.new()
+var zoom_camera := ZoomCamera.new()
 
 
 var animations := AnimationsCombat.new()
@@ -49,6 +50,8 @@ func _ready():
 		return
 	add_child(decor)
 	decor.preparer(camera)
+	add_child(zoom_camera)
+	zoom_camera.preparer(camera, decor)
 	plateau.construire(grille)
 	add_child(plateau)
 	add_child(socles)

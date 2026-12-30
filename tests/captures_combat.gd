@@ -111,4 +111,62 @@ func _ready() -> void:
 	o.fermer()
 	o.ouvrir("Caractéristiques")
 	await capture("Stats")
+	# v0.8.3 : infobulles des tuiles (nom, explication, origine du bonus).
+	var fiche_c: Node = combat.get_node("Fiche")
+	var panneau: Control = fiche_c.find_child("Caracteristiques",true,false)
+	var tuile_i: Control = panneau.find_child("Stat_intensite",true,false)
+	tuile_i.mouse_entered.emit()
+	var aide: Control = panneau.get_node_or_null("Aide")
+	assert(aide != null and aide.find_child("Texte",true,false).text.contains("1 %"))
+	assert(aide.position.y > tuile_i.position.y + tuile_i.size.y)
+	var tuile_c: Control = panneau.find_child("Stat_concentration",true,false)
+	tuile_c.mouse_entered.emit()
+	aide = panneau.get_node_or_null("Aide")
+	assert(aide.position.y + aide.size.y < tuile_c.position.y and absf(aide.position.x + aide.size.x - (tuile_c.position.x + tuile_c.size.x)) < 1.0)
+	await capture("StatsAide")
+	tuile_c.mouse_exited.emit()
+	assert(panneau.get_node_or_null("Aide") == null)
+	print("PASS INFOBULLES FICHE")
+	fiche_c.free()
+	# v0.8.3 : zoom à la molette sous la souris, glisser au bouton central.
+	var z: ZoomCamera = combat.zoom_camera
+	var cam: Camera3D = combat.camera
+	var taille := cam.size
+	var base := Vector2(cam.h_offset, cam.v_offset)
+	var souris := Vector2(1000, 520)
+	var sol := Plane(Vector3.UP, 0.0)
+	var point_avant: Vector3 = sol.intersects_ray(cam.project_ray_origin(souris), cam.project_ray_normal(souris))
+	for i in 3:
+		var molette := InputEventMouseButton.new()
+		molette.button_index = MOUSE_BUTTON_WHEEL_UP
+		molette.pressed = true
+		molette.position = souris
+		z._unhandled_input(molette)
+	assert(is_equal_approx(z.zoom_vise, pow(ZoomCamera.CRAN, 3)))
+	for i in 40:
+		await get_tree().process_frame
+	assert(absf(cam.size - taille / z.zoom_vise) < 0.01)
+	var apres: Vector3 = sol.intersects_ray(cam.project_ray_origin(souris), cam.project_ray_normal(souris))
+	assert(point_avant.distance_to(apres) < 0.05)
+	await capture("Zoom")
+	var bouton := InputEventMouseButton.new()
+	bouton.button_index = MOUSE_BUTTON_MIDDLE
+	bouton.pressed = true
+	z._unhandled_input(bouton)
+	var glisser := InputEventMouseMotion.new()
+	glisser.relative = Vector2(-5000, 0)
+	z._unhandled_input(glisser)
+	bouton.pressed = false
+	z._unhandled_input(bouton)
+	assert(cam.h_offset > base.x and is_equal_approx(cam.h_offset, z.borner(Vector2(99999, 0), z.zoom).x))
+	for i in 20:
+		var molette := InputEventMouseButton.new()
+		molette.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		molette.pressed = true
+		molette.position = souris
+		z._unhandled_input(molette)
+	for i in 60:
+		await get_tree().process_frame
+	assert(z.zoom == 1.0 and is_equal_approx(cam.size, taille) and Vector2(cam.h_offset, cam.v_offset).is_equal_approx(base))
+	print("PASS ZOOM")
 	get_tree().quit()

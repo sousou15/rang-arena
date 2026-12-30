@@ -69,6 +69,22 @@ func bouton(t,x,y,w,h,cb,principal:=false):
 const NOMS := ["Vitalité","PA","PM","Portée","Intensité","Critique","Amplification","Résistances","Emprise","Entrave","Ténacité","Concentration"]
 const ICONES := ["vitalite","pa","pm","portee","intensite","critique","amplification","resistances","emprise","entrave","tenacite","concentration"]
 const SECTIONS := [["Ressources",[0,1,2,3]],["Offensive",[4,5,6]],["Défense et contrôle",[7,8,9,10,11]]]
+## Infobulles des tuiles (v0.8.3), d'après les règles du combat.
+const AIDES := [
+	"Tes points de vie. À 0, tu es éliminé du combat.",
+	"Points d’action : chaque sort en coûte. Ils reviennent au début de ton tour.",
+	"Points de mouvement : 1 PM = 1 case. Ils reviennent au début de ton tour.",
+	"Cases ajoutées à la portée des sorts dont la portée est modifiable.",
+	"Chaque point ajoute 1 % aux dégâts et aux soins de base de tes sorts.",
+	"Chance de faire un coup critique en lançant un sort.",
+	"Dégâts en plus quand tu fais un coup critique.",
+	"Réduisent tous les dégâts reçus. À 100, tu prends deux fois moins de dégâts.",
+	"Un ennemi qui quitte une case collée à toi paie autant de PM en plus.",
+	"Augmente tes chances de retirer des PA et des PM : 100 + Entrave − Ténacité de la cible (entre 5 et 100 %).",
+	"Réduit les chances qu’on te retire des PA ou des PM.",
+	"Décide de l’ordre de jeu : les plus hautes valeurs jouent en premier.",
+]
+const LARGEUR_AIDE := 340.0
 const FENETRE := Rect2(240,130,1440,820)
 
 static func ouvrir(parent,e:Entite,c:ClassePersonnage):
@@ -178,9 +194,14 @@ func _construire(e: Entite,c: ClassePersonnage,sources: Dictionary) -> void:
 		for j in indices.size():
 			var i: int = indices[j]
 			var stat = {6:"Amplification critique",7:"Densité générale"}.get(i,NOMS[i])
-			var tuile := _tuile(i,int(va[i]),int(vb[i]),accent,str(sources.get(stat,"")).strip_edges())
+			var origine := str(sources.get(stat,"")).strip_edges()
+			var tuile := _tuile(i,int(va[i]),int(vb[i]),accent,origine)
 			p.add_child(tuile)
 			_placer(tuile,32+j*(largeur+14),y,largeur,150)
+			var au_dessus: bool = section == SECTIONS[-1]
+			var a_droite := j >= 3
+			tuile.mouse_entered.connect(_montrer_aide.bind(p,tuile,i,au_dessus,a_droite))
+			tuile.mouse_exited.connect(_cacher_aide.bind(p))
 		y += 150+18
 
 ## Tuile d'une caractéristique.
@@ -212,9 +233,10 @@ func _tuile(i: int,a: int,b: int,accent: Color,origine: String) -> Panel:
 			Color(0.47,0.9,0.47,0.4) if positif else Color(1,0.43,0.43,0.45),Color("90ee85") if positif else Color("ff7373"),13)
 		bonus.name = "Bonus"
 		bonus.position.x = t.size.x
-		bonus.mouse_filter = Control.MOUSE_FILTER_STOP
-		bonus.mouse_default_cursor_shape = Control.CURSOR_HELP
-		bonus.tooltip_text = origine if origine else "Bonus d’un effet actif"
+		# L'origine du bonus est dans l'infobulle de la tuile (v0.8.3).
+		bonus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.set_meta("bonus","Bonus : "+(origine.replace("\n"," / ") if origine else texte_bonus+" (effet actif)"))
+		t.set_meta("couleur_bonus",Color("90ee85") if positif else Color("ff7373"))
 		t.resized.connect(func(): bonus.position.x = t.size.x-16-bonus.size.x)
 	var total := StyleModerne.libelle(t,_milliers(b)+u,18,70,240,48,40,couleur_total,true)
 	total.name = "Total"
@@ -239,3 +261,62 @@ func _input(e):
 		get_viewport().set_input_as_handled()
 		if e.keycode in [KEY_ESCAPE,Preferences.options.touches[12]]:
 			queue_free()
+
+
+## Infobulle de la tuile survolée : nom, à quoi sert la caractéristique, et
+## l'origine du bonus s'il y en a un. Sous la tuile, au-dessus pour la
+## dernière rangée, alignée à droite pour les deux dernières colonnes.
+func _montrer_aide(p: Control,tuile: Control,i: int,au_dessus: bool,a_droite: bool) -> void:
+	_cacher_aide(p)
+	var aide := PanelContainer.new()
+	aide.name = "Aide"
+	aide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleModerne.boite(Color(0.15,0.06,0.16,0.99),Color(0.94,0.72,0.35,0.55),14)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 14
+	style.content_margin_bottom = 14
+	style.shadow_color = Color(0,0,0,0.6)
+	style.shadow_size = 20
+	aide.add_theme_stylebox_override("panel",style)
+	var colonne := VBoxContainer.new()
+	colonne.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	colonne.add_theme_constant_override("separation",6)
+	aide.add_child(colonne)
+	var titre := Label.new()
+	titre.text = NOMS[i]
+	titre.add_theme_font_override("font",StyleModerne.police_grasse())
+	titre.add_theme_font_size_override("font_size",16)
+	titre.add_theme_color_override("font_color",Color("ffe1a6"))
+	colonne.add_child(titre)
+	var texte := Label.new()
+	texte.name = "Texte"
+	texte.text = AIDES[i]
+	texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	texte.custom_minimum_size.x = LARGEUR_AIDE-32
+	texte.add_theme_font_size_override("font_size",14)
+	texte.add_theme_color_override("font_color",Color("e6d6e1"))
+	colonne.add_child(texte)
+	if tuile.has_meta("bonus"):
+		var bonus := Label.new()
+		bonus.name = "Bonus"
+		bonus.text = tuile.get_meta("bonus")
+		bonus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bonus.custom_minimum_size.x = LARGEUR_AIDE-32
+		bonus.add_theme_font_override("font",StyleModerne.police_grasse())
+		bonus.add_theme_font_size_override("font_size",13)
+		bonus.add_theme_color_override("font_color",tuile.get_meta("couleur_bonus"))
+		colonne.add_child(bonus)
+	p.add_child(aide)
+	aide.size = Vector2(LARGEUR_AIDE,0)
+	aide.reset_size()
+	var hauteur := aide.get_combined_minimum_size().y
+	var x := tuile.position.x+tuile.size.x-LARGEUR_AIDE if a_droite else tuile.position.x
+	var y := tuile.position.y-10-hauteur if au_dessus else tuile.position.y+tuile.size.y+10
+	aide.position = Vector2(x,y)
+
+func _cacher_aide(p: Control) -> void:
+	var ancienne := p.get_node_or_null("Aide")
+	if ancienne:
+		p.remove_child(ancienne)
+		ancienne.queue_free()

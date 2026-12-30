@@ -135,6 +135,7 @@ func afficher(nom: String,force := false) -> void:
 		nom = "Connexion"
 	if nom == "Historique" and onglet != nom:
 		hist_cache = false
+		hist_stats_chargees = false
 		hist_decalage = 0
 	if nom != "Création":
 		creation = {}
@@ -447,6 +448,8 @@ func police_grasse() -> Font:
 ## Nouveautés montrées sur l'accueil (v0.6.7), la version en cours d'abord ;
 ## « Voir tout » ouvre la liste complète.
 const NOUVEAUTES := [
+	["0.8.3",["Zoom à la molette en combat","Infobulles sur les caractéristiques",
+		"Historique bien plus rapide"]],
 	["0.8.2",["Quatre classes en 3D, avec animations","Effets visuels pour tous leurs sorts",
 		"Cinq zones de couleur par personnage"]],
 	["0.6.7",["Accueil : dernière partie et compte","Fiche de caractéristiques en tuiles",
@@ -709,9 +712,11 @@ func _maj_amis_accueil() -> void:
 func _charger_accueil() -> void:
 	accueil_charge_a = Time.get_ticks_msec()
 	var revision := _revision_compte
-	var page: Dictionary = await Api.historique(0,1)
-	var stats: Dictionary = await Api.statistiques()
-	var classes: Dictionary = await Api.statistiques_classes()
+	var r := await en_parallele([func(): return await Api.historique(0,1),
+		func(): return await Api.statistiques(), func(): return await Api.statistiques_classes()] as Array[Callable])
+	var page: Dictionary = r[0]
+	var stats: Dictionary = r[1]
+	var classes: Dictionary = r[2]
 	if revision != _revision_compte:
 		return
 	if not page.ok or not stats.ok:
@@ -2591,6 +2596,9 @@ var email_edit: LineEdit
 var mdp_edit: LineEdit
 var souvenir := true
 var hist_cache := false
+## Statistiques déjà chargées pour cette ouverture de l'Historique : changer
+## de page ne recharge que la liste des parties (v0.8.3).
+var hist_stats_chargees := false
 var hist_decalage := 0
 var hist_page := {}
 var hist_stats := {}
@@ -2896,6 +2904,9 @@ func historique_page() -> void:
 	if not hist_cache:
 		var attente := StyleModerne.libelle(droite_p,"Chargement…",0,400,1360,40,22,Color("cdbcc9"),true,HORIZONTAL_ALIGNMENT_CENTER)
 		attente.name = "Chargement"
+		if hist_stats_chargees:
+			# Changement de page : les statistiques restent affichées.
+			_stats_historique(gauche_p)
 		_charger_historique()
 		return
 	_stats_historique(gauche_p)
@@ -2936,21 +2947,48 @@ func historique_page() -> void:
 				b.modulate = Color(1,1,1,0.4)
 
 func _charger_historique() -> void:
-	var page: Dictionary = await Api.historique(hist_decalage,HIST_PAR_PAGE)
-	var stats: Dictionary = await Api.statistiques()
-	var perso: Dictionary = await Api.statistiques(profil.id) if profil.get("id","") else {"ok":false}
-	var classes: Dictionary = await Api.statistiques_classes()
-	if not page.ok or not stats.ok:
-		notifier(Api.message(page if not page.ok else stats),Notifications.Genre.ERREUR)
+	# Les requêtes partent ensemble au lieu de l'une après l'autre (v0.8.3).
+	var appels: Array[Callable] = [func(): return await Api.historique(hist_decalage,HIST_PAR_PAGE)]
+	if not hist_stats_chargees:
+		appels.append(func(): return await Api.statistiques())
+		appels.append(func(): return await Api.statistiques(profil.id) if profil.get("id","") else {"ok":false})
+		appels.append(func(): return await Api.statistiques_classes())
+	var r := await en_parallele(appels)
+	var page: Dictionary = r[0]
+	if not page.ok:
+		notifier(Api.message(page),Notifications.Genre.ERREUR)
 		return
+	if r.size() > 1:
+		var stats: Dictionary = r[1]
+		var perso: Dictionary = r[2]
+		var classes: Dictionary = r[3]
+		if not stats.ok:
+			notifier(Api.message(stats),Notifications.Genre.ERREUR)
+			return
+		hist_stats = stats.data
+		hist_stats_perso = perso.data if perso.ok else {}
+		hist_classes_ok = classes.ok and classes.data is Array
+		hist_classes = classes.data if hist_classes_ok else []
+		hist_stats_chargees = true
 	hist_page = page.data
-	hist_stats = stats.data
-	hist_stats_perso = perso.data if perso.ok else {}
-	hist_classes_ok = classes.ok and classes.data is Array
-	hist_classes = classes.data if hist_classes_ok else []
 	hist_cache = true
 	if onglet == "Historique":
 		afficher("Historique",true)
+
+## Lance plusieurs requêtes (coroutines) en même temps et rend leurs
+## résultats dans le même ordre, une fois toutes terminées.
+func en_parallele(appels: Array[Callable]) -> Array:
+	var resultats := []
+	resultats.resize(appels.size())
+	var restants := [appels.size()]
+	for i in appels.size():
+		var lancer_appel := func(n: int):
+			resultats[n] = await appels[n].call()
+			restants[0] -= 1
+		lancer_appel.call(i)
+	while restants[0] > 0:
+		await get_tree().process_frame
+	return resultats
 
 ## Colonne de gauche : Compte / Personnage, anneau, tuiles, classes.
 func _stats_historique(p: Control) -> void:
@@ -3810,9 +3848,17 @@ func _choisir_zone(i: int) -> void:
 		z.hexa.text = str(creation.couleurs[COULEURS[j]])
 	creation_picker.color = Color.from_string(str(creation.couleurs[COULEURS[i]]),Color.WHITE)
 
-func _couleur_modifiee(couleur: Color) -> void:
+func _couleur_modifiee(couleur: Color, exacte := "") -> void:
 	var i: int = creation.zone
 	var hexa := "#"+couleur.to_html(false).to_upper()
+	# « #FFFFFF » veut dire « couleur d'origine du modèle » (zones jamais
+	# choisies) : un blanc choisi par le joueur est enregistré en #FEFEFE,
+	# identique à l'œil (v0.8.3). `exacte` (Réinitialiser) garde la valeur
+	# de départ telle quelle.
+	if hexa == "#FFFFFF":
+		hexa = "#FEFEFE"
+	if not exacte.is_empty():
+		hexa = exacte.to_upper()
 	creation.couleurs[COULEURS[i]] = hexa
 	creation_zones[i].pastille.color = couleur
 	creation_zones[i].hexa.text = hexa
@@ -3825,9 +3871,10 @@ func _couleur_aleatoire() -> void:
 	_couleur_modifiee(couleur)
 
 func _reinitialiser_couleur() -> void:
-	var couleur := Color.from_string(str(creation.initiales[COULEURS[creation.zone]]),Color.WHITE)
+	var initiale := str(creation.initiales[COULEURS[creation.zone]])
+	var couleur := Color.from_string(initiale,Color.WHITE)
 	creation_picker.color = couleur
-	_couleur_modifiee(couleur)
+	_couleur_modifiee(couleur,initiale)
 
 func _panneau_classe(c: ClassePersonnage,nouveau: bool) -> void:
 	panneau_moderne(1480,176,400,790)

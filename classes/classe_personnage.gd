@@ -17,6 +17,9 @@ extends DefinitionCombattant
 @export var hauteur_camera := 1.18
 @export var lumiere := Color("#ffeacb")
 @export var rayon_ombre := 0.62
+## Modèle 3D chargé à la demande (v0.8.3), à la place de `scene` : la fiche
+## reste légère tant que le modèle n'est pas affiché.
+@export_file("*.glb", "*.tscn", "*.scn") var chemin_scene := ""
 ## Îlot flottant des écrans Personnages et Création (v0.6.4). Sans scène,
 ## un îlot générique aux couleurs de la classe le remplace. Un Marker3D
 ## nommé « Emplacement » dans la scène indique où poser le personnage.
@@ -40,10 +43,23 @@ extends DefinitionCombattant
 @export var son_degats: AudioStream
 @export var son_mort: AudioStream
 
+## Scène du modèle : `scene` si elle est renseignée, sinon `chemin_scene`
+## chargé seulement ici (v0.8.3), pour que lire une fiche de classe (nom,
+## portrait, sorts) ne charge pas un modèle 3D de plus de 10 Mo.
+var _scene_chargee: PackedScene
+
+func scene_modele() -> PackedScene:
+	if scene:
+		return scene
+	if _scene_chargee == null and not chemin_scene.is_empty() and ResourceLoader.exists(chemin_scene):
+		_scene_chargee = load(chemin_scene) as PackedScene
+	return _scene_chargee
+
 func modele(menu: bool) -> Node3D:
-	if not scene or not scene.can_instantiate():
+	var source := scene_modele()
+	if not source or not source.can_instantiate():
 		return null
-	var enfant := scene.instantiate()
+	var enfant := source.instantiate()
 	if not enfant is Node3D:
 		enfant.free()
 		return null

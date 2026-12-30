@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.8.2
+# Rang Arena — prototype 0.8.3
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,31 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.8.3 — zoom, infobulles, couleurs, historique rapide
+
+Protocole **8**, API et base de données inchangées (backend 0.6.6).
+
+- **Zoom du combat** (`vue/zoom_camera.gd`) : la molette zoome sous la souris, de 100 à
+  200 %, avec une transition douce ; le bouton central maintenu déplace la vue quand on a
+  zoomé. La vue ne dépasse jamais le plateau entier et revient à la vue complète à 100 %.
+  Le fond du théâtre zoome moins vite que le plateau (profondeur). Aucun bouton à l'écran.
+- **Fiche de caractéristiques** : au survol d'une tuile, une infobulle donne le nom de la
+  caractéristique, à quoi elle sert (d'après les règles du combat) et, s'il y en a un,
+  l'origine du bonus ou du malus. Elle s'ouvre sous la tuile, au-dessus pour la dernière
+  rangée, alignée à droite pour les deux dernières colonnes.
+- **Couleurs** : `#FFFFFF` veut dire « couleur d'origine du modèle » ; un blanc choisi est
+  donc enregistré en `#FEFEFE`, identique à l'œil. Le shader de teinte garde les couleurs
+  claires vraiment claires. Le noir était déjà possible.
+- **Historique rapide** : depuis la 0.8, lire une fiche de classe chargeait aussi son modèle
+  3D (12-13 Mo), à chaque ligne de l'historique (2 à 3 s par affichage, plus les requêtes
+  l'une après l'autre). Les fiches de classe sont gardées en mémoire
+  (`CatalogueArena`), le modèle n'est chargé qu'à l'affichage (`chemin_scene` dans
+  `classe.tres`), les requêtes partent ensemble et changer de page ne recharge que la liste
+  des parties. Mesuré en local : environ 0,1 s au lieu de 7 s pour les données, 12 ms au lieu
+  de 5 s pour construire la page. Le serveur de jeu démarre aussi plus vite (il ne charge
+  plus les modèles). Toutes les parties restent enregistrées (elles servent aux
+  statistiques) ; l'historique est paginé par 7.
 
 ## Mises à jour 0.8.0 à 0.8.2 — modèles 3D, animations et effets des sorts
 
