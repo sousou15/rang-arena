@@ -1,5 +1,16 @@
 # Vérifications du prototype
 
+## 0.8.5 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `ui_arena.tscn` (désormais dans `lancer_tests.sh`) | couleurs (icônes Aléatoire / Réinitialiser, Enregistrer), menu amis (groupes repliables, survol), médaillon VS, bilan de 1v1 à 5v5 ; + places libres : 6 places inertes sans menu Amis, puis survol (bordure blanche de 2 px, texte blanc), clic = menu Amis ouvert en restant au salon, reclic = reste ouvert | PASS PLACES LIBRES, UI ARENA : OK |
+| `lancer_tests.sh` | + bloc « Démo des écrans » | TOUS LES TESTS : OK |
+
+Capture vérifiée sous Xvfb : place libre survolée (bordure blanche, « + » et texte blancs,
+infobulle « Inviter un ami »).
+
+
 ## 0.8.4 — nouveau logo
 
 Import sans erreur, `lancer_tests.sh` : TOUS LES TESTS : OK. Capture de l'accueil vérifiée

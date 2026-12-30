@@ -79,6 +79,11 @@ code=$?
 grep -E "^(PASS|FAIL) " "$TMP/interactions.log" | sed 's/^/    /'
 grep -q "INTERACTIONS : OK" "$TMP/interactions.log" && [ $code -eq 0 ]; resultat "interactions_test" $?
 
+echo "== Démo des écrans (bilan, couleurs, amis, salon, places libres)"
+XDG_DATA_HOME="$TMP/donnees_ui_arena" timeout 300 "$GODOT" --headless --path . res://tests/ui_arena.tscn -- --sans-compte > "$TMP/ui_arena.log" 2>&1
+code=$?
+grep -q "UI ARENA : OK" "$TMP/ui_arena.log" && [ $code -eq 0 ]; resultat "ui_arena" $?
+
 echo "== ENet : duel joueur contre joueur (existant)"
 D="$TMP/duel"; mkdir -p "$D"
 serveur "$D/serveur.log"

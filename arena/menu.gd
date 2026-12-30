@@ -451,6 +451,8 @@ func police_grasse() -> Font:
 ## Nouveautés montrées sur l'accueil (v0.6.7), la version en cours d'abord ;
 ## « Voir tout » ouvre la liste complète.
 const NOUVEAUTES := [
+	["0.8.5",["Nouveau bilan de fin de combat","Places libres du salon : inviter un ami",
+		"Sélecteur de couleurs et menu amis revus"]],
 	["0.8.4",["Nouveau logo doré Rang Arena"]],
 	["0.8.3",["Zoom à la molette en combat","Infobulles sur les caractéristiques",
 		"Historique bien plus rapide"]],
@@ -2214,18 +2216,55 @@ func _equipe_salle(eq: int,ids: Array) -> void:
 		if i < ids.size():
 			_carte_joueur_salle(p,ids[i],y)
 		else:
-			var libre := Panel.new()
-			libre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			libre.add_theme_stylebox_override("panel",StyleModerne.boite(Color(1,1,1,0.015),Color(1,1,1,0.14),16))
-			p.add_child(libre)
-			placer(libre,20,y,480,148)
-			var rond := Panel.new()
-			rond.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			rond.add_theme_stylebox_override("panel",StyleModerne.boite(Color(0,0,0,0),Color(1,1,1,0.22),22))
-			libre.add_child(rond)
-			placer(rond,170,52,44,44)
-			rond.add_child(IconeVectorielle.creer("plus",Color("8f7d8c"),Vector2(44,44),1.6))
-			StyleModerne.libelle(libre,"Place libre",228,52,160,44,16,Color("8f7d8c"))
+			_place_libre(p,y,i)
+
+## Place libre d'une équipe (v0.8.5) : au survol, bordure blanche plus
+## épaisse, « + » et texte en blanc ; un clic ouvre le menu Amis sans quitter
+## le salon. Sans compte (mode local, pas de menu Amis), elle reste inerte.
+func _place_libre(parent: Control,y: float,rang: int) -> void:
+	var libre := Button.new()
+	libre.name = "PlaceLibre%d" % rang
+	libre.focus_mode = Control.FOCUS_NONE
+	var normal := StyleModerne.boite(Color(1,1,1,0.015),Color(1,1,1,0.14),16)
+	var survol := StyleModerne.boite(Color(1,1,1,0.06),Color(1,1,1,0.92),16,2)
+	for etat in ["normal","focus","disabled"]:
+		libre.add_theme_stylebox_override(etat,normal)
+	libre.add_theme_stylebox_override("hover",survol)
+	libre.add_theme_stylebox_override("pressed",survol)
+	parent.add_child(libre)
+	placer(libre,20,y,480,148)
+	var rond := Panel.new()
+	rond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rond_normal := StyleModerne.boite(Color(0,0,0,0),Color(1,1,1,0.22),22)
+	var rond_survol := StyleModerne.boite(Color(1,1,1,0.08),Color(1,1,1,0.92),22,2)
+	rond.add_theme_stylebox_override("panel",rond_normal)
+	libre.add_child(rond)
+	placer(rond,170,52,44,44)
+	var plus := IconeVectorielle.creer("plus",Color("8f7d8c"),Vector2(44,44),1.6)
+	rond.add_child(plus)
+	var texte := StyleModerne.libelle(libre,"Place libre",228,52,160,44,16,Color("8f7d8c"))
+	if amis_panneau == null:
+		libre.disabled = true
+		libre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return
+	libre.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	libre.tooltip_text = "Inviter un ami"
+	libre.mouse_entered.connect(func():
+		rond.add_theme_stylebox_override("panel",rond_survol)
+		plus.couleur = Color.WHITE
+		plus.queue_redraw()
+		texte.add_theme_color_override("font_color",Color.WHITE))
+	libre.mouse_exited.connect(func():
+		rond.add_theme_stylebox_override("panel",rond_normal)
+		plus.couleur = Color("8f7d8c")
+		plus.queue_redraw()
+		texte.add_theme_color_override("font_color",Color("8f7d8c")))
+	libre.pressed.connect(ouvrir_amis)
+
+## Ouvre le menu Amis (sans le refermer s'il est déjà ouvert).
+func ouvrir_amis() -> void:
+	if amis_panneau and not amis_panneau.ouvert:
+		amis_panneau.basculer()
 
 ## Carte d'un joueur du salon : illustration de sa classe à droite, liseré de
 ## couleur, nom (couronne pour l'hôte), badge VOUS, état.

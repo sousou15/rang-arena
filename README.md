@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.8.4
+# Rang Arena — prototype 0.8.5
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,24 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.8.5 — bilan, couleurs, amis, places libres du salon
+
+Protocole **8**, API et base de données inchangées (backend 0.6.6).
+
+- **Bilan de fin de combat** (`ui/commun/bilan.gd`) : remplace l'ancien tableau. Fenêtre
+  dimensionnée de 1 à 5 joueurs par équipe, coupe dorée ou argentée (`trophee.gdshader`),
+  une icône colorée par statistique (dégâts infligés, soins, dégâts reçus, boucliers), têtes
+  de classe (`ui/portraits/`), bouton « Retour au salon ».
+- **Médaillon VS** : verre en cristal (`ui/commun/cristal.gdshader`).
+- **Couleurs** (Création) : « Aléatoire » et « Réinitialiser » deviennent des boutons-icônes
+  en haut du panneau, « Mes personnages » un chevron, « Enregistrer » au style de Jouer.
+- **Menu amis** : icônes au trait, survol des lignes (`ui/amis/survol.gd`), liste revue.
+- **Places libres du salon** : au survol, bordure blanche plus épaisse, « + » et texte en
+  blanc, infobulle « Inviter un ami » ; un clic ouvre le menu Amis sans quitter le salon (il
+  reste ouvert si on reclique). Sans compte (mode local), elles restent inertes.
+- Tests : `tests/ui_arena.tscn` (démo des écrans, Espace pour avancer en mode graphique) est
+  lancé par `tests/lancer_tests.sh` et vérifie aussi les places libres.
 
 ## Mise à jour 0.8.4 — nouveau logo
 

@@ -78,6 +78,30 @@ func _ready() -> void:
 	assert(vs != null and vs.format == "2 v 2")
 	await pause_demo()
 	assert(vs.get_child(0).size == vs.size)
+	# v0.8.5 : sans menu Amis (mode local), les places libres restent inertes.
+	var libres := interface.find_children("PlaceLibre*","Button",true,false)
+	assert(libres.size() == 6 and libres.all(func(b): return b.disabled))
+	# Avec le menu Amis : survol blanc, clic = menu Amis ouvert, on reste au salon.
+	amis_panneau = PanneauAmis.new(self)
+	add_child(amis_panneau)
+	afficher("Salon", true)
+	libres = interface.find_children("PlaceLibre*","Button",true,false)
+	var place: Button = libres[0]
+	assert(not place.disabled and place.tooltip_text == "Inviter un ami")
+	var survol: StyleBoxFlat = place.get_theme_stylebox("hover")
+	assert(survol.border_width_top == 2 and survol.border_color.v > 0.9)
+	place.mouse_entered.emit()
+	var etiquette_libre: Label = place.find_children("*","Label",true,false)[0]
+	assert(etiquette_libre.get_theme_color("font_color") == Color.WHITE)
+	place.mouse_exited.emit()
+	place.pressed.emit()
+	assert(amis_panneau.ouvert and onglet == "Salon")
+	place.pressed.emit()
+	assert(amis_panneau.ouvert)
+	await pause_demo()
+	amis_panneau.queue_free()
+	amis_panneau = null
+	print("PASS PLACES LIBRES")
 	for n in [2,4,10]:
 		var participants := []
 		var fiches := {}
