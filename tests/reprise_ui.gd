@@ -89,7 +89,10 @@ func _verifier_etats() -> void:
 	Api.actif = true
 	super._ready()
 	Api._passer(Api.Etat.CONNEXION)
-	var ok := texte_statut().contains("Connexion au compte")
+	# l'écran de connexion n'a plus de barre d'état ; la session
+	# reprise se voit sur le bouton « Se connecter ».
+	var ok := onglet == "Connexion" and interface.find_child("BarreEtat", true, false) == null \
+		and IndicateurChargement.en_cours(connexion_bouton)
 	Api.compte = {"username":"Demo","discriminator":1}
 	Api._passer(Api.Etat.CONNECTE)
 	personnages_recus.emit()

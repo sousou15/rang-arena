@@ -11,6 +11,34 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
 
+## Écran de connexion animé (version et protocole inchangés)
+
+L'ancien écran de connexion (panneau central, théâtre, en-tête, barre d'état, textes sur
+l'API) est remplacé, dans le jeu même, par la maquette A :
+
+- Le Lieur respire en boucle (`ui/connexion/attente.ogv`, 6 s, sans son) ; logo et champs
+  flottent à droite sur une ombre progressive. Champs « Adresse e-mail » et « Mot de passe »
+  (œil pour afficher ou masquer), « Rester connecté », bouton « Se connecter », liens
+  « Mot de passe oublié ? » et « Créer un compte ».
+- En haut à droite : son (coupe / rétablit, réglage `muet` des Paramètres), pause des
+  animations, fermer (confirmation « Quitter Rang Arena ? »). La pause arrête tout décodage
+  vidéo : aucun lecteur n'est créé, même pour la cinématique ; le choix est gardé
+  (`animations_connexion` dans `user://options.cfg`).
+- Après une connexion réussie à la main : le formulaire s'efface (0,5 s), la cinématique du
+  jugement (`jugement.ogv`, 5,1 s, avec son ; la musique s'efface pendant le film) se joue
+  pendant le chargement des personnages, puis une lueur chaude laisse place à l'accueil par
+  un court fondu. Échap passe le film. Si les personnages arrivent après le film, une petite
+  mention « Chargement… » reste sur la dernière image ; le film n'est jamais attendu plus de
+  sa durée + 3 s. Une session reprise (« Rester connecté ») ouvre l'accueil directement,
+  sans film ; une partie à reprendre, un salon ou un combat restent prioritaires.
+- Une erreur reste sur le formulaire, sous le champ concerné, sans cinématique.
+- « Mot de passe oublié ? » envoie l'adresse saisie à `POST /api/v1/auth/forgot-password`
+  et affiche un message générique. « Créer un compte » affiche « pas encore disponible » :
+  le formulaire d'inscription (pseudo, mot de passe) n'est pas encore dessiné.
+- Réglages du serveur et de l'API depuis cet écran : touche **F10**.
+- Médias : `ui/connexion/lieur.png`, `attente.ogv`, `jugement.ogv` (Theora/Vorbis).
+- Nouveau test : `tests/connexion_test.tscn` (dans `lancer_tests.sh`).
+
 ## Mise à jour 0.8.6 — infobulles des sorts à la création
 
 - Création de personnage et « Couleurs de … » : chaque ligne des sorts de classe se survole

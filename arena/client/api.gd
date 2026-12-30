@@ -71,6 +71,12 @@ func connexion(email: String, mot_de_passe: String, souvenir: bool) -> String:
 	return "" if await _charger_compte() else "Connexion impossible."
 
 
+## Mot de passe oublié : POST /auth/forgot-password. L'API répond
+## toujours 202 avec le même message, que le compte existe ou non.
+func mot_de_passe_oublie(email: String) -> Dictionary:
+	return await _http(HTTPClient.METHOD_POST, "/auth/forgot-password", {"email": email.strip_edges()}, "")
+
+
 ## Reprise de la session enregistrée (« Se souvenir de moi »).
 func reprendre() -> void:
 	_passer(Etat.CONNEXION)

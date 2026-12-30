@@ -84,6 +84,11 @@ XDG_DATA_HOME="$TMP/donnees_ui_arena" timeout 300 "$GODOT" --headless --path . r
 code=$?
 grep -q "UI ARENA : OK" "$TMP/ui_arena.log" && [ $code -eq 0 ]; resultat "ui_arena" $?
 
+echo "== Écran de connexion animé =="
+XDG_DATA_HOME="$TMP/donnees_connexion" timeout 120 "$GODOT" --headless --path . res://tests/connexion_test.tscn -- --sans-compte > "$TMP/connexion.log" 2>&1
+code=$?
+grep -q "CONNEXION : OK" "$TMP/connexion.log" && [ $code -eq 0 ]; resultat "connexion_test" $?
+
 echo "== ENet : duel joueur contre joueur (existant)"
 D="$TMP/duel"; mkdir -p "$D"
 serveur "$D/serveur.log"

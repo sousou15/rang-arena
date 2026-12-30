@@ -152,6 +152,15 @@ func afficher(nom: String,force := false) -> void:
 	interface = Control.new()
 	add_child(interface)
 	interface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if nom == "Connexion":
+		# Écran de connexion animé : plein écran, sans fond de théâtre,
+		# sans en-tête ni barre d'état.
+		touche=-1
+		brouillon={}
+		Preferences.volume(Preferences.options)
+		Preferences.contexte("menu")
+		connexion_page()
+		return
 	var bg := TextureRect.new()
 	bg.texture = preload("res://assets/theatre.png")
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -2597,6 +2606,17 @@ func appliquer_options():
 func _input(e):
 	if Reseau.serveur or not e is InputEventKey or not e.pressed or e.echo or is_instance_valid(combat):
 		return
+	if is_instance_valid(ecran_connexion) and ecran_connexion.en_cinematique:
+		# Pendant la cinématique : Échap la passe (une fois), rien d'autre.
+		if e.keycode == KEY_ESCAPE:
+			ecran_connexion.passer()
+		get_viewport().set_input_as_handled()
+		return
+	if onglet == "Connexion" and e.keycode == KEY_F10 and not is_instance_valid(fenetre_ouverte):
+		# Accès discret aux réglages (adresse de l'API et du serveur de jeu).
+		ouvrir_parametres()
+		get_viewport().set_input_as_handled()
+		return
 	if touche>=0:
 		var autre:int=brouillon.touches.find(e.keycode)
 		if autre>=0:
@@ -2657,6 +2677,11 @@ func _compte_change() -> void:
 	var revision := _revision_compte
 	_statut("")
 	if Api.connecte():
+		# Film seulement après une connexion manuelle, depuis l'écran de connexion.
+		var avec_film := _cinematique_armee and onglet == "Connexion" and is_instance_valid(ecran_connexion) \
+			and not Reseau.partie_a_reprendre
+		_cinematique_armee = false
+		var suivi := {"fini": not avec_film, "charge": false}
 		if Reseau.partie_a_reprendre:
 			ouvrir_chargement("Reprise de la partie…")
 			_attente_reprise = true
@@ -2672,7 +2697,10 @@ func _compte_change() -> void:
 		else:
 			# Connexion permanente au serveur de jeu : amis, présence, invitations.
 			Reseau.connecter_lobby(adresse,port)
-			ouvrir_chargement("Chargement des personnages…")
+			if avec_film:
+				_derouler_cinematique(revision,suivi)
+			else:
+				ouvrir_chargement("Chargement des personnages…")
 		if Reseau.connecte() and Reseau.serveur_comptes:
 			# Compte revenu sans que la connexion au serveur de jeu ait été coupée
 			# (dans un salon ou en combat) : la présence des amis a été vidée,
@@ -2681,15 +2709,31 @@ func _compte_change() -> void:
 		if amis_panneau:
 			amis_panneau.rafraichir()
 		await charger_personnages()
+		suivi.charge = true
 		if not _attente_reprise:
 			fermer_chargement()
 		# Une réponse HTTP peut arriver après le salon ou la scène de combat.
 		if revision != _revision_compte or is_instance_valid(combat) or not salon.is_empty():
+			if avec_film:
+				_annuler_cinematique()
 			return
+		if not suivi.fini:
+			# Film encore en cours : l'accueil attend sa fin (ou Échap).
+			while not suivi.fini:
+				await get_tree().process_frame
+			if revision != _revision_compte or is_instance_valid(combat) or not salon.is_empty():
+				_annuler_cinematique()
+				return
 		if onglet == "Connexion":
-			afficher("Accueil",true)
+			_vers_accueil(avec_film)
 		else:
 			_actualiser_statut()
+	elif Api.etat == Api.Etat.CONNEXION:
+		# Session reprise (« Rester connecté ») : l'écran de connexion n'a plus de
+		# barre d'état, le bouton montre que le compte se connecte.
+		if onglet == "Connexion" and is_instance_valid(connexion_bouton) \
+				and not IndicateurChargement.en_cours(connexion_bouton):
+			IndicateurChargement.demarrer(connexion_bouton,"Connexion…")
 	elif Api.etat == Api.Etat.HORS_LIGNE:
 		profils.clear()
 		accueil_donnees = {}
@@ -2701,6 +2745,78 @@ func _compte_change() -> void:
 			_attente_reprise = false
 			fermer_chargement()
 			afficher("Connexion",true)
+
+## Cinématique du Lieur : le formulaire s'efface (0,5 s), le film
+## part depuis la boucle, une lueur chaude couvre le rayon doré final. Les
+## personnages se chargent pendant ce temps ; si le film finit avant, une
+## petite mention « Chargement… » reste à l'écran. Jamais plus de la durée du
+## film + 3 s ; Échap le passe ; annulé si le compte ou la page changent.
+func _derouler_cinematique(revision: int, suivi: Dictionary) -> void:
+	var e := ecran_connexion
+	var avec_film := e.commencer_cinematique()
+	var depart := Time.get_ticks_msec()
+	var interrompu := func() -> bool:
+		return revision != _revision_compte or not is_instance_valid(e) or onglet != "Connexion" \
+			or is_instance_valid(combat) or not salon.is_empty()
+	# Le film démarre pendant le fondu du formulaire.
+	while Time.get_ticks_msec() - depart < (200 if avec_film else int(EcranConnexion.DUREE_FONDU * 1000)):
+		await get_tree().process_frame
+		if interrompu.call():
+			suivi.fini = true
+			return
+	if avec_film:
+		e.lancer_film()
+		_baisser_musique()
+		var duree: float = e.film.get_stream_length() if is_instance_valid(e.film) else 0.0
+		var limite := Time.get_ticks_msec() + int(((duree if duree > 0.0 else 5.1) + 3.0) * 1000)
+		await get_tree().process_frame
+		while not interrompu.call() and e.film_en_cours() and not e.passe and Time.get_ticks_msec() < limite:
+			if e.fin_proche(0.38):
+				e.lueur(0.27)
+			await get_tree().process_frame
+		if interrompu.call():
+			suivi.fini = true
+			return
+		e.lueur(0.12 if e.passe else 0.2)
+		await get_tree().create_timer(0.2).timeout
+	if is_instance_valid(e) and not suivi.charge and not interrompu.call():
+		e.montrer_attente()
+	suivi.fini = true
+
+## Le son du film passe devant la musique et l'ambiance du menu.
+func _baisser_musique() -> void:
+	var t := create_tween().set_parallel()
+	for bus in ["Musique","Ambiances"]:
+		var i := AudioServer.get_bus_index(bus)
+		if i >= 0:
+			t.tween_method(func(db: float): AudioServer.set_bus_volume_db(i,db),
+				AudioServer.get_bus_volume_db(i),-40.0,0.4)
+
+func _annuler_cinematique() -> void:
+	if is_instance_valid(ecran_connexion):
+		ecran_connexion.liberer()
+	Preferences.volume(Preferences.options)
+
+## Fondu bref de la dernière image (lueur du film ou image fixe) vers
+## l'accueil réel, sans écran noir.
+func _vers_accueil(avec_transition: bool) -> void:
+	var calque: TextureRect = null
+	if avec_transition and DisplayServer.get_name() != "headless":
+		var image := get_viewport().get_texture().get_image()
+		if image and not image.is_empty():
+			calque = TextureRect.new()
+			calque.name = "FonduConnexion"
+			calque.texture = ImageTexture.create_from_image(image)
+			calque.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			calque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_annuler_cinematique()
+	afficher("Accueil",true)
+	if calque:
+		add_child(calque)
+		calque.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var t := calque.create_tween()
+		t.tween_property(calque,"modulate:a",0.0,0.45)
+		t.tween_callback(calque.queue_free)
 
 func charger_personnages() -> void:
 	var revision := _revision_compte
@@ -2871,28 +2987,50 @@ func _valider_confirmation(suite: Callable,attente: String) -> void:
 		fermer_fenetre()
 
 ## Écran de connexion provisoire : le lanceur le remplacera.
+## Écran de connexion animé (maquette A). Toute la logique reste ici :
+## validation, API, session (« Rester connecté »), cinématique au succès.
+var ecran_connexion: EcranConnexion
+## Armée par une soumission manuelle valide ; consommée au succès confirmé
+## (une session reprise ou un jeton renouvelé ne lancent jamais le film).
+var _cinematique_armee := false
+var _oubli_en_cours := false
+
 func connexion_page() -> void:
-	plaque(560,170,800,760,true)
-	titre("Connexion",600,215,720,90,62,OR)
-	titre("Compte Rang Arena",600,300,720,45,28)
-	email_edit = entree(interface,"Adresse email",email_edit.text if is_instance_valid(email_edit) else "",640)
-	placer(email_edit,640,370,640,72)
-	mdp_edit = entree(interface,"Mot de passe","",640)
-	mdp_edit.secret = true
-	placer(mdp_edit,640,476,640,72)
-	var case := CheckBox.new()
-	case.text = "  Se souvenir de moi"
-	case.button_pressed = souvenir
-	case.toggled.connect(func(v): souvenir = v)
-	interface.add_child(case)
-	placer(case,640,592,640,56)
-	mdp_edit.text_submitted.connect(func(_t): valider_connexion())
+	ecran_connexion = EcranConnexion.new()
+	ecran_connexion.name = "EcranConnexion"
+	interface.add_child(ecran_connexion)
+	ecran_connexion.construire(email_edit.text if is_instance_valid(email_edit) else "",souvenir)
+	email_edit = ecran_connexion.email_edit
+	mdp_edit = ecran_connexion.mdp_edit
+	connexion_bouton = ecran_connexion.bouton
 	email_edit.text_submitted.connect(func(_t): mdp_edit.grab_focus())
-	connexion_bouton = action("Se connecter",valider_connexion,640,664,640,96,true)
+	mdp_edit.text_submitted.connect(func(_t): valider_connexion())
+	connexion_bouton.pressed.connect(valider_connexion)
+	ecran_connexion.souvenir_change.connect(func(v): souvenir = v)
+	ecran_connexion.quitter.connect(confirmer_quitter)
+	ecran_connexion.mot_de_passe_oublie.connect(_mot_de_passe_oublie)
+	ecran_connexion.creer_compte.connect(func():
+		notifier("La création de compte n’est pas encore disponible dans le jeu.",Notifications.Genre.INFO))
 	if Api.etat == Api.Etat.CONNEXION:
 		IndicateurChargement.demarrer(connexion_bouton,"Connexion…")
-	titre("Pas encore de compte ? Crée-le dans l’API : %s/docs" % Api.url,580,786,760,44,21,OR)
-	titre("Adresse de l’API modifiable dans Paramètres › Général.",580,828,760,40,21)
+
+## « Mot de passe oublié ? » : envoie l'adresse saisie à l'API, qui répond
+## toujours de la même façon (elle ne dit pas si le compte existe).
+func _mot_de_passe_oublie() -> void:
+	if _oubli_en_cours or not is_instance_valid(email_edit):
+		return
+	var email := email_edit.text.strip_edges()
+	if email.is_empty() or not "@" in email or email.ends_with("@"):
+		ErreurChamp.afficher(email_edit,"Entre ton adresse email pour recevoir le lien.")
+		email_edit.grab_focus()
+		return
+	_oubli_en_cours = true
+	var r: Dictionary = await Api.mot_de_passe_oublie(email)
+	_oubli_en_cours = false
+	if r.ok:
+		notifier("Si un compte vérifié existe pour cette adresse, un email de réinitialisation vient d’être envoyé.",Notifications.Genre.SUCCES)
+	else:
+		notifier(Api.message(r),Notifications.Genre.ERREUR)
 
 func valider_connexion() -> void:
 	if Api.etat == Api.Etat.CONNEXION or IndicateurChargement.en_cours(connexion_bouton):
@@ -2911,11 +3049,11 @@ func valider_connexion() -> void:
 	if erreur_saisie:
 		return
 	IndicateurChargement.demarrer(connexion_bouton,"Connexion…")
-	ouvrir_chargement("Connexion au compte…")
+	_cinematique_armee = true
 	var erreur: String = await Api.connexion(email,mdp_edit.text,souvenir)
 	if not erreur:
 		return
-	fermer_chargement()
+	_cinematique_armee = false
 	if onglet != "Connexion":
 		notifier(erreur,Notifications.Genre.ERREUR)
 		return

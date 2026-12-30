@@ -15,6 +15,12 @@ const OR_FONCE := Color("c98a3a")
 
 ## Petit triangle « lecture » avant le texte (JOUER).
 var triangle := false
+## Triangle après le texte au lieu d'avant (écran de connexion).
+var triangle_a_droite := false
+## Dégradé du fond, modifiable pour un seul bouton (écran de connexion).
+var haut := HAUT
+var milieu := MILIEU
+var bas := BAS
 var taille_texte := 26
 ## Espace ajouté entre les lettres, en pixels.
 var espacement := 3.0
@@ -76,7 +82,7 @@ func _draw() -> void:
 		var couleurs := PackedColorArray()
 		for p in interieur:
 			var k := p.y / size.y
-			var c := HAUT.lerp(MILIEU, k * 2.0) if k < 0.5 else MILIEU.lerp(BAS, (k - 0.5) * 2.0)
+			var c := haut.lerp(milieu, k * 2.0) if k < 0.5 else milieu.lerp(bas, (k - 0.5) * 2.0)
 			couleurs.append(Color(c.r * eclat, c.g * eclat, c.b * eclat))
 		draw_polygon(interieur, couleurs)
 		if _reflet > -0.4 and _reflet < 1.4:
@@ -102,13 +108,17 @@ func _dessiner_texte(couleur: Color, ombre: bool) -> void:
 	var largeur_triangle := 30.0 if triangle else 0.0
 	var x := (size.x - largeur - largeur_triangle) / 2.0
 	var y := (size.y + police.get_ascent(t) - police.get_descent(t)) / 2.0
-	if triangle:
-		var cy := size.y / 2.0
+	var cy := size.y / 2.0
+	if triangle and not triangle_a_droite:
 		draw_colored_polygon(PackedVector2Array([
 			Vector2(x, cy - 10), Vector2(x + 18, cy), Vector2(x, cy + 10)]), couleur)
-	x += largeur_triangle
+		x += largeur_triangle
 	for i in text.length():
 		if ombre:
 			draw_char(police, Vector2(x, y + 2), text[i], t, Color(0, 0, 0, 0.3))
 		draw_char(police, Vector2(x, y), text[i], t, couleur)
 		x += police.get_string_size(text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, t).x + espacement
+	if triangle and triangle_a_droite:
+		x += 12.0 - espacement
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x, cy - 10), Vector2(x + 18, cy), Vector2(x, cy + 10)]), couleur)

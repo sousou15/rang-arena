@@ -6,7 +6,8 @@ extends Control
 ## coeur, globe, roue (cercle chromatique), coche, plus, chevron_g, chevron_d,
 ## stats, historique, epee, croix_soin, bouclier ; caractéristiques (v0.6.7) :
 ## vitalite, pa, pm, portee, intensite, critique, amplification, resistances,
-## emprise, entrave, tenacite, concentration.
+## emprise, entrave, tenacite, concentration ; écran de connexion :
+## enveloppe, cadenas, oeil, oeil_barre, son, son_coupe, pause, lecture, croix.
 
 var forme := "corbeille"
 var couleur := Color("f0b85a")
@@ -152,6 +153,41 @@ func _draw() -> void:
 		"bouclier":
 			_ligne([Vector2(12, 3), Vector2(20, 6), Vector2(19, 13), Vector2(12, 21), Vector2(5, 13),
 				Vector2(4, 6)], k, true)
+		"enveloppe":
+			_ligne([Vector2(2, 5), Vector2(22, 5), Vector2(22, 19), Vector2(2, 19)], k, true)
+			_ligne([Vector2(2.5, 5.5), Vector2(12, 13), Vector2(21.5, 5.5)], k)
+		"cadenas":
+			_ligne([Vector2(4, 10), Vector2(20, 10), Vector2(20, 21), Vector2(4, 21)], k, true)
+			draw_arc(Vector2(12, 10) * k, 5 * k, PI, TAU, 16, couleur, epaisseur, true)
+			_ligne([Vector2(12, 14.5), Vector2(12, 17.5)], k)
+		"oeil", "oeil_barre":
+			var paupiere := PackedVector2Array()
+			for i in 17:
+				var t := PI * i / 16.0
+				paupiere.append((Vector2(12, 12) + Vector2(-cos(t) * 10, -sin(t) * 6.5)) * k)
+			for i in 17:
+				var t := PI * i / 16.0
+				paupiere.append((Vector2(12, 12) + Vector2(cos(t) * 10, sin(t) * 6.5)) * k)
+			draw_polyline(paupiere, couleur, epaisseur, true)
+			draw_arc(Vector2(12, 12) * k, 3 * k, 0, TAU, 20, couleur, epaisseur, true)
+			if forme == "oeil_barre":
+				_ligne([Vector2(4, 20), Vector2(20, 4)], k)
+		"son", "son_coupe":
+			_ligne([Vector2(2, 9), Vector2(6, 9), Vector2(12, 4), Vector2(12, 20), Vector2(6, 15), Vector2(2, 15)], k, true)
+			if forme == "son":
+				draw_arc(Vector2(13, 12) * k, 4.5 * k, -PI / 3, PI / 3, 12, couleur, epaisseur, true)
+				draw_arc(Vector2(13, 12) * k, 8.5 * k, -PI / 3, PI / 3, 16, couleur, epaisseur, true)
+			else:
+				_ligne([Vector2(16, 9), Vector2(22, 15)], k)
+				_ligne([Vector2(16, 15), Vector2(22, 9)], k)
+		"pause":
+			_ligne([Vector2(7, 4), Vector2(10, 4), Vector2(10, 20), Vector2(7, 20)], k, true)
+			_ligne([Vector2(14, 4), Vector2(17, 4), Vector2(17, 20), Vector2(14, 20)], k, true)
+		"lecture":
+			_ligne([Vector2(6, 4), Vector2(20, 12), Vector2(6, 20)], k, true)
+		"croix":
+			_ligne([Vector2(5, 5), Vector2(19, 19)], k)
+			_ligne([Vector2(5, 19), Vector2(19, 5)], k)
 		"vitalite":
 			var c := PackedVector2Array()
 			for i in 33:

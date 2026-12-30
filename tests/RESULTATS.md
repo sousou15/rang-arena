@@ -1,5 +1,22 @@
 # Vérifications du prototype
 
+## Écran de connexion animé (sur 0.8.6) — Ubuntu, Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `connexion_test.tscn` (nouveau, dans `lancer_tests.sh`) | ni théâtre, ni en-tête, ni barre d'état ; boucle d'attente ; icônes ≥ 48 px et infobulles ; pause = aucun lecteur vidéo, choix enregistré dans `options.cfg` ; son ; œil ; « Rester connecté » ; Entrée email → mot de passe ; mot de passe oublié sans email ; « Créer un compte » ; F10 ; cinématique simulée (fondu, film, boucle libérée, Échap sans menu, un seul accueil, lecteurs libérés) ; animations coupées ; média absent ; compte changé pendant le film | 32 PASS, CONNEXION : OK |
+| `interactions_test` avec API (`e2e_comptes.sh`) | champs vides, email mal formé, mauvais mot de passe sans cinématique ; succès : indicateur sur le bouton sans écran de chargement, double clic sans second envoi, cinématique puis accueil, lecteurs libérés | OK |
+| `reprise_ui.sh` | état « connexion » lu sur le bouton (plus de barre d'état sur cet écran) ; reprise combat / placement / salon | 7 PASS |
+| `lancer_tests.sh` | + bloc « Écran de connexion animé » | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` | inchangé hors connexion | TOUS LES TESTS : OK |
+| Mot de passe oublié | `Api.mot_de_passe_oublie` contre l'API réelle | 202 |
+| `lancer_client.ps1` | les vidéos `.ogv` ne sont plus exigées avec un `.import` (Godot les lit sans import, `.uid` seul) | corrigé après essai sous Windows |
+
+Captures sous Xvfb : écran en 1920×1080 (comparé à `A_VALIDEE.png`), 1280×720 et 1024×576,
+erreurs sous les champs, fondu du formulaire, film du jugement, lueur finale, fondu vers
+l'accueil.
+
+
 ## 0.8.6 — infobulles des sorts à la création
 
 | Bloc | Contenu | Résultat |

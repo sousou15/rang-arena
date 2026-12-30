@@ -47,7 +47,8 @@ function Get-RangState {
     foreach ($file in (Get-RangInventory $PSScriptRoot)) {
         $path = $file.FullName
         $index.Add("$path|$($file.Length)|$($file.LastWriteTimeUtc.Ticks)")
-        if ($file.Extension -in @('.png','.webp','.svg','.jpg','.jpeg','.ttf','.otf','.wav','.ogg','.mp3','.glb','.gltf','.fbx','.obj','.bmp','.tga','.exr','.hdr','.woff','.woff2','.dds','.ktx','.ogv','.blend')) {
+        # Les videos .ogv ne passent pas par l'import : Godot les lit directement (.uid seul).
+        if ($file.Extension -in @('.png','.webp','.svg','.jpg','.jpeg','.ttf','.otf','.wav','.ogg','.mp3','.glb','.gltf','.fbx','.obj','.bmp','.tga','.exr','.hdr','.woff','.woff2','.dds','.ktx','.blend')) {
             if (-not [IO.File]::Exists("$path.import")) { $missing.Add("$path.import") }
         }
         if ($file.Extension -ne '.import') { continue }
