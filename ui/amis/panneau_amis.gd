@@ -14,10 +14,13 @@ signal amis_changes
 const OR := Color("#eac18a")
 const TEXTE := Color("#f7e4d7")
 const CUIVRE := Color("#a56b43")
-const FOND := Color("#251a30")
-const VERT := Color("#7ddc5c")
-const GRIS := Color("#8d8296")
-const POLICE := preload("res://ui/rang/LiberationSerif-Bold.ttf")
+const FOND := Color("#170d1d")
+const VERT := Color("#41eb79")
+const GRIS := Color("#bdaec4")
+const CORAIL := Color("ff796d")
+const SURVOL := preload("res://ui/amis/survol.gd")
+const PORTRAITS := preload("res://ui/portraits/portraits.gd")
+var replie := {}
 const LIBELLES := {"en_ligne": "En ligne", "en_salon": "En salon", "en_combat": "En combat",
 	"hors_ligne": "Hors ligne"}
 
@@ -49,7 +52,7 @@ func _ready() -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = FOND
 	style.border_color = CUIVRE
-	style.set_border_width_all(3)
+	style.set_border_width_all(2)
 	style.set_corner_radius_all(14)
 	style.shadow_color = Color(0, 0, 0, 0.5)
 	style.shadow_size = 14
@@ -139,7 +142,7 @@ func reconstruire() -> void:
 
 
 func _entete() -> void:
-	_libelle("Amis", 26, 14, 200, 64, 46, OR, HORIZONTAL_ALIGNMENT_LEFT)
+	_libelle("Amis", 26, 14, 200, 64, 40, TEXTE, HORIZONTAL_ALIGNMENT_LEFT)
 	var ajout := _bouton_icone(IconeAmis.Forme.AJOUT, 300, 18, "Ajouter un ami")
 	ajout.pressed.connect(func(): _aller("liste" if vue == "ajout" else "ajout"))
 	var cloche := _bouton_icone(IconeAmis.Forme.CLOCHE, 372, 18, "Demandes d’amis")
@@ -188,22 +191,51 @@ func _vue_liste() -> void:
 	var en_ligne := amis.filter(func(a): return presence(a.account_id) != "hors_ligne")
 	var hors_ligne := amis.filter(func(a): return presence(a.account_id) == "hors_ligne")
 	if not serveur:
-		_section(liste, "Statut indisponible")
-		for a in amis:
-			_ligne(liste, a, "", false)
+		_groupe(liste, "Statut indisponible", amis, GRIS, false)
 		return
-	_section(liste, "En ligne  •  %d" % en_ligne.size())
-	for a in en_ligne:
-		_ligne(liste, a, presence(a.account_id), true)
-	_section(liste, "Hors ligne  •  %d" % hors_ligne.size())
-	for a in hors_ligne:
-		_ligne(liste, a, "hors_ligne", true)
+	_groupe(liste, "En ligne", en_ligne, VERT, true)
+	_groupe(liste, "Hors ligne", hors_ligne, CORAIL, true)
 
 
-func _section(parent: Control, texte: String) -> void:
-	var l := _libelle("—   %s   —" % texte, 0, 0, 482, 44, 26, OR)
-	l.reparent(parent, false)
-	l.custom_minimum_size = Vector2(482, 44)
+func _voyant(parent: Control, teinte: Color, pos: Vector2) -> void:
+	var lampe := Panel.new()
+	lampe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleModerne.boite(teinte, FOND, 10, 2)
+	style.shadow_color = Color(teinte, 0.42)
+	style.shadow_size = 7
+	lampe.add_theme_stylebox_override("panel", style)
+	parent.add_child(lampe)
+	lampe.position = pos
+	lampe.size = Vector2(20,20)
+
+
+func _groupe(parent: Control, titre: String, membres: Array, couleur: Color, serveur: bool) -> void:
+	var b := Button.new()
+	b.flat = true
+	b.custom_minimum_size = Vector2(482,52)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.tooltip_text = titre
+	parent.add_child(b)
+	_voyant(b, couleur, Vector2(12,16))
+	var l := StyleModerne.libelle(b, titre, 44,0,320,52,24,TEXTE,true)
+	var largeur := l.get_theme_font("font").get_string_size(titre, HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+	StyleModerne.pastille(b, str(membres.size()), 56+largeur,9,Color("41263b"),Color.TRANSPARENT,TEXTE,18)
+	var fleche := IconeVectorielle.creer("chevron_d", OR, Vector2(26,26), 3)
+	fleche.pivot_offset = Vector2(13,13)
+	fleche.position = Vector2(438,13)
+	b.add_child(fleche)
+	var groupe := VBoxContainer.new()
+	groupe.add_theme_constant_override("separation", 6)
+	parent.add_child(groupe)
+	for a in membres:
+		_ligne(groupe, a, presence(a.account_id) if serveur else "", serveur)
+	groupe.visible = not replie.get(titre,false) and not membres.is_empty()
+	fleche.rotation = PI/2 if groupe.visible else 0.0
+	b.disabled = membres.is_empty()
+	b.pressed.connect(func():
+		groupe.visible = not groupe.visible
+		replie[titre] = not groupe.visible
+		fleche.rotation = PI/2 if groupe.visible else 0.0)
 
 
 func _ligne(parent: Control, ami: Dictionary, etat: String, serveur: bool) -> void:
@@ -212,11 +244,12 @@ func _ligne(parent: Control, ami: Dictionary, etat: String, serveur: bool) -> vo
 	ligne.custom_minimum_size = Vector2(482, 84)
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color("#2f2138") if etat != "hors_ligne" else Color("#241a2b")
-	s.border_color = Color(CUIVRE, 0.6)
+	s.border_color = Color(CUIVRE, 0.23)
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(10)
 	ligne.add_theme_stylebox_override("panel", s)
 	parent.add_child(ligne)
+	SURVOL.new().installer(ligne, true)
 	var classe := CatalogueArena.classe(str(ami.get("class_id", ""))) if ami.get("class_id") else null
 	var cadre_portrait := Panel.new()
 	var sp := StyleBoxFlat.new()
@@ -227,30 +260,30 @@ func _ligne(parent: Control, ami: Dictionary, etat: String, serveur: bool) -> vo
 	cadre_portrait.add_theme_stylebox_override("panel", sp)
 	cadre_portrait.position = Vector2(10, 9)
 	cadre_portrait.size = Vector2(66, 66)
+	cadre_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cadre_portrait.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	ligne.add_child(cadre_portrait)
 	if classe != null and classe.portrait != null:
 		var img := TextureRect.new()
-		img.texture = classe.portrait
+		img.texture = PORTRAITS.pour(str(ami.class_id), classe.portrait)
+		img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		img.position = Vector2(3, 3)
 		img.size = Vector2(60, 60)
-		img.modulate = Color.WHITE if etat != "hors_ligne" else Color(0.6, 0.55, 0.62)
+		img.modulate = Color.WHITE if etat != "hors_ligne" else Color(0.82, 0.78, 0.84)
 		cadre_portrait.add_child(img)
 	else:
 		var silhouette := IconeAmis.creer(IconeAmis.Forme.PERSONNE, GRIS, Vector2(50, 50))
 		silhouette.position = Vector2(8, 8)
 		cadre_portrait.add_child(silhouette)
-	var nom := _libelle(str(ami.display_name), 90, 6, 230, 40, 27, TEXTE if etat != "hors_ligne" else GRIS,
+	var nom := _libelle(str(ami.display_name), 90, 6 if etat else 22, 214 if etat == "en_ligne" else 330, 40, 23, TEXTE if etat != "hors_ligne" else GRIS,
 		HORIZONTAL_ALIGNMENT_LEFT)
 	nom.reparent(ligne, false)
 	if etat:
-		var forme := IconeAmis.Forme.EPEES if etat == "en_combat" else IconeAmis.Forme.POINT
-		var icone := IconeAmis.creer(forme, VERT if etat != "hors_ligne" else GRIS, Vector2(20, 20))
-		icone.position = Vector2(92, 49)
-		ligne.add_child(icone)
-		var statut := _libelle(LIBELLES.get(etat, etat), 118, 42, 200, 34, 21, TEXTE, HORIZONTAL_ALIGNMENT_LEFT)
+		_voyant(ligne, CORAIL if etat == "hors_ligne" else VERT, Vector2(55,54))
+		var statut := _libelle(LIBELLES.get(etat, etat), 90, 42, 212, 34, 19, GRIS, HORIZONTAL_ALIGNMENT_LEFT)
+		statut.add_theme_font_override("font", ThemeDB.fallback_font)
 		statut.reparent(ligne, false)
 		ligne.tooltip_text = LIBELLES.get(etat, etat)
 	if etat == "en_ligne" and serveur:
@@ -266,12 +299,16 @@ func _ligne(parent: Control, ami: Dictionary, etat: String, serveur: bool) -> vo
 		sb.set_corner_radius_all(10)
 		for mode in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(mode, sb)
+		StyleModerne.bouton(b,"principal")
+		b.add_theme_font_size_override("font_size", 20)
 		b.tooltip_text = "Inviter dans mon salon"
 		b.pressed.connect(func(): inviter.emit(compte))
 		ligne.add_child(b)
 	var plus := _bouton_icone(IconeAmis.Forme.POINTS, 428, 20, "Options")
 	plus.reparent(ligne, false)
-	plus.position = Vector2(428, 20)
+	plus.size = Vector2(50,44)
+	plus.position = Vector2(424, 20)
+	plus.get_child(-1).position = Vector2(7,4)
 	plus.pressed.connect(func(): _aller("retirer:" + compte))
 
 
@@ -440,7 +477,7 @@ func _libelle(texte: String, x: float, y: float, w: float, h: float, taille: int
 		couleur := TEXTE, aligne := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var l := Label.new()
 	l.text = texte
-	l.add_theme_font_override("font", POLICE)
+	l.add_theme_font_override("font", StyleModerne.police_grasse())
 	l.add_theme_font_size_override("font_size", taille)
 	l.add_theme_color_override("font_color", couleur)
 	l.add_theme_color_override("font_shadow_color", Color.BLACK)
@@ -462,8 +499,11 @@ func _bouton_icone(forme: IconeAmis.Forme, x: float, y: float, aide: String) -> 
 	b.size = Vector2(56, 56)
 	b.tooltip_text = aide
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var icone := IconeAmis.creer(forme, OR, Vector2(44, 44))
-	icone.position = Vector2(6, 6)
+	for mode in ["normal","hover","pressed","hover_pressed"]:
+		b.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
+	SURVOL.new().installer(b)
+	var icone := IconeAmis.creer(forme, OR, Vector2(36, 36))
+	icone.position = Vector2(10, 10)
 	b.add_child(icone)
 	_cadre.add_child(b)
 	return b

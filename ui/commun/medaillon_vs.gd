@@ -13,33 +13,26 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _ready() -> void:
+	var verre := ColorRect.new()
+	verre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	verre.show_behind_parent = true
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://ui/commun/cristal.gdshader")
+	verre.material = mat
+	add_child(verre)
+	verre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
 func _draw() -> void:
 	var centre := size / 2.0
 	var r := minf(size.x, size.y) / 2.0
-	for i in 6:
-		draw_circle(centre, r + 4 + i * 5, Color(0.94, 0.72, 0.35, 0.045))
-	var segments := 96
-	for i in segments:
-		var a0 := TAU * i / segments
-		var a1 := TAU * (i + 1) / segments
-		# Azur en haut à gauche, or au milieu, carmin en bas à droite.
-		var k := 0.5 + 0.5 * cos(a0 + PI * 0.75)
-		var c := StyleModerne.CARMIN.lerp(StyleModerne.OR, minf(1.0, k * 2.0)) if k < 0.5 \
-			else StyleModerne.OR.lerp(StyleModerne.VICTOIRE, (k - 0.5) * 2.0)
-		draw_colored_polygon(PackedVector2Array([centre,
-			centre + Vector2(cos(a0), sin(a0)) * r, centre + Vector2(cos(a1), sin(a1)) * r]), c)
-	var interieur := r - 4
-	var couches := 24
-	for i in couches:
-		var k := float(i) / couches
-		draw_circle(centre + Vector2(0, -interieur * 0.15 * k), interieur * (1.0 - k * 0.55),
-			Color("170919").lerp(Color("3a1530"), k))
 	var police := StyleModerne.police_grasse()
 	var vs := "VS"
 	var taille := int(r * 0.72)
 	var largeur := police.get_string_size(vs, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 	var base := Vector2(centre.x - largeur / 2.0, centre.y + taille * 0.18)
-	var penche := Transform2D(Vector2(1, 0), Vector2(-0.18, 1), Vector2(base.x + largeur * 0.1, base.y))
+	var penche := Transform2D(Vector2(1, 0), Vector2(-0.18, 1), Vector2(base.x + largeur * 0.035, base.y))
 	draw_set_transform_matrix(penche)
 	draw_string(police, Vector2(0, 3), vs, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, Color("7a4316"))
 	draw_string(police, Vector2.ZERO, vs, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, Color("ffe1a6"))

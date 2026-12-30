@@ -36,6 +36,16 @@ func _ligne(points: Array, k: float, fermer := false) -> void:
 func _draw() -> void:
 	var k := minf(size.x, size.y) / 24.0
 	match forme:
+		"de":
+			var face := PackedVector2Array()
+			for v in [Vector2(12,1),Vector2(23,12),Vector2(12,23),Vector2(1,12)]:
+				face.append(v*k)
+			draw_colored_polygon(face, couleur)
+			for v in [Vector2.ZERO, Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				draw_circle((Vector2(12,12) + v*5)*k, 1.45*k, Color("29132c"), true, -1, true)
+		"restaurer":
+			draw_arc(Vector2(12,12)*k, 8*k, -2.52, 2.39, 44, couleur, epaisseur, true)
+			_ligne([Vector2(5,2),Vector2(5,8),Vector2(11,8)], k)
 		"corbeille":
 			_ligne([Vector2(4, 7), Vector2(20, 7)], k)
 			_ligne([Vector2(9, 7), Vector2(9, 4.5), Vector2(15, 4.5), Vector2(15, 7)], k)
@@ -135,6 +145,10 @@ func _draw() -> void:
 					Vector2(3, 9), Vector2(9, 9)]:
 				croix.append(v * k)
 			draw_colored_polygon(croix, couleur)
+		"brise":
+			_ligne([Vector2(13,3),Vector2(10,11),Vector2(14,13),Vector2(12,21)],k)
+			_ligne([Vector2(12, 3), Vector2(20, 6), Vector2(19, 13), Vector2(12, 21), Vector2(5, 13),
+				Vector2(4, 6)], k, true)
 		"bouclier":
 			_ligne([Vector2(12, 3), Vector2(20, 6), Vector2(19, 13), Vector2(12, 21), Vector2(5, 13),
 				Vector2(4, 6)], k, true)

@@ -3775,8 +3775,8 @@ func creation_page() -> void:
 	var c := CatalogueArena.classe(creation.classe)
 	var nouveau: bool = creation.mode == "nouveau"
 	if not profils.is_empty():
-		bouton_moderne("‹   Mes personnages",afficher.bind("Personnages"),40,108,280,54)
-	etiquette("Création de personnage" if nouveau else "Couleurs de %s" % creation.nom,340,108,900,54,30)
+		_outil_couleur("chevron_g", "Mes personnages", afficher.bind("Personnages"), 40, 108)
+	etiquette("Création de personnage" if nouveau else "Couleurs de %s" % creation.nom,110 if not profils.is_empty() else 40,108,830,54,30)
 
 	creation_scene = ScenePersonnage.new()
 	interface.add_child(creation_scene)
@@ -3789,14 +3789,27 @@ func creation_page() -> void:
 	if nouveau:
 		_tetes_de_classe()
 
+func _outil_couleur(icone: String, aide: String, action: Callable, x: int, y: int) -> void:
+	var b := Button.new()
+	b.name = aide
+	StyleModerne.bouton_icone(b, aide)
+	interface.add_child(b)
+	placer(b,x,y,48,48)
+	var dessin := IconeVectorielle.creer(icone, StyleModerne.OR, Vector2(30,30), 3)
+	b.add_child(dessin)
+	dessin.position = Vector2(9,9)
+	b.pressed.connect(action)
+
 func _panneau_couleurs() -> void:
-	panneau_moderne(40,176,440,790)
-	etiquette("COULEURS",64,190,300,32,16,Color("b9a6b6"))
+	panneau_moderne(40,176,440,708)
+	StyleModerne.libelle(interface,"COULEURS",62,190,230,48,22,StyleModerne.TEXTE,true)
+	_outil_couleur("de", "Couleur aléatoire", _couleur_aleatoire, 348, 190)
+	_outil_couleur("restaurer", "Réinitialiser la couleur", _reinitialiser_couleur, 410, 190)
 	creation_zones.clear()
 	for i in COULEURS.size():
 		var b := Button.new()
 		interface.add_child(b)
-		placer(b,62,228+i*58,396,52)
+		placer(b,62,254+i*58,396,52)
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.pressed.connect(_choisir_zone.bind(i))
 		var pastille := ColorRect.new()
@@ -3833,10 +3846,8 @@ func _panneau_couleurs() -> void:
 	creation_picker.add_theme_constant_override("sv_height",220)
 	creation_picker.add_theme_constant_override("h_width",30)
 	interface.add_child(creation_picker)
-	creation_picker.position = Vector2(64,528)
+	creation_picker.position = Vector2(64,554)
 	creation_picker.color_changed.connect(_couleur_modifiee)
-	bouton_moderne("Aléatoire",_couleur_aleatoire,62,898,190,52)
-	bouton_moderne("Réinitialiser",_reinitialiser_couleur,268,898,190,52)
 	_choisir_zone(creation.zone)
 
 func _choisir_zone(i: int) -> void:
@@ -3905,7 +3916,13 @@ func _panneau_classe(c: ClassePersonnage,nouveau: bool) -> void:
 	else:
 		etiquette(creation.nom,1504,732,352,56,26)
 		bouton_moderne("Annuler",afficher.bind("Personnages"),1504,868,140,76)
-		creation_bouton = bouton_moderne("Enregistrer",valider_creation,1656,868,200,76,"principal")
+		var sauver := BoutonJouer.new("Enregistrer")
+		sauver.taille_texte = 23
+		sauver.espacement = 0.0
+		sauver.pressed.connect(valider_creation)
+		interface.add_child(sauver)
+		placer(sauver,1656,868,200,76)
+		creation_bouton = sauver
 
 func _nom_aleatoire() -> void:
 	creation.nom = NOMS_ALEATOIRES.pick_random()
@@ -3989,7 +4006,7 @@ func valider_creation() -> void:
 func _enregistrer_couleurs() -> void:
 	var couleurs: Dictionary = creation.couleurs.duplicate()
 	if Api.actif:
-		IndicateurChargement.demarrer(creation_bouton,"Enregistrement…")
+		IndicateurChargement.demarrer(creation_bouton,"Sauvegarde…")
 		var r: Dictionary = await Api.modifier_personnage(profil.id,{"colors":couleurs})
 		IndicateurChargement.arreter(creation_bouton)
 		if not r.ok:

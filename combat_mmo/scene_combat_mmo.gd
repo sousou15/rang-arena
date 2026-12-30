@@ -451,30 +451,11 @@ func afficher_resultats_combat() -> void:
 			noeuds[e].jouer_action("defeat",2.0)
 	var gagne := gagnant==joueur_local.equipe
 	Preferences.contexte("victoire" if gagne else "defaite")
-	var f := preload("res://ui/rang/fiche.gd").new()
-	resultats_combat=f
-	add_child(f)
-	f.cadre(198,117,1524,833)
-	f.image(preload("res://ui/rang/art/coupe.webp"),787,0,346,159)
-	f.texte("Victoire" if gagne else ("Match nul" if gagnant==-1 else "Défaite"),405,150,1110,81,69,f.OR)
-	f.texte("%s   ·   %d tours   ·   %d min %02d s"%[carte.nom,etat.numero_tour,int(duree_reseau)/60,int(duree_reseau)%60],520,230,880,56,30)
-	f.texte("Joueur",302,290,400,52,29,f.OR,true)
-	for j in 4:
-		f.texte(["Dégâts infligés","Soins","Dégâts reçus","Boucliers"][j],729+j*227,290,222,52,27,f.OR)
-	var y:=344
-	for eq in 2:
-		f.texte(("Équipe azur" if eq==0 else "Équipe carmin")+("   ·   Victoire" if eq==gagnant else ""),270,y,765,48,30,Color("98ceff") if eq==0 else Color("ff9494"),true)
-		y+=48
-		for e in entites_reseau.values():
-			if e.equipe!=eq:
-				continue
-			f.image(portraits[e],295,y,43,43)
-			f.texte(e.nom,355,y,365,45,25,f.CLAIR,true)
-			for j in 4:
-				f.texte(e.bilan[j],729+j*227,y,222,45,25,Color("a7eb77") if j==1 else f.CLAIR)
-			y+=46
-	f.bouton("Quitter",460,955,422,92,terminer_combat)
-	f.bouton("Retour au salon",989,955,481,92,func(): Reseau.envoyer("retour"),true)
+	var bilan := preload("res://ui/commun/bilan.gd").new()
+	resultats_combat = bilan
+	add_child(bilan)
+	bilan.afficher(carte.nom,etat.numero_tour,int(duree_reseau),gagnant,joueur_local,
+		entites_reseau.values(),definitions_participants,func(): Reseau.envoyer("retour"))
 
 func rafraichir():
 	timeline.deconnectes = deconnectes
