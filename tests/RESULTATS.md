@@ -1,5 +1,15 @@
 # Vérifications du prototype
 
+## 0.8.6 — infobulles des sorts à la création
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `ui_arena.tscn` | + 6 lignes de sorts survolables, infobulle visible sur le bon sort, fond de survol, disparition à la sortie | PASS INFOBULLE SORTS CREATION, UI ARENA : OK |
+| `lancer_tests.sh` | inchangé | TOUS LES TESTS : OK |
+
+Capture vérifiée sous Xvfb : infobulle de Sang brûlant ouverte à gauche du curseur.
+
+
 ## 0.8.5 — Ubuntu (conteneur Linux, 2 cœurs), Godot 4.7.2 stable officiel
 
 | Bloc | Contenu | Résultat |

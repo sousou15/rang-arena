@@ -32,6 +32,17 @@ func _ready() -> void:
 	modifier_couleurs()
 	await get_tree().process_frame
 	assert(creation_bouton is BoutonJouer)
+	# v0.8.6 : infobulle de sort au survol des sorts de classe.
+	Preferences.options.bulles = true
+	var bulle_c: InfobulleSort = interface.get_node("InfobulleSort")
+	var lignes_c := interface.find_children("SortCreation*","Panel",true,false)
+	assert(lignes_c.size() == 6)
+	lignes_c[1].mouse_entered.emit()
+	assert(bulle_c.visible and bulle_c.sort_actif == CatalogueArena.classe("flambeur").sorts[1])
+	assert(lignes_c[1].get_theme_stylebox("panel").bg_color.a > 0.0)
+	lignes_c[1].mouse_exited.emit()
+	assert(not bulle_c.visible)
+	print("PASS INFOBULLE SORTS CREATION")
 	assert(creation_picker.position.y + creation_picker.size.y <= 884)
 	interface.get_node("Couleur aléatoire").pressed.emit()
 	interface.get_node("Réinitialiser la couleur").pressed.emit()

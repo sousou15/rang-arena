@@ -1,4 +1,4 @@
-# Rang Arena — prototype 0.8.5
+# Rang Arena — prototype 0.8.6
 
 Jeu tactique multijoueur au tour par tour (Godot 4.7.2, rendu Compatibility).
 Depuis la 0.6, le jeu utilise des **comptes** : connexion, personnages, couleurs, sorts,
@@ -10,6 +10,14 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      │                    ▲
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
+
+## Mise à jour 0.8.6 — infobulles des sorts à la création
+
+- Création de personnage et « Couleurs de … » : chaque ligne des sorts de classe se survole
+  (léger fond doré) et montre l'infobulle de sort du Grimoire et du combat, calculée sur les
+  caractéristiques de base de la classe (Alt pour les détails). Le réglage « Infobulles de
+  sorts » des Paramètres est respecté.
+- Protocole, API et base inchangés.
 
 ## Mise à jour 0.8.5 — bilan, couleurs, amis, places libres du salon
 

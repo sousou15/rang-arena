@@ -451,6 +451,7 @@ func police_grasse() -> Font:
 ## Nouveautés montrées sur l'accueil (v0.6.7), la version en cours d'abord ;
 ## « Voir tout » ouvre la liste complète.
 const NOUVEAUTES := [
+	["0.8.6",["Infobulles des sorts à la création"]],
 	["0.8.5",["Nouveau bilan de fin de combat","Places libres du salon : inviter un ami",
 		"Sélecteur de couleurs et menu amis revus"]],
 	["0.8.4",["Nouveau logo doré Rang Arena"]],
@@ -3936,12 +3937,31 @@ func _panneau_classe(c: ClassePersonnage,nouveau: bool) -> void:
 	etiquette(c.role,1504,246,352,30,19,Color("f0b85a"))
 	etiquette("♥  %s PV" % c.pv,1504,276,352,30,19,Color("e2d3de"))
 	etiquette("SORTS DE CLASSE",1504,320,352,28,15,Color("b9a6b6"))
+	# Infobulle de sort du Grimoire et du combat au survol de chaque ligne
+	# (v0.8.6), calculée sur les caractéristiques de base de la classe.
+	var acteur := c.creer_entite(Vector2i.ZERO,0)
+	if creation.get("nom",""):
+		acteur.nom = creation.nom
+	var bulle := preload("res://ui/survol_sort.gd").new()
+	bulle.name = "InfobulleSort"
 	for i in mini(6,c.sorts.size()):
 		var s: Sort = c.sorts[i]
 		var y := 354+i*56
+		var ligne := Panel.new()
+		ligne.name = "SortCreation%d" % i
+		ligne.mouse_filter = Control.MOUSE_FILTER_STOP
+		var normal := StyleModerne.boite(Color(1,1,1,0.0),Color(1,1,1,0.0),10,0)
+		var survol := StyleModerne.boite(Color(1,1,1,0.06),Color(0.94,0.72,0.35,0.45),10)
+		ligne.add_theme_stylebox_override("panel",normal)
+		ligne.mouse_entered.connect(func(): ligne.add_theme_stylebox_override("panel",survol))
+		ligne.mouse_exited.connect(func(): ligne.add_theme_stylebox_override("panel",normal))
+		interface.add_child(ligne)
+		placer(ligne,1496,y-4,368,54)
+		bulle.lier(ligne,s,acteur)
 		image_ui(s.icone,1504,y,46,46)
 		etiquette(s.nom,1562,y,240,46,19)
 		etiquette("%d PA" % s.cout_pa,1800,y,60,46,16,Color("8fd0ff")).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	interface.add_child(bulle)
 	etiquette("NOM DU PERSONNAGE",1504,700,352,28,15,Color("b9a6b6"))
 	if nouveau:
 		nom_edit = entree(interface,"3 à 20 caractères" if Api.actif else "Nom du personnage",creation.nom,288)
