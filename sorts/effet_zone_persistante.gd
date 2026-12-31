@@ -29,11 +29,19 @@ var declencheurs: int = 1
 
 @export var effets_associes: Array[Effet] = []
 
+@export_group("Kinnik")
+## Durée en tours du lanceur (0 : durée en manches avec « duree »). La zone
+## expire au début de ce tour du lanceur, après ses propres déclenchements.
+@export_range(0, 20) var duree_lanceur := 0
+@export var couleur := Color(0, 0, 0, 0)
+@export_enum("Contour", "Spirale", "Ondes", "Soleil", "Piège") var motif := 0
+
 
 func poser(
 	etat: EtatCombat,
 	lanceur: Entite,
-	cellules: Array[Vector2i]
+	cellules: Array[Vector2i],
+	centre := Vector2i(-1, -1)
 ) -> void:
 	if lanceur.pv <= 0:
 		return
@@ -51,6 +59,15 @@ func poser(
 	zone.round_expiration = (
 		etat.numero_tour + maxi(1, duree)
 	)
+	if duree_lanceur > 0:
+		zone.round_expiration = 1 << 30
+		zone.expire_lanceur = lanceur.tours_commences + duree_lanceur
+	zone.centre = centre
+	zone.couleur = couleur
+	zone.motif = motif
+	if centre.x >= 0:
+		for cellule in cellules:
+			zone.rayon = maxi(zone.rayon, etat.grille.distance(centre, cellule))
 
 	zone.effets.assign(effets_associes)
 
@@ -63,16 +80,24 @@ func poser(
 	if zone.cellules.is_empty():
 		return
 
+	zone.id = etat.nouvel_id_zone()
 	etat.zones_persistantes.append(zone)
 
 
 func case_valide(
-	_etat: EtatCombat,
-	_lanceur: Entite,
-	_cellule: Vector2i
+	etat: EtatCombat,
+	lanceur: Entite,
+	cellule: Vector2i
 ) -> bool:
 	if declencheurs == 0:
 		return false
+
+	# Un seul piège par case et par lanceur (les pièges d'une autre équipe,
+	# invisibles, n'empêchent rien : aucune information ne fuit).
+	if type == ZonePersistante.Type.PIEGE and etat != null:
+		for zone in etat.zones_persistantes:
+			if zone.lanceur == lanceur and zone.type == ZonePersistante.Type.PIEGE and cellule in zone.cellules:
+				return false
 
 	if effets_associes.is_empty():
 		return false
@@ -131,7 +156,10 @@ func infos_infobulle(lanceur: Entite) -> Dictionary:
 
 	var lignes := PackedStringArray()
 
-	lignes.append("%s — %d round(s)" % [titre, duree])
+	if duree_lanceur > 0:
+		lignes.append("%s — %d tour(s) du lanceur" % [titre, duree_lanceur])
+	else:
+		lignes.append("%s — %d round(s)" % [titre, duree])
 	lignes.append(noms_declencheurs())
 
 	for effet in effets_associes:

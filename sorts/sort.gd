@@ -7,7 +7,9 @@ enum Ciblage {
 	CASE_OCCUPEE,
 	ENNEMI,
 	ALLIE,
-	LANCEUR
+	LANCEUR,
+	# Un allié autre que le lanceur (Contre-jour).
+	ALLIE_AUTRE
 }
 
 @export var nom := ""

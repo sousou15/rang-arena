@@ -163,6 +163,9 @@ func _lire_etat(d: Dictionary) -> void:
 				z.cellules.assign(ligne[cle])
 			else:
 				z.set(cle, ligne[cle])
+		for cle in CODEC.ZONE_TRACE:
+			if ligne.has(cle):
+				z.set(cle, ligne[cle])
 		z.lanceur = entites_reseau[ligne["lanceur"]]
 		etat.zones_persistantes.append(z)
 	etat.mettre_a_jour_obstacles()

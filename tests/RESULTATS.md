@@ -1,5 +1,22 @@
 # Vérifications du prototype
 
+## Classes Silex et Kinnik (sur 0.8.6 + Zoeth) — Ubuntu, Godot 4.7.2 stable officiel, API à 8 classes
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `godot --headless --editor --path . --import` | nouvelles ressources | aucune erreur |
+| `regles.gd` — Silex | 9 000 PV (les autres ≥ 10 000) ; dégâts 320–368 / 416–464 ; Écrin (portée 0, ennemi refusé) ; Verrière (losange de rayon 2, rien aux ennemis ni hors zone) ; Contre-jour derrière un mur, pas sur soi ; Cristallisation 600 → 1 200 → 800 → 900 après un bouclier posé ensuite, refus sans bouclier ni cumul, allié mort, reconnexion ; mixte de 10 ; IA | OK |
+| `regles.gd` — Kinnik | dégâts 304–352 / 400 / 448, soin 352 ; pose sans pulse, coin et mur ; glyphes superposés ; Chef-d'œuvre (refus sans glyphe, allié épargné, rien consommé, autre Kinnik non activé) ; pulses en début de tour, traversée sans effet ; PM non cumulés ; expiration au 2e tour du peintre après son soin ; mort du peintre ; piège : case occupée et doublon refusés, superposition entre équipes, traversé à mi-chemin, mortel (trajet arrêté), poussée, téléportation, 3 tours ; paquets : piège absent chez le rival et dans la diffusion commune, lancer masqué ; resynchronisation sans pulse ; mixte de 10 ; IA | OK |
+| Mesure IA | boucliers de Silex : ~600 par tour en 1v1, ~1 240 en 5v5 | — |
+| `reseau_logique` | entraînement contre les 8 classes | 197 vérifications, 0 échec |
+| `lancer_tests.sh` | toute la batterie | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` (API réelle) | Kinnik (joueur1) contre Silex (joueur2) avec kill -9 et reprise ; Zoeth contre le bot Zoeth ; Kinnik contre le bot Silex ; historique | BOUT EN BOUT : OK |
+| Backend `pytest` | 39 tests (création, lecture, mise à jour, refus, persistance et résultats pour zoeth, silex, kinnik) | 39 passed |
+
+Captures sous Xvfb : création de Silex et de Kinnik (images provisoires), combat avec les trois
+glyphes et le piège.
+
+
 ## Classe Zoeth (sur 0.8.6) — Ubuntu, Godot 4.7.2 stable officiel, API avec Zoeth sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |

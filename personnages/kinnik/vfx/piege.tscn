@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rang_fx/eclat_provisoire.gd" id="1"]
+
+[node name="Piege" type="Node3D"]
+script = ExtResource("1")
+forme = 0
+couleur = Color(0.7843, 0.6275, 0.3765, 1)
+accent = Color(1.0000, 1.0000, 1.0000, 1)
+taille = 0.5
+duree = 0.4

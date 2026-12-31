@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rang_fx/eclat_provisoire.gd" id="1"]
+
+[node name="Projectile" type="Node3D"]
+script = ExtResource("1")
+forme = 2
+couleur = Color(0.1843, 0.6196, 0.2275, 1)
+accent = Color(1.0000, 0.7451, 0.1569, 1)
+taille = 0.22
+duree = 0.45

@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="Sort" format=3]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" path="res://personnages/kinnik/icones/rouge_vif.png" id="icon"]
+[ext_resource type="Script" path="res://sorts/effet_degats.gd" id="e_0"]
+[ext_resource type="Script" path="res://sorts/effet_zone_persistante.gd" id="e_1"]
+[ext_resource type="Script" path="res://sorts/zone_effet.gd" id="zone_script"]
+[ext_resource type="PackedScene" path="res://personnages/kinnik/vfx/rouge.tscn" id="effet_impact"]
+
+[sub_resource type="Resource" id="dommage"]
+script = ExtResource("e_0")
+degats_min = 25
+degats_max = 25
+couleur = 0
+bonus_sous_moitie = 0
+vol_vie = 0
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("e_1")
+nom = "Rouge vif"
+type = 1
+visibilite = 0
+duree = 99
+declencheurs = 4
+cibles = 0
+filtre = 0
+duree_lanceur = 2
+couleur = Color(0.9020, 0.1569, 0.1569, 1)
+motif = 1
+effets_associes = Array[ExtResource("ef")]([SubResource("dommage")])
+
+[sub_resource type="Resource" id="zone"]
+script = ExtResource("zone_script")
+forme = 1
+rayon_max = 1
+
+[resource]
+script = ExtResource("sort")
+animation_lanceur = "cast_one_hand"
+effet_impact = ExtResource("effet_impact")
+duree_visuelle = 0.45
+identifiant = "rouge_vif"
+nom = "Rouge vif"
+description = "Peint une spirale rouge : chaque ennemi qui y commence son tour subit 400 dégâts. 2 tours."
+icone = ExtResource("icon")
+cout_pa = 4
+portee_min = 1
+portee_max = 5
+portee_flexible = false
+lancers_par_tour = 0
+relance = 2
+ciblage = 0
+lancer_en_ligne = false
+ligne_de_vue = true
+rayon_zone = 0
+zone_effet = SubResource("zone")
+effets = Array[ExtResource("ef")]([SubResource("e0")])

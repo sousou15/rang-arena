@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rang_fx/eclat_provisoire.gd" id="1"]
+
+[node name="Bleu" type="Node3D"]
+script = ExtResource("1")
+forme = 3
+couleur = Color(0.1569, 0.4392, 0.9412, 1)
+accent = Color(0.5647, 0.7843, 1.0000, 1)
+taille = 1.4
+duree = 0.55

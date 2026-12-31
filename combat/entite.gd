@@ -16,6 +16,9 @@ var pm: int
 var cellule: Vector2i
 var equipe: int
 var lancers_ce_tour := {}
+## Nombre de tours commencés par cette entité (expiration des glyphes et
+## pièges au rythme de leur lanceur, retraits de PM non cumulés).
+var tours_commences := 0
 var relances := {}
 var etats: Array[Etat] = []
 var sorts: Array[Sort] = []
@@ -83,6 +86,33 @@ func ajouter_bouclier(points: int, duree: int) -> int:
 
 	boucliers.append(Bouclier.new(points, duree))
 
+	return points
+
+
+## Points de bouclier hors couche de Cristallisation.
+func total_bouclier_hors_cristal() -> int:
+	var total := 0
+	for bouclier in boucliers:
+		if not bouclier.cristal:
+			total += bouclier.points
+	return total
+
+
+func a_couche_cristal() -> bool:
+	for bouclier in boucliers:
+		if bouclier.cristal:
+			return true
+	return false
+
+
+## Couche de Cristallisation placée en tête : elle est consommée en premier,
+## l'ordre relatif des autres boucliers ne change pas.
+func ajouter_couche_cristal(points: int, duree: int) -> int:
+	if pv <= 0 or points <= 0 or duree <= 0 or a_couche_cristal():
+		return 0
+	var couche := Bouclier.new(points, duree)
+	couche.cristal = true
+	boucliers.insert(0, couche)
 	return points
 
 

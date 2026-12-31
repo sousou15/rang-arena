@@ -2,7 +2,7 @@ extends Node3D
 ## FX provisoire de Zoeth, sans modèle ni rig : un éclat lumineux, un viseur
 ## qui se resserre au sol ou un projectile. Instancié par la scène de combat
 ## (effet_lancement, effet_impact, projectile du Sort). Rien côté serveur :
-## en mode sans affichage, le nœud se libère aussitôt.
+## en mode sans affichage, rien n'est construit.
 
 enum Forme { ECLAT, VISEUR, PROJECTILE, SILLAGE }
 
@@ -15,8 +15,9 @@ enum Forme { ECLAT, VISEUR, PROJECTILE, SILLAGE }
 
 
 func _ready() -> void:
+	# Sans affichage : rien à construire ; la scène de combat libère le nœud
+	# avec sa minuterie habituelle (le libérer ici casserait sa lambda).
 	if DisplayServer.get_name() == "headless":
-		queue_free()
 		return
 	match forme:
 		Forme.ECLAT:

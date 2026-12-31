@@ -460,6 +460,8 @@ func nom_ciblage(ciblage: Sort.Ciblage) -> String:
 			return "Allié"
 		Sort.Ciblage.LANCEUR:
 			return "Lanceur"
+		Sort.Ciblage.ALLIE_AUTRE:
+			return "Autre allié"
 
 	return ""
 

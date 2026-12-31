@@ -44,6 +44,21 @@ var effets: Array[Effet] = []
 
 var en_declenchement := false
 
+## Identité et affichage (Kinnik) : numéro propre au combat, case centrale,
+## rayon, couleur et motif du tracé (0 contour simple, 1 spirale, 2 ondes,
+## 3 soleil, 4 piège).
+var id := 0
+var centre := Vector2i(-1, -1)
+var rayon := 0
+var couleur := Color(0, 0, 0, 0)
+var motif := 0
+## Expiration au début du Nième tour suivant du lanceur (0 : par manche,
+## via round_expiration). Compteur Entite.tours_commences du lanceur.
+var expire_lanceur := 0
+## Serveur seulement : entité → tour de l'entité où ce glyphe lui a déjà
+## retiré des PM (pas de cumul dans un même tour du touché).
+var retraits_pm := {}
+
 
 func visible_pour(equipe: int) -> bool:
 	match visibilite:

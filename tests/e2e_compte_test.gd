@@ -48,8 +48,11 @@ func _ready() -> void:
 		return
 	while not profil.get("id", ""):
 		await get_tree().create_timer(0.2).timeout
-	if not classe_voulue.is_empty() and profil.classe != classe_voulue:
-		await _jouer_classe(classe_voulue)
+	if not classe_voulue.is_empty():
+		if profil.classe != classe_voulue:
+			await _jouer_classe(classe_voulue)
+		else:
+			print("PASS CLASSE ", classe_voulue, " ", profil.nom)
 	print("PASS CONNEXION ", Api.nom_public(), " personnage=", profil.nom, " (", profil.classe, ")")
 	var h: Dictionary = await Api.historique(0, 1)
 	total_avant = h.data.get("total", 0)

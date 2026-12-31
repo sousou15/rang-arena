@@ -11,6 +11,12 @@ extends IaAggressive
 #   4. Bouclier avec les PA restants quand un ennemi menace.
 # Kits mobiles (conversion PM → PA, élan, téléportation sur case libre) :
 # plan_mobilite() passe avant l'attaque ; voir plus bas.
+# Kits protecteurs (au moins trois sorts de bouclier, ou Cristallisation) :
+# plan_protection() protège d'abord les alliés exposés, regroupe les
+# couvertures, puis laisse l'attaque se faire.
+# Kits peintres (glyphes, pièges, Chef-d'œuvre) : plan_peintre() active ses
+# glyphes quand c'est utile, peint où il y a du monde, pose un piège par tour
+# dans un passage étroit. Il ne lit jamais les pièges adverses.
 # Pour une IA plus fine, surcharger evaluer_soutien() ou ces seuils.
 
 const SEUIL_SOIN := 0.6
@@ -26,6 +32,12 @@ func prochaine_action(etat: EtatCombat) -> Dictionary:
 	var soin := meilleur_soutien(etat, entite, Role.SOIN)
 	if not soin.is_empty():
 		return soin
+	var peinture := plan_peintre(etat, entite)
+	if not peinture.is_empty():
+		return peinture
+	var protection := plan_protection(etat, entite)
+	if not protection.is_empty():
+		return protection
 	var mobile := plan_mobilite(etat, entite)
 	if not mobile.is_empty():
 		return mobile
@@ -256,3 +268,186 @@ func _cases_sans_pa(etat: EtatCombat, entite: Entite, sort: Sort) -> Array[Vecto
 	var cases := etat.cellules_ciblables(sort)
 	entite.pa = pa
 	return cases
+
+
+# --- Kits protecteurs : boucliers individuels, de zone et Cristallisation (Silex) ---
+
+const SEUIL_CRISTAL := 900
+const BOUCLIER_SUFFISANT := 400
+
+
+static func est_cristallisation(sort: Sort) -> bool:
+	for effet in sort.effets:
+		if effet is EffetCristallisation:
+			return true
+	return false
+
+
+static func kit_protecteur(entite: Entite) -> bool:
+	var boucliers := 0
+	for sort in entite.sorts.slice(0, 6):
+		if est_cristallisation(sort):
+			return true
+		if role(sort) == Role.BOUCLIER:
+			boucliers += 1
+	return boucliers >= 3
+
+
+func plan_protection(etat: EtatCombat, entite: Entite) -> Dictionary:
+	if not kit_protecteur(entite):
+		return {}
+	var allies: Array[Entite] = []
+	for autre in etat.entites:
+		if autre.equipe == entite.equipe and autre.pv > 0:
+			allies.append(autre)
+	# 1. Cristallisation quand les boucliers des alliés valent la peine.
+	var total := 0
+	for allie in allies:
+		if EffetCristallisation.eligible(allie):
+			total += allie.total_bouclier_hors_cristal()
+	for sort in entite.sorts:
+		if est_cristallisation(sort) and total >= SEUIL_CRISTAL and etat.peut_lancer(entite, sort) \
+				and entite.cellule in etat.cellules_ciblables(sort):
+			return {"type": "sort", "sort": sort, "cellule": entite.cellule}
+	# 2. Couverture de zone : la case qui protège le plus d'alliés exposés (au moins deux).
+	var meilleur := {}
+	var couverts_max := 1
+	for sort in entite.sorts:
+		if role(sort) != Role.BOUCLIER or not etat.peut_lancer(entite, sort):
+			continue
+		if sort.zone_effective().rayon_max < 1:
+			continue
+		for cellule in etat.cellules_ciblables(sort):
+			var zone := etat.cellules_zone(sort, entite.cellule, cellule)
+			var couverts := 0
+			for allie in allies:
+				if allie.cellule in zone and _expose(etat, allie):
+					couverts += 1
+			if couverts > couverts_max:
+				couverts_max = couverts
+				meilleur = {"type": "sort", "sort": sort, "cellule": cellule}
+	if not meilleur.is_empty():
+		return meilleur
+	# 3. Bouclier individuel sur l'allié le plus exposé (le moins cher d'abord).
+	var ennemis := ennemis_de(etat, entite)
+	var cibles := allies.filter(func(a): return _expose(etat, a))
+	cibles.sort_custom(func(a, b): return distance_ennemi_proche(etat, a.cellule, ennemis) \
+		< distance_ennemi_proche(etat, b.cellule, ennemis))
+	var individuels := entite.sorts.filter(func(s): return role(s) == Role.BOUCLIER \
+		and s.zone_effective().rayon_max < 1 and etat.peut_lancer(entite, s))
+	individuels.sort_custom(func(a, b): return a.cout_pa < b.cout_pa)
+	for allie in cibles:
+		for sort in individuels:
+			if allie.cellule in etat.cellules_ciblables(sort):
+				return {"type": "sort", "sort": sort, "cellule": allie.cellule}
+	return {}
+
+
+## Allié menacé et encore peu protégé.
+func _expose(etat: EtatCombat, allie: Entite) -> bool:
+	return allie.total_bouclier() < BOUCLIER_SUFFISANT and _menace(etat, allie)
+
+
+# --- Kits peintres : glyphes, pièges, Chef-d'œuvre (Kinnik) ---
+
+static func zone_du_sort(sort: Sort) -> EffetZonePersistante:
+	for effet in sort.effets:
+		if effet is EffetZonePersistante:
+			return effet
+	return null
+
+
+static func est_chef_d_oeuvre(sort: Sort) -> bool:
+	for effet in sort.effets:
+		if effet is EffetChefDOeuvre:
+			return true
+	return false
+
+
+static func kit_peintre(entite: Entite) -> bool:
+	var glyphes := 0
+	for sort in entite.sorts.slice(0, 6):
+		if est_chef_d_oeuvre(sort):
+			return true
+		var z := zone_du_sort(sort)
+		if z != null and z.type == ZonePersistante.Type.GLYPHE:
+			glyphes += 1
+	return glyphes >= 2
+
+
+## Une entité profite-t-elle de cette zone (ennemi visé, ou allié blessé
+## pour une zone de soin) ?
+static func profite(zone_lanceur_equipe: int, filtre: Effet.Filtre, effets: Array, entite: Entite) -> bool:
+	var soin := false
+	for effet in effets:
+		if effet is EffetSoin:
+			soin = true
+	if filtre == Effet.Filtre.ALLIES or soin:
+		return entite.equipe == zone_lanceur_equipe and entite.pv <= entite.pv_max - 300
+	return entite.equipe != zone_lanceur_equipe
+
+
+func plan_peintre(etat: EtatCombat, entite: Entite) -> Dictionary:
+	if not kit_peintre(entite):
+		return {}
+	# 1. Chef-d'œuvre : au moins deux activations utiles.
+	for sort in entite.sorts:
+		if not est_chef_d_oeuvre(sort) or not etat.peut_lancer(entite, sort) \
+				or entite.cellule not in etat.cellules_ciblables(sort):
+			continue
+		var utiles := 0
+		for zone in etat.zones_persistantes:
+			if zone.lanceur != entite or zone.type != ZonePersistante.Type.GLYPHE:
+				continue
+			for autre in etat.entites:
+				if autre.pv > 0 and autre.cellule in zone.cellules and zone.concerne(autre) \
+						and profite(entite.equipe, zone.filtre, zone.effets, autre):
+					utiles += 1
+		if utiles >= 2:
+			return {"type": "sort", "sort": sort, "cellule": entite.cellule}
+	# 2. Glyphe là où il y a le plus de monde concerné.
+	var meilleur := {}
+	var score_max := 0
+	for sort in entite.sorts:
+		var z := zone_du_sort(sort)
+		if z == null or z.type != ZonePersistante.Type.GLYPHE or not etat.peut_lancer(entite, sort):
+			continue
+		for cellule in etat.cellules_ciblables(sort):
+			var zone := etat.cellules_zone(sort, entite.cellule, cellule)
+			var score := 0
+			for autre in etat.entites:
+				if autre.pv > 0 and autre.cellule in zone and profite(entite.equipe, z.filtre, z.effets_associes, autre):
+					score += 2 if autre.cellule == cellule else 1
+			if score > score_max:
+				score_max = score
+				meilleur = {"type": "sort", "sort": sort, "cellule": cellule}
+	if not meilleur.is_empty():
+		return meilleur
+	# 3. Un piège par tour, au contact d'un ennemi, de préférence dans un
+	#    passage étroit (cases voisines bloquées) et du côté du lanceur.
+	var ennemis := ennemis_de(etat, entite)
+	for sort in entite.sorts:
+		var z := zone_du_sort(sort)
+		if z == null or z.type != ZonePersistante.Type.PIEGE or not etat.peut_lancer(entite, sort):
+			continue
+		if int(entite.lancers_ce_tour.get(sort, 0)) > 0:
+			continue
+		var case_piege := Vector2i(-1, -1)
+		var meilleur_score := -1
+		for cellule in etat.cellules_ciblables(sort):
+			for ennemi in ennemis:
+				if etat.grille.distance(cellule, ennemi.cellule) != 1:
+					continue
+				var bloquees := 0
+				for d in EtatCombat.DIRECTIONS_DEPLACEMENT:
+					if not etat.cellule_libre(cellule + d):
+						bloquees += 1
+				var score := bloquees * 2
+				if etat.grille.distance(cellule, entite.cellule) < etat.grille.distance(ennemi.cellule, entite.cellule):
+					score += 3
+				if score > meilleur_score:
+					meilleur_score = score
+					case_piege = cellule
+		if case_piege.x >= 0:
+			return {"type": "sort", "sort": sort, "cellule": case_piege}
+	return {}

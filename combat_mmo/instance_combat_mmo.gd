@@ -179,7 +179,7 @@ func action(id_joueur: int, type: String, cellule: Vector2i, index_sort: int,
 			if index_sort < 0 or index_sort >= e.sorts.size() \
 					or not etat.lancer_sort(e.sorts[index_sort], cellule):
 				return false
-			lancement = {"acteur": id_joueur,"sort":index_sort,"cellule":cellule}
+			lancement = _lancement(e, id_joueur, index_sort, cellule)
 			prochaine_action = maintenant + PAUSE_ACTION_MS
 		"tour":
 			etat.fin_de_tour()
@@ -187,6 +187,15 @@ func action(id_joueur: int, type: String, cellule: Vector2i, index_sort: int,
 			return false
 	_apres_action(e, maintenant)
 	return true
+
+
+func _lancement(e: Entite, id_acteur: int, index_sort: int, cellule: Vector2i) -> Dictionary:
+	var l := {"acteur": id_acteur, "sort": index_sort, "cellule": cellule}
+	if index_sort >= 0 and index_sort < e.sorts.size() and pose_zone_cachee(e.sorts[index_sort]):
+		l["cache"] = true
+		l["equipe"] = e.equipe
+		l["origine"] = e.cellule
+	return l
 
 
 func _deplacer(cellule: Vector2i, maintenant: int) -> bool:
@@ -244,11 +253,54 @@ func actualiser(maintenant: int) -> bool:
 			if not etat.lancer_sort(a["sort"], a["cellule"]):
 				etat.fin_de_tour()
 			else:
-				lancement = {"acteur": ids[actif],"sort": actif.sorts.find(a["sort"]),"cellule":a["cellule"]}
+				lancement = _lancement(actif, ids[actif], actif.sorts.find(a["sort"]), a["cellule"])
 		_:
 			etat.fin_de_tour()
 	_apres_action(actif, maintenant)
 	return true
+
+
+func _zone_publique(z: ZonePersistante) -> bool:
+	return z.visibilite == ZonePersistante.Visibilite.TOUS or (
+		z.type == ZonePersistante.Type.GLYPHE and z.visibilite != ZonePersistante.Visibilite.ALLIES)
+
+
+func _encoder_zone(z: ZonePersistante) -> Dictionary:
+	var d := CODEC.lire(z, CODEC.ZONE)
+	d.merge(CODEC.lire(z, CODEC.ZONE_TRACE))
+	d["lanceur"] = ids[z.lanceur]
+	return d
+
+
+## Sort qui pose une zone cachée aux adversaires (piège).
+static func pose_zone_cachee(sort: Sort) -> bool:
+	for effet in sort.effets:
+		var z := effet as EffetZonePersistante
+		if z != null and z.visibilite != ZonePersistante.Visibilite.TOUS and (
+				z.type == ZonePersistante.Type.PIEGE or z.visibilite == ZonePersistante.Visibilite.ALLIES):
+			return true
+	return false
+
+
+## Instantané propre à un joueur : ajoute les zones cachées que son équipe
+## voit, et masque la case d'un piège posé par l'autre équipe (le lancer
+## pointe alors sur le lanceur). Aucune position cachée ne part ailleurs.
+func pour_joueur(d: Dictionary, id_joueur: int) -> Dictionary:
+	if not entites.has(id_joueur):
+		return d
+	var equipe: int = entites[id_joueur].equipe
+	var copie := d.duplicate()
+	var zones: Array = d.get("zones", []).duplicate()
+	for z in etat.zones_persistantes:
+		if not _zone_publique(z) and z.visible_pour(equipe) and ids.has(z.lanceur):
+			zones.append(_encoder_zone(z))
+	copie["zones"] = zones
+	var l: Dictionary = d.get("lancement", {})
+	if l.get("cache", false) and int(l.get("equipe", -1)) != equipe:
+		var masque := l.duplicate()
+		masque["cellule"] = masque.get("origine", Vector2i.ZERO)
+		copie["lancement"] = masque
+	return copie
 
 
 ## Fin effective du tour actif : l'échéance normale, ou plus tôt si le joueur
@@ -288,12 +340,12 @@ func instantane(maintenant: int, consommer := true) -> Dictionary:
 		ordre.append(ids[e])
 		if etat.est_pret(e):
 			prets.append(ids[e])
+	# Zones visibles par tous ; les pièges cachés sont ajoutés par
+	# pour_joueur(), seulement pour l'équipe qui peut les voir.
 	var zones := []
 	for z in etat.zones_persistantes:
-		if z.visibilite == ZonePersistante.Visibilite.TOUS or z.type == ZonePersistante.Type.GLYPHE:
-			var d := CODEC.lire(z, CODEC.ZONE)
-			d["lanceur"] = ids[z.lanceur]
-			zones.append(d)
+		if _zone_publique(z):
+			zones.append(_encoder_zone(z))
 	var reference := suspendu_depuis if suspendu_depuis >= 0 else maintenant
 	var resultat := {"id": id, "revision": revision, "carte": carte.nom,
 		"participants": participants, "ordre": ordre, "prets": prets, "zones": zones,

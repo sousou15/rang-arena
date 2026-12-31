@@ -43,6 +43,7 @@ var grille: Grille
 var entites: Array[Entite] = []
 var zones_persistantes: Array[ZonePersistante] = []
 var index_tour := 0
+var _prochain_id_zone := 1
 var numero_tour := 1
 
 
@@ -510,6 +511,10 @@ func ciblage_valide(
 			if cible != lanceur:
 				return false
 
+		Sort.Ciblage.ALLIE_AUTRE:
+			if cible == null or cible == lanceur or cible.equipe != lanceur.equipe:
+				return false
+
 	# Contraintes propres aux effets.
 	for effet in sort.effets:
 		if effet == null:
@@ -695,7 +700,8 @@ func lancer_sort(sort: Sort, cellule: Vector2i) -> bool:
 			effet_zone.poser(
 				self,
 				lanceur,
-				zone
+				zone,
+				cellule
 			)
 
 	finaliser_action(lanceur)
@@ -1013,7 +1019,60 @@ func declencher_poisons(
 		coups_infliges.emit(coups)
 		
 
+func nouvel_id_zone() -> int:
+	_prochain_id_zone += 1
+	return _prochain_id_zone - 1
+
+
+## Glyphes et pièges à durée en tours du lanceur : retirés au début du tour
+## concerné du lanceur, après les déclenchements de début de tour.
+func expirer_zones_lanceur(entite: Entite) -> void:
+	for zone in zones_persistantes.duplicate():
+		if zone.lanceur == entite and zone.expire_lanceur > 0 \
+				and entite.tours_commences >= zone.expire_lanceur:
+			zones_persistantes.erase(zone)
+
+
+## Tour de l'entité où un effet subi maintenant compte : le tour en cours si
+## elle joue, sinon son prochain tour.
+func tour_utile(entite: Entite) -> int:
+	return entite.tours_commences + (0 if entite == entite_active() else 1)
+
+
+## Effets d'un glyphe pour une cible : le retrait de PM d'un même glyphe ne se
+## cumule pas dans un même tour de la cible.
+func effets_glyphe(zone: ZonePersistante, cible: Entite) -> Array[Effet]:
+	var effets: Array[Effet] = []
+	var retrait_deja: bool = zone.retraits_pm.get(cible, -1) == tour_utile(cible)
+	for effet in zone.effets:
+		if effet is EffetRetraitPM:
+			if retrait_deja:
+				continue
+			zone.retraits_pm[cible] = tour_utile(cible)
+		effets.append(effet)
+	return effets
+
+
+## Chef-d'œuvre : active une fois chaque glyphe du lanceur, dans l'ordre de
+## pose, sur ses occupants concernés à cet instant (jamais les cases vides).
+## Ne consomme rien, ne renouvelle aucune durée, ignore les pièges.
+func activer_glyphes(lanceur: Entite) -> void:
+	for zone in zones_persistantes.duplicate():
+		if lanceur.pv <= 0:
+			return
+		if zone.lanceur != lanceur or zone.type != ZonePersistante.Type.GLYPHE or zone not in zones_persistantes:
+			continue
+		var occupants: Array[Entite] = []
+		for entite in entites:
+			if entite.pv > 0 and entite.cellule in zone.cellules and zone.concerne(entite):
+				occupants.append(entite)
+		for cible in occupants:
+			if cible.pv > 0 and cible in entites:
+				appliquer_effets_aux_entites(lanceur, [cible], effets_glyphe(zone, cible), zone.nom)
+
+
 func commencer_tour(entite: Entite) -> void:
+	entite.tours_commences += 1
 	# Relances des sorts.
 	for sort in entite.relances.keys():
 		entite.relances[sort] -= 1
@@ -1169,11 +1228,16 @@ func activer_zone(
 	if zone.type == ZonePersistante.Type.PIEGE:
 		zones_persistantes.erase(zone)
 
-	appliquer_effets_aux_entites(
-		zone.lanceur,
-		cibles,
-		zone.effets, zone.nom
-	)
+	if zone.type == ZonePersistante.Type.GLYPHE:
+		for cible in cibles:
+			if cible.pv > 0 and cible in entites:
+				appliquer_effets_aux_entites(zone.lanceur, [cible], effets_glyphe(zone, cible), zone.nom)
+	else:
+		appliquer_effets_aux_entites(
+			zone.lanceur,
+			cibles,
+			zone.effets, zone.nom
+		)
 
 	zone.en_declenchement = false
 
@@ -1400,6 +1464,7 @@ func preparer_tour_actif() -> void:
 				entite,
 				ZonePersistante.Declencheur.DEBUT_TOUR
 			)
+		expirer_zones_lanceur(entite)
 
 		retirer_entites_mortes()
 

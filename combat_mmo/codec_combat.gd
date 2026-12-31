@@ -6,6 +6,8 @@ const POISON := ["nom", "degats_min", "degats_max", "couleur", "tours_restants",
 	"moment", "multiplicateur", "bonus_aura"]
 const ZONE := ["nom", "type", "visibilite", "cellules", "round_expiration",
 	"declencheurs", "cibles", "filtre"]
+## Identité et tracé des glyphes et pièges (lus avec get côté client).
+const ZONE_TRACE := ["id", "centre", "rayon", "couleur", "motif", "expire_lanceur"]
 const COUP := ["valeur", "couleur", "soin", "critique", "nature", "gain",
 	"bouclier_absorbe", "points_resistes"]
 
@@ -52,7 +54,7 @@ static func encoder(e: Entite, id: int, reference: String, niveau: int) -> Dicti
 		d["etats"].append([effet.nom, effet.tours_restants, effet.couleur, effet.bonus_degats])
 	d["boucliers"] = []
 	for b in e.boucliers:
-		d["boucliers"].append([b.points, b.tours_restants])
+		d["boucliers"].append([b.points, b.tours_restants, b.cristal])
 	d["poisons"] = []
 	for p in e.poisons:
 		d["poisons"].append(lire(p, POISON))
@@ -75,7 +77,9 @@ static func appliquer(e: Entite, d: Dictionary) -> void:
 		e.etats.append(Etat.new(ligne[0], ligne[1], ligne[2], ligne[3]))
 	e.boucliers.clear()
 	for ligne in d["boucliers"]:
-		e.boucliers.append(Bouclier.new(ligne[0], ligne[1]))
+		var b := Bouclier.new(ligne[0], ligne[1])
+		b.cristal = ligne.size() > 2 and bool(ligne[2])
+		e.boucliers.append(b)
 	e.poisons.clear()
 	for ligne in d["poisons"]:
 		var p := Poison.new()

@@ -11,6 +11,68 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
 
+## Classes Silex et Kinnik (sans modèle 3D, version et protocole inchangés)
+
+Images de classe (`illustrations/`) **provisoires** : simples silhouettes avec l'initiale, à
+remplacer. Icônes de sorts provisoires (celles de référence pour Cristallisation et Coup de
+pinceau). FX provisoires communs dans `rang_fx/eclat_provisoire.gd`.
+
+### Silex — Protection · Distance (ordre 70, **9 000 PV**)
+
+| Touche | Sort | PA | PO | LDV | Limite | Effet |
+|---|---|---:|---|---|---|---|
+| 1 | Facette | 3 | 1–6 | oui | 2/tour | 320–368 dégâts |
+| 2 | Prisme | 4 | 2–7 | oui | 2/tour | 416–464 dégâts |
+| 3 | Écrin | 4 | 0–6 | oui | 1/tour | 800 de bouclier à un allié ou à Silex, 2 tours du receveur |
+| 4 | Verrière | 5 | 1–5 | oui | relance 2 | 450 de bouclier à chaque allié du losange de rayon 2 (Silex compris), 2 tours |
+| 5 | Contre-jour | 3 | 1–5 | non | relance 2 | 500 de bouclier à un autre allié, 1 tour, même derrière un mur |
+| 6 | Cristallisation | 4 | soi | non | relance 5 | double les boucliers restants de tous les alliés vivants, 1 tour |
+
+- Dégâts : tirages 20–23 et 26–29 (× 16, exacts). Boucliers en points absorbables, sans
+  multiplicateur.
+- Cristallisation : une seule mesure par receveur ; couche temporaire placée **en tête** (elle
+  part en premier, l'ordre des autres boucliers ne change pas) et retirée seule à expiration
+  (600 → 1 200 → 800 après 400 reçus → 600). Les couches de Cristallisation ne comptent pas et
+  ne se cumulent pas, même entre deux Silex. Sans allié éligible : refus sans dépense. Couche
+  transmise dans les instantanés (reconnexion).
+- Nouveau ciblage `ALLIE_AUTRE` (Contre-jour). IA : `plan_protection()` (alliés exposés, zone
+  qui couvre au moins deux alliés, Cristallisation quand les boucliers cumulés atteignent 900).
+  Mesure IA contre IA : environ 600 de bouclier par tour en 1v1, 1 240 en 5v5.
+
+### Kinnik — Contrôle · Glyphes et pièges (ordre 80)
+
+| Touche | Sort | PA | PO | LDV | Limite | Effet |
+|---|---|---:|---|---|---|---|
+| 1 | Coup de pinceau | 3 | 1–5 | oui | 2/tour | 304–352 dégâts |
+| 2 | Rouge vif | 4 | 1–5 | oui | relance 2 | glyphe rouge (spirale), 400 dégâts aux ennemis, 2 tours |
+| 3 | Bleu profond | 3 | 1–5 | oui | relance 3 | glyphe bleu (ondes), tente de retirer 2 PM aux ennemis, 2 tours |
+| 4 | Jaune solaire | 4 | 1–4 | oui | relance 3 | glyphe jaune (soleil), 352 PV aux alliés dont Kinnik, 2 tours |
+| 5 | Nature morte | 3 | 1–5 | oui | 2/tour | piège d'une case, 448 dégâts au premier ennemi qui entre, 3 tours |
+| 6 | Chef-d'œuvre | 5 | soi | non | relance 4 | active tout de suite tous les glyphes du lanceur |
+
+- Arrondis : 19–22 (× 16 = 304–352), 25 (400), 28 (448, au plus près de 450), soin 22
+  (× 16 = 352, au plus près de 350).
+- Glyphes : losange de rayon 1 sur une case praticable libre ou occupée ; pulse au début du
+  tour de chaque occupant concerné (pas à la pose, pas en traversant) ; expire au début du
+  2e tour suivant du peintre, après son pulse. Le retrait de PM d'un même glyphe ne se cumule
+  pas dans un même tour du touché (hors de son tour, il compte pour son prochain tour).
+- Chef-d'œuvre : une activation par glyphe et par occupant concerné, dans l'ordre de pose ;
+  ne consomme ni ne prolonge rien ; jamais les glyphes d'un autre Kinnik ni les pièges ; refus
+  sans dépense sans glyphe.
+- Piège : case libre sans autre piège du même poseur ; vérifié à chaque pas, poussée et
+  arrivée de téléportation ; retiré avant le coup ; trajet arrêté si la cible meurt ; 3 tours
+  du poseur. **Visible de son équipe seulement** : le serveur envoie à chaque joueur son propre
+  instantané (`InstanceCombatMMO.pour_joueur`), sans les pièges adverses, et la case d'un piège
+  adverse est masquée dans le lancer. Superposition entre équipes permise.
+- Zones : identifiant, centre, rayon, couleur et motif (spirale, ondes, soleil, piège) envoyés
+  et dessinés sous les personnages ; expiration au rythme du lanceur
+  (`Entite.tours_commences`) ; nettoyées à la mort du lanceur. IA : `plan_peintre()`.
+- Le comportement des zones du projet d'origine `sousou15/Rang` est identique à celui
+  d'Arena : il a été étendu ici.
+
+**Ordre de mise à jour** : API d'abord (`silex` et `kinnik` dans `CLASSES`), puis serveur de
+jeu, sinon le serveur refuse de démarrer (comparaison des catalogues).
+
 ## Classe Zoeth (sans modèle 3D, version et protocole inchangés)
 
 Sixième classe, **Dégâts · Mobilité** (`personnages/zoeth/`, ordre 60 ; Flambeur reste la

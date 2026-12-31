@@ -260,7 +260,7 @@ func _presence(id: int, connecte: bool, maintenant: int) -> void:
 			# Resynchronisation complète du seul joueur qui revient : PV, PA, PM,
 			# effets, relances, ordre, tour et temps restant. Les événements
 			# en attente restent pour la diffusion commune.
-			_envoyer(id, "combat", combat.instantane(maintenant, false))
+			_envoyer(id, "combat", combat.pour_joueur(combat.instantane(maintenant, false), id))
 		_diffuser_presence(s, id)
 	elif connecte and membre.etape == ETAPE_RESULTATS and not s.resultats.is_empty():
 		_envoyer(id, "combat", s.resultats)
@@ -546,7 +546,7 @@ func _verifier_fin(s: Dictionary, maintenant: int) -> void:
 func _diffuser_combat(s: Dictionary, maintenant: int) -> void:
 	var d: Dictionary = s.combat.instantane(maintenant)
 	for id in _membres_a_l_etape(s, ETAPE_COMBAT):
-		_envoyer(id, "combat", d)
+		_envoyer(id, "combat", s.combat.pour_joueur(d, id))
 
 
 func _diffuser_presence(s: Dictionary, sauf: int) -> void:
