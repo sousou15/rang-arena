@@ -6,7 +6,10 @@ enum TypeDeplacement {
 	ATTRACTION,
 	TELEPORTATION,
 	RAPPROCHEMENT,
-	ECHANGE
+	ECHANGE,
+	# Élan du lanceur en ligne droite jusqu'à la case libre ciblée (En roue
+	# libre) : arrêté par les obstacles et les occupants, sans PM.
+	ELAN
 }
 
 @export var type_deplacement := TypeDeplacement.POUSSEE
@@ -21,10 +24,11 @@ func appliquer_en_combat(
 	if cible == lanceur or cible.pv <= 0 or lanceur.pv <= 0:
 		return null
 
-	# Ces deux effets utilisent directement la case ciblée.
+	# Ces effets utilisent directement la case ciblée.
 	if type_deplacement in [
 		TypeDeplacement.TELEPORTATION,
-		TypeDeplacement.ECHANGE
+		TypeDeplacement.ECHANGE,
+		TypeDeplacement.ELAN
 	]:
 		return null
 
@@ -67,6 +71,10 @@ func appliquer_sur_case(
 		TypeDeplacement.TELEPORTATION:
 			etat.deplacer_force(lanceur, cellule, true)
 
+		TypeDeplacement.ELAN:
+			var ecart := cellule - lanceur.cellule
+			etat.deplacer_en_ligne(lanceur, ecart.sign(), absi(ecart.x) + absi(ecart.y))
+
 		TypeDeplacement.ECHANGE:
 			var cible := etat.entite_sur(cellule)
 
@@ -90,6 +98,9 @@ func case_valide(
 	match type_deplacement:
 		TypeDeplacement.TELEPORTATION:
 			return etat.cellule_libre(cellule)
+
+		TypeDeplacement.ELAN:
+			return chemin_elan_libre(etat, lanceur.cellule, cellule)
 
 		TypeDeplacement.ECHANGE:
 			var cible := etat.entite_sur(cellule)
@@ -117,6 +128,14 @@ func infos_infobulle(_lanceur: Entite) -> Dictionary:
 		TypeDeplacement.RAPPROCHEMENT:
 			texte = "Rapproche de %d case(s)" % nombre_cases
 
+		TypeDeplacement.ELAN:
+			return {
+				"type": "neutre",
+				"texte": "Élan en ligne droite jusqu’à la case ciblée",
+				"afficher_filtre": false,
+				"detail": "Arrêté par les obstacles et les occupants, sans PM"
+			}
+
 		TypeDeplacement.TELEPORTATION:
 			return {
 				"type": "neutre",
@@ -137,3 +156,18 @@ func infos_infobulle(_lanceur: Entite) -> Dictionary:
 		"texte": texte,
 		"detail": "Déplacement sans consommation de PM"
 	}
+
+
+## Élan : case d'arrivée libre, alignée avec le départ, et toutes les cases
+## traversées libres (ni obstacle ni occupant).
+static func chemin_elan_libre(etat: EtatCombat, depart: Vector2i, arrivee: Vector2i) -> bool:
+	var ecart := arrivee - depart
+	if ecart == Vector2i.ZERO or (ecart.x != 0 and ecart.y != 0):
+		return false
+	var direction := ecart.sign()
+	var case_suivante := depart
+	for i in absi(ecart.x) + absi(ecart.y):
+		case_suivante += direction
+		if not etat.cellule_libre(case_suivante):
+			return false
+	return true

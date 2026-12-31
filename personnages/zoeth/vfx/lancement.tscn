@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://personnages/zoeth/vfx/eclat_zoeth.gd" id="1"]
+
+[node name="Lancement" type="Node3D"]
+script = ExtResource("1")
+forme = 0
+couleur = Color(0.1255, 0.8510, 0.8118, 1)
+accent = Color(1.0000, 0.4627, 0.1804, 1)
+taille = 0.55
+duree = 0.4

@@ -1,5 +1,21 @@
 # Vérifications du prototype
 
+## Classe Zoeth (sur 0.8.6) — Ubuntu, Godot 4.7.2 stable officiel, API avec Zoeth sur PostgreSQL 16
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `godot --headless --editor --path . --import` | nouvelles ressources | aucune erreur |
+| `regles.gd` (bloc Zoeth) | fiche, ordre des sorts, icônes, infobulles ; dégâts 480–544 / 384–432 / 656–752 ; 16 PA 6 PM → Flemme 22/0 → élan 19 → téléportation 17 ; 2 PM retirés → 20 ; Flemme refusée sans PM ; élan bloqué par un mur ; téléportation refusée sur un mur ; Dernière prise refusée avant Flemme sans dépense, acceptée après ; marqueur conservé par l'instantané et expiré au tour suivant ; combat mixte de 10 avec deux Zoeth (40 changements de tour) ; IA à portée et IA loin | REGLES : OK |
+| `reseau_logique` | entraînement contre chaque classe dont Zoeth, IA Zoeth au serveur | 183 vérifications, 0 échec |
+| `lancer_tests.sh` | toute la batterie | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` (API réelle) | catalogue de l'API vérifié avec 6 classes ; Zoeth créé par l'API (joueur1) contre une classe d'origine (joueur2), sorts et couleur appliqués, kill -9 puis reprise, résultats dans l'historique ; Zoeth contre le bot Zoeth (joueur5) | BOUT EN BOUT : OK |
+| `reprise_ui.sh` | reprise combat / placement / salon | 7 PASS |
+| Backend `pytest` | 35 tests dont création, lecture, mise à jour, refus d'IDs étrangers, persistance après reconnexion, résultat contre un bot Zoeth, statistiques par classe | 35 passed |
+
+Captures sous Xvfb : création (Zoeth sélectionné, illustration 2D), grimoire et infobulles,
+adversaire d'entraînement (7 cartes), combat avec deux Zoeth, aperçu des cases de l'élan.
+
+
 ## Écran de connexion animé (sur 0.8.6) — Ubuntu, Godot 4.7.2 stable officiel, API 0.6.6 sur PostgreSQL 16
 
 | Bloc | Contenu | Résultat |

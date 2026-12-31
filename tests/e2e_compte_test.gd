@@ -3,6 +3,8 @@ extends "res://arena/menu.gd"
 # Piloté par tests/e2e_comptes.sh, avec les comptes de démonstration du seed.
 #   --mode=hote | invite | entrainement | reprise
 #   --email=joueurN@rang.test  --dossier=/tmp/...
+#   --classe=zoeth : joue un personnage de cette classe (créé par l'API s'il manque)
+#   --ennemi=zoeth : classe de l'adversaire d'entraînement (Farba par défaut)
 
 const MOT_DE_PASSE := "RangTest123!"
 
@@ -15,6 +17,8 @@ var joue := false
 var fini := false
 var total_avant := -1
 var communs_voulus := ["bandage", "tir", "pas", "vigilance"]
+var classe_voulue := ""
+var ennemi := "farba"
 
 
 func _ready() -> void:
@@ -26,6 +30,10 @@ func _ready() -> void:
 			email = a.get_slice("=", 1)
 		if a.begins_with("--dossier="):
 			dossier = a.substr(a.find("=") + 1)
+		if a.begins_with("--classe="):
+			classe_voulue = a.get_slice("=", 1)
+		if a.begins_with("--ennemi="):
+			ennemi = a.get_slice("=", 1)
 	get_tree().create_timer(420).timeout.connect(func(): push_error("TIMEOUT " + mode); get_tree().quit(1))
 	if mode == "reprise":
 		# Relance après kill -9 : session du compte et partie reprises sans saisie.
@@ -40,6 +48,8 @@ func _ready() -> void:
 		return
 	while not profil.get("id", ""):
 		await get_tree().create_timer(0.2).timeout
+	if not classe_voulue.is_empty() and profil.classe != classe_voulue:
+		await _jouer_classe(classe_voulue)
 	print("PASS CONNEXION ", Api.nom_public(), " personnage=", profil.nom, " (", profil.classe, ")")
 	var h: Dictionary = await Api.historique(0, 1)
 	total_avant = h.data.get("total", 0)
@@ -52,11 +62,29 @@ func _ready() -> void:
 		print("PASS PERSONNALISATION ", r.ok)
 		lancer("creer")
 	elif mode == "entrainement":
-		lancer("entrainement", "", {"classe_ennemie": "farba"})
+		lancer("entrainement", "", {"classe_ennemie": ennemi})
 	else:
 		while not FileAccess.file_exists(dossier.path_join("code")):
 			await get_tree().create_timer(0.2).timeout
 		lancer("rejoindre", FileAccess.get_file_as_string(dossier.path_join("code")).strip_edges())
+
+
+## Personnage de la classe demandée : repris s'il existe, sinon créé, puis
+## sélectionné (le ticket de jeu suit le personnage sélectionné).
+func _jouer_classe(classe: String) -> void:
+	var liste: Dictionary = await Api.personnages()
+	var choisi := {}
+	for p in liste.data.get("characters", []):
+		if p.class_id == classe:
+			choisi = p
+	if choisi.is_empty():
+		var nom := classe.capitalize() + "".join(PackedStringArray(range(4).map(func(_i): return "abcdefghjkmnpqrstuvwxyz"[randi() % 23])))
+		var cree: Dictionary = await Api.creer_personnage(nom, classe, {"color_1": "#20D9CF"})
+		print(("PASS CREATION " if cree.ok else "FAIL CREATION ") + classe + " " + str(cree.get("code", "")))
+		choisi = cree.data
+	await Api.selectionner_personnage(choisi.id)
+	_remplacer_profil(choisi)
+	print("PASS CLASSE ", classe, " ", profil.nom)
 
 
 func _marquer(nom: String) -> void:

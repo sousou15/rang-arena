@@ -53,13 +53,15 @@ n=0
 until grep -q "Catalogue de l'API conforme" "$TMP/serveur.log" || [ $n -ge 300 ]; do sleep 0.1; n=$((n + 1)); done
 grep -q "Catalogue de l'API conforme" "$TMP/serveur.log"; resultat "catalogue de l'API vérifié" $?
 
-echo "== Duel joueur1 contre joueur2, joueur2 tué en combat puis relancé"
-client "$TMP/hote.log" --mode=hote --email=joueur1@rang.test; HOTE=$DERNIER
+echo "== Duel : Zoeth de joueur1 contre joueur2 (classe d'origine), joueur2 tué en combat puis relancé"
+client "$TMP/hote.log" --mode=hote --email=joueur1@rang.test --classe=zoeth; HOTE=$DERNIER
 sleep 1
 client "$TMP/invite.log" --mode=invite --email=joueur2@rang.test; INVITE=$DERNIER
 attendre "$TMP/combat_invite" 90; resultat "connexion, ticket, salon et combat" $?
 grep -q "PASS PERSONNALISATION true" "$TMP/hote.log" && grep -q "PASS FICHE_SERVEUR" "$TMP/hote.log"
 resultat "sorts et couleur personnalisés appliqués par le serveur" $?
+grep -q "PASS CLASSE zoeth" "$TMP/hote.log" && ! grep -q "Personnage ou sorts invalides" "$TMP/hote.log" "$TMP/serveur.log"
+resultat "personnage Zoeth créé par l'API et accepté par le serveur" $?
 sleep 2
 kill -9 $INVITE 2>/dev/null; wait $INVITE 2>/dev/null
 sleep 4
@@ -74,6 +76,11 @@ echo "== Entraînement de joueur3 contre un Farba"
 # Données user:// séparées : un nouveau client sur un autre poste.
 XDG_DATA_HOME="$TMP/donnees_entrainement" client "$TMP/entrainement.log" --mode=entrainement --email=joueur3@rang.test; wait $DERNIER
 grep -q "PASS HISTORIQUE" "$TMP/entrainement.log"; resultat "entraînement enregistré (hors statistiques)" $?
+
+echo "== Entraînement de joueur5 (Zoeth) contre un bot Zoeth"
+XDG_DATA_HOME="$TMP/donnees_zoeth" client "$TMP/zoeth.log" --mode=entrainement --email=joueur5@rang.test --classe=zoeth --ennemi=zoeth; wait $DERNIER
+grep -q "PASS CLASSE zoeth" "$TMP/zoeth.log" && grep -q "PASS HISTORIQUE" "$TMP/zoeth.log"
+resultat "Zoeth contre l'IA Zoeth, résultat enregistré" $?
 
 echo "== Amis : joueur9 ajoute joueur10, présence, invitation et salon (v0.6.3)"
 ami() { # log arguments...

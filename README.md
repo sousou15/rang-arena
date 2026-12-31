@@ -11,6 +11,40 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
 
+## Classe Zoeth (sans modèle 3D, version et protocole inchangés)
+
+Sixième classe, **Dégâts · Mobilité** (`personnages/zoeth/`, ordre 60 ; Flambeur reste la
+classe par défaut). 10 000 PV, 16 PA, 6 PM, 1 500 d'intensité, 10 % de critique, +25 % au
+critique, Emprise et Entrave 1.
+
+| Touche | Sort | PA | PO | LDV | Limite | Effet |
+|---|---|---:|---|---|---|---|
+| 1 | Flemme | 0 | soi | non | 1/tour, relance 3 | tous les PM restants deviennent des PA (1 pour 1) |
+| 2 | En roue libre | 3 | 1–3 en ligne | oui | 1/tour | élan jusqu'à une case libre, arrêté par obstacles et occupants |
+| 3 | Faux raccord | 2 | 1–2 | non | 1/tour | téléportation sur une case libre, par-dessus les obstacles |
+| 4 | Dans ta face | 4 | 1 | oui | 2/tour | 480–544 dégâts |
+| 5 | Dans le viseur | 4 | 2–5 | oui | 2/tour | 384–432 dégâts, viseur visible avant le tir |
+| 6 | Dernière prise | 5 | 1 | oui | relance 3 | 656–752 dégâts, seulement après Flemme ce tour |
+
+- Dégâts : tirage de base × 16 (1 500 d'intensité, puissance neutre), arrondi à l'entier le
+  plus proche : 30–34, 24–27 et 41–47 donnent les fourchettes ci-dessus (sans critique ni
+  résistance).
+- Moteur : `EffetConversionPM` (nouvel effet), type `ELAN` dans `EffetDeplacement`, condition
+  `apres_sort` dans `Sort` (vérifiée par `peut_lancer`, donc avant toute dépense). Le marqueur
+  de Dernière prise est le lancer de Flemme dans `lancers_ce_tour` : propre au lanceur, vidé à
+  la fin de son tour, déjà transmis dans les instantanés (reconnexion). Les PA en plus ne passent
+  pas au tour suivant (remise au maximum en fin de tour).
+- IA : `IaTactique.plan_mobilite()` (déclenché par les effets, pas par les noms) compare
+  « marcher puis convertir » et « convertir puis élan ou téléportation », lance Dernière prise
+  dès qu'elle est possible, et ne boucle pas sur Flemme.
+- Sans GLB : figure provisoire turquoise en combat, illustration 2D dans les menus. Un modèle
+  ajouté plus tard dans `chemin_scene` passe devant automatiquement.
+- Images et icônes **provisoires** (`illustrations/`, `icones/`, `ui/portraits/zoeth.png`),
+  FX provisoires dans `personnages/zoeth/vfx/`.
+- Backend : `zoeth` ajouté à `CLASSES` (même version de catalogue). **Mets à jour l'API avant le
+  serveur de jeu** : le serveur compare son catalogue à celui de l'API au démarrage et refuse de
+  démarrer s'ils diffèrent.
+
 ## Écran de connexion animé (version et protocole inchangés)
 
 L'ancien écran de connexion (panneau central, théâtre, en-tête, barre d'état, textes sur

@@ -604,6 +604,9 @@ func peut_lancer(lanceur: Entite, sort: Sort) -> bool:
 	if lanceur.relances.get(sort, 0) > 0:
 		return false
 
+	if not sort.condition_remplie(lanceur):
+		return false
+
 	var deja_lances: int = lanceur.lancers_ce_tour.get(
 		sort, 0
 	)

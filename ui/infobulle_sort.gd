@@ -195,6 +195,13 @@ func creer_restrictions(
 			else "Relance : aucune"
 	)
 
+	if not sort.apres_sort.is_empty():
+		ajouter_info(
+			grille,
+			"Condition : après %s ce tour" % nom_sort_requis(sort, lanceur),
+			Color("#ffd27a")
+		)
+
 	if etat and not etat.peut_lancer(lanceur, sort):
 		ajouter_info(
 			grille,
@@ -428,6 +435,15 @@ func creer_details(
 		"PA disponibles : %d" % lanceur.pa,
 		COULEUR_PA
 	)
+
+
+## Nom du sort exigé par « apres_sort », pris dans le grimoire du lanceur.
+func nom_sort_requis(sort: Sort, lanceur: Entite) -> String:
+	if lanceur != null:
+		for autre in lanceur.sorts:
+			if autre != null and autre.identifiant == sort.apres_sort:
+				return autre.nom
+	return sort.apres_sort.capitalize()
 
 
 func nom_ciblage(ciblage: Sort.Ciblage) -> String:

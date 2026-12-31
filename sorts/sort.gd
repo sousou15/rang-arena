@@ -34,6 +34,11 @@ enum Ciblage {
 
 @export var lancers_par_tour := 0
 @export var relance := 0
+## Identifiant d'un sort du même lanceur qui doit avoir été lancé pendant ce
+## tour (Dernière prise après Flemme). Vide : aucune condition. La donnée vient
+## de lancers_ce_tour : propre au lanceur, vidée à la fin de son tour et déjà
+## transmise dans les instantanés (reconnexion comprise).
+@export var apres_sort := ""
 @export var ligne_de_vue := true
 @export var lancer_en_ligne := false
 @export var ciblage := Ciblage.TOUTES_CASES
@@ -51,3 +56,13 @@ func zone_effective() -> ZoneEffet:
 	zone.rayon_max = rayon_zone
 
 	return zone
+
+
+## Vrai si la condition « après un sort ce tour » est remplie (ou absente).
+func condition_remplie(lanceur: Entite) -> bool:
+	if apres_sort.is_empty():
+		return true
+	for deja in lanceur.lancers_ce_tour:
+		if deja is Sort and deja.identifiant == apres_sort and int(lanceur.lancers_ce_tour[deja]) > 0:
+			return true
+	return false

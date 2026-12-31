@@ -89,6 +89,7 @@ const ACCENTS := {
 	"siphon": Color("ff7cc4"),
 	"lumpen": Color("a8ef74"),
 	"farba": Color("cfa6ff"),
+	"zoeth": Color("20d9cf"),
 }
 const VICTOIRE := Color("4aa3ff")
 const DEFAITE := Color("ff5a6a")
@@ -96,8 +97,12 @@ const ANNULEE := Color("8f8597")
 const AZUR := Color("5aa8ff")
 const CARMIN := Color("ff5a72")
 
+## Classe sans accent déclaré (ajoutée plus tard) : sa teinte, sinon l'or.
 static func accent(classe: String) -> Color:
-	return ACCENTS.get(classe, OR)
+	if ACCENTS.has(classe):
+		return ACCENTS[classe]
+	var fiche := CatalogueArena.classe(classe)
+	return fiche.teinte.lightened(0.2) if fiche != null else OR
 
 ## Panneau des écrans de jeu : fond mauve dégradé vers le noir, bordure dorée
 ## fine, filet lumineux en haut, ombre. Rend le panneau (les enfants peuvent

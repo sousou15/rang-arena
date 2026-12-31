@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="Sort" format=3]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" path="res://personnages/zoeth/icones/derniere_prise.png" id="icon"]
+[ext_resource type="Script" path="res://sorts/effet_degats.gd" id="degats"]
+[ext_resource type="PackedScene" path="res://personnages/zoeth/vfx/lancement.tscn" id="effet_lancement"]
+[ext_resource type="PackedScene" path="res://personnages/zoeth/vfx/impact.tscn" id="effet_impact"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("degats")
+degats_min = 41
+degats_max = 47
+couleur = 1
+bonus_sous_moitie = 0
+vol_vie = 0
+
+[resource]
+script = ExtResource("sort")
+animation_lanceur = "cast_one_hand"
+effet_lancement = ExtResource("effet_lancement")
+effet_impact = ExtResource("effet_impact")
+duree_visuelle = 0.45
+identifiant = "derniere_prise"
+nom = "Dernière prise"
+description = "La prise qu’on garde : seulement après Flemme, pendant le même tour."
+icone = ExtResource("icon")
+cout_pa = 5
+portee_min = 1
+portee_max = 1
+portee_flexible = false
+lancers_par_tour = 1
+relance = 3
+apres_sort = "flemme"
+ciblage = 3
+lancer_en_ligne = false
+ligne_de_vue = true
+rayon_zone = 0
+effets = Array[ExtResource("ef")]([SubResource("e0")])
