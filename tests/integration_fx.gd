@@ -56,7 +56,6 @@ func _ready() -> void:
 	assert(flambeur.lecteur.has_animation("idle_classe"))
 	await capture_fx("Plateau")
 	var joues := {}
-	var nb_images := 0
 	for id in [10,11,12,13]:
 		var acteur: Entite = c.entites[id]
 		var modele: EntiteVue = combat.noeuds[combat.entites_reseau[id]]
@@ -83,34 +82,23 @@ func _ready() -> void:
 			var action: Dictionary = combat.file_fx.front()
 			assert(action.demarre and modele.lecteur.current_animation==fiche.clip)
 			var effet = action.effet
-			if fiche.classe!="flambeur":
-				assert(effet.mat.shader.get_shader_uniform_list().size()>=10)
+			assert(effet.mat.shader.get_shader_uniform_list().size()>=10)
 			while not action.frappe:await get_tree().process_frame
 			await get_tree().process_frame
 			assert(is_instance_valid(effet) and effet.visible)
+			assert(effet.surface.size.x>0)
+			assert(effet.mat.get_shader_parameter("goal").is_finite())
+			if cle=="ruee":
+				assert(modele.position.is_equal_approx(combat.grille.cellule_vers_position(acteur.cellule)))
 			if fiche.classe=="flambeur":
-				var flamme = effet.feu
-				assert(flamme.mesh and flamme.mesh.get_surface_count()==1)
-				assert(flamme.lumiere.light_energy>0.0)
-				assert(flamme.material_override.shader == combat.Effet.Feu.FEU)
-				if cle=="sang_brulant":
-					assert(is_equal_approx(flamme.material_override.get_shader_parameter("portee"),3.0))
-				for maillage: ArrayMesh in flamme.images:
-					var couleurs_fx: PackedColorArray = maillage.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-					assert(couleurs_fx.size()>0 and couleurs_fx[0].r>0)
-					nb_images+=1
-				if cle=="ruee":
-					assert(modele.position.is_equal_approx(combat.grille.cellule_vers_position(acteur.cellule)))
+				assert(modele.rig.mat.get_shader_parameter("braise")>0.0)
 				await capture_fx(cle)
-			else:
-				assert(effet.surface.size.x>0)
-				assert(effet.mat.get_shader_parameter("goal").is_finite())
 			if cle in ["jugement","chaos","ponction","carapace","rayon"]:
 				await capture_fx(cle)
 			while not combat.file_fx.is_empty():await get_tree().process_frame
 			joues[cle]=true
 			nb+=1
-	assert(joues.size()==30 and nb_images==201)
+	assert(joues.size()==30)
 	for i in 55:await get_tree().process_frame
 	assert(v.lecteur.current_animation=="idle_combat")
 	# Deux sorts identiques rapprochés suivis d'un déplacement. Le serveur

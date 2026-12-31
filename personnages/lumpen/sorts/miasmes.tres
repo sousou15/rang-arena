@@ -27,7 +27,7 @@ effets_associes = Array[ExtResource("ef")]([SubResource("e0")])
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_throw"
+animation_lanceur = "cast_miasmes"
 identifiant = "miasmes"
 nom = "Miasmes"
 description = "Flaque de deux rounds, poison sur entrée."

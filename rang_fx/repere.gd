@@ -8,6 +8,7 @@ const ZONES={
  "flambeur":["Écharpe et étoffes","Cheveux","Veste et pantalon","Ornements","Marques des bras"],
  "lieur":["Peau turquoise","Cheveux","Foulard","Pantalon","Intérieur des oreilles"],
  "siphon":["Combinaison","Cheveux","Cuir sombre","Laiton","Réservoirs"],
+ "lumpen":["Peau","Capuche et cape","Tunique et pantalon","Étoffes ocre","Cuir"],
  "farba":["Robe","Barbe et cheveux","Cornes","Broderies dorées","Peau"]
 }
 var points={}
@@ -33,9 +34,12 @@ func installer(id:String)->void:
  _point("Poitrine","Spine2",Vector3(0,.15 if id=="farba" else .05,.31 if id=="farba" else .15))
  _point("Tete","Head",Vector3(0,.12,.14))
  var v=Vector3(.058,-.053,.02)
+ if id=="flambeur":v=Vector3(.072,-.068,.02) # les poings, à hauteur des phalanges
  _point("Gauche","LeftHand",v)
  _point("Droite","RightHand",Vector3(-v.x,v.y,v.z))
  _point("EntreMains","",Vector3.ZERO)
+ if id=="lumpen":
+  _point("Bouche","Head",Vector3(0,.1,.24))
  if id=="siphon":
   _point("Reservoir","Spine2",Vector3(.26,.17,-.22))
   _point("ReservoirD","Spine2",Vector3(-.26,.17,-.22))
@@ -92,7 +96,11 @@ static func peindre(modele:Node, id:String, couleurs:Dictionary) -> ShaderMateri
   local.set_shader_parameter("relief",source.normal_texture)
   local.set_shader_parameter("matiere",source.roughness_texture if source.roughness_texture else source.metallic_texture)
   mesh.set_meta("palette_rang",local)
-  if DisplayServer.get_name()!="headless":mesh.set_surface_override_material(0,local)
+  if DisplayServer.get_name()!="headless":
+   mesh.set_surface_override_material(0,local)
+   # Un visage séparé du corps mais peint avec la même matière suit la palette.
+   for i in range(1,meshes.size()):
+    if meshes[i].get_active_material(0)==source:meshes[i].set_surface_override_material(0,local)
  palette(local,couleurs)
  return local
 
@@ -114,6 +122,7 @@ func _demarrer(clip:StringName)->void:
 func _process(_delta:float)->void:
  if not is_instance_valid(squelette):return
  actualiser()
+ if classe=="flambeur" and mat:mat.set_shader_parameter("braise",_braise())
  if actif=="":return
  if lecteur.current_animation!=fiche.clip:
   actif=""
@@ -124,3 +133,10 @@ func _process(_delta:float)->void:
   var instant=anim.get_marker_time(phase)
   if passage<instant and instant<=temps:evenement.emit(actif,str(phase),fiche)
  passage=temps
+
+# Flambeur : les marques s'allument pendant la charge et s'éteignent à la fin du clip.
+func _braise()->float:
+ if actif=="" or fiche.classe!="flambeur" or lecteur.current_animation!=fiche.clip:return 0.0
+ var t=lecteur.current_animation_position
+ var fin=lecteur.current_animation_length
+ return smoothstep(fiche.charge/30.0,fiche.depart/30.0,t)*(1.0-smoothstep(fin-.43,fin-.1,t))

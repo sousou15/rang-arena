@@ -4,6 +4,7 @@ uniform sampler2D base : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D zones : filter_nearest, repeat_disable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap;
 uniform sampler2D matiere : filter_linear_mipmap;
+uniform float braise = 0.0; // 0 = éteint, 1 = marques incandescentes (canal vert de zones)
 uniform vec4 color_1 : source_color = vec4(1.0);
 uniform vec4 color_2 : source_color = vec4(1.0);
 uniform vec4 color_3 : source_color = vec4(1.0);
@@ -26,6 +27,11 @@ void fragment(){
  float clair = min(c.r,min(c.g,c.b));
  ombre = mix(ombre, 0.72+0.3*sqrt(value), clair*clair);
  ALBEDO = clair>0.9999 ? raw : c*ombre;
+ if(braise>0.0){
+  float m = braise*texture(zones,UV).g;
+  ALBEDO *= 1.0-0.7*m;
+  EMISSION = m*mix(vec3(1.0,0.10,0.01),vec3(1.7,0.52,0.06),smoothstep(0.35,1.0,value))*1.3;
+ }
  vec3 orm = texture(matiere,UV).rgb;
  METALLIC = orm.b;
  ROUGHNESS = orm.g;

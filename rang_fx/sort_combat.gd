@@ -4,11 +4,11 @@ extends Node2D
 const SHADER = preload("res://rang_fx/reference.gdshader")
 const IDS = ["jugement","chaos","ponction","eclat","grace","rayon","halo","lueur",
 	"dissonance","pesanteur","echo","distorsion","voile","aspiration","carapace","onde",
-	"etau","garde","rondache","pas","souffle","bandage","tir","vigilance"]
-const Feu = preload("res://rang_fx/flambeur/feu.gd")
-var feu: Feu
-const SOI = ["aura_sang","fournaise","carapace","onde","vigilance","rondache","bandage"]
-const TEINTES = {"lieur":"ffac24","farba":"9634ff","siphon":"ff1878","commun":"42cdd4"}
+	"etau","garde","rondache","pas","souffle","bandage","tir","vigilance",
+	"dard","bave","peau","miasmes","venin","crachat",
+	"flambade","sang_brulant","aura_sang","ruee","rage","fournaise"]
+const SOI = ["aura_sang","fournaise","carapace","onde","vigilance","rondache","bandage","peau"]
+const TEINTES = {"lieur":"ffac24","farba":"9634ff","siphon":"ff1878","lumpen":"a8ef74","flambeur":"ff8033","commun":"42cdd4"}
 var camera: Camera3D
 var lanceur: EntiteVue
 var cible: EntiteVue
@@ -39,13 +39,7 @@ func installer(cam: Camera3D, acteur: EntiteVue, vise: EntiteVue, position_case:
 	fiche = donnees
 	vitesse = cadence
 	impact = fiche.impact / 30.0
-	duree = 1.32 if id in ["garde","carapace","rondache","vigilance","echo"] else 1.08
-	if fiche.classe == "flambeur":
-		feu = Feu.new()
-		add_child(feu)
-		feu.installer(cle,lanceur,point_case)
-		process_priority = 80
-		return
+	duree = 1.32 if id in ["garde","carapace","rondache","vigilance","echo","miasmes","peau","aura_sang"] else 1.08
 	surface = ColorRect.new()
 	lampe = OmniLight3D.new()
 	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -53,7 +47,7 @@ func installer(cam: Camera3D, acteur: EntiteVue, vise: EntiteVue, position_case:
 	surface.material = mat
 	add_child(surface)
 	add_child(lampe)
-	lampe.light_color = Color(TEINTES[fiche.classe])
+	lampe.light_color = Color("ff2846" if cle in ["sang_brulant","aura_sang"] else TEINTES[fiche.classe])
 	lampe.omni_range = 1.55
 	lampe.light_energy = 0.0
 	mat.set_shader_parameter("spell",IDS.find(cle))
@@ -76,20 +70,17 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	temps += delta * vitesse
-	if feu:
-		if not feu.avancer(temps * 30.0):
-			queue_free()
-		return
 	if temps < fiche.charge/30.0:
 		return
 	var age := temps - impact
 	if age >= duree:
 		queue_free()
 		return
-	if not parti:
+	# Le lien de Sang brûlant et la traînée de la Ruée suivent le corps jusqu'au bout.
+	if not parti or cle in ["sang_brulant","ruee"]:
 		depart = source if cle == "pas" else _ancre(lanceur,fiche.origine,source+Vector3.UP)
 		parti = temps >= fiche.depart/30.0
-	if not visible or age < 0.0:
+	if not visible or age < 0.0 or cle == "sang_brulant":
 		sol = point_case
 		destination = point_case
 		if cle != "pas" and is_instance_valid(cible):
@@ -102,7 +93,10 @@ func _process(delta: float) -> void:
 	var b := camera.unproject_position(destination)
 	var c := camera.unproject_position(sol)
 	var echelle := maxf(0.06,camera.unproject_position(sol + camera.global_basis.x).distance_to(c)/243.59)
-	var zone := Rect2(a,Vector2.ZERO).expand(b).expand(c).grow(315.0*echelle)
+	var zone := Rect2(a,Vector2.ZERO).expand(b).expand(c)
+	if cle == "ruee":
+		zone = zone.expand(camera.unproject_position(source))
+	zone = zone.grow(315.0*echelle)
 	zone = zone.expand(c + Vector2.UP * 470.0*echelle)
 	surface.position = zone.position
 	surface.size = zone.size
@@ -113,6 +107,8 @@ func _process(delta: float) -> void:
 	for nom in ["Reservoir","ReservoirD"]:
 		var p := _ancre(lanceur,nom,source+Vector3.UP)
 		mat.set_shader_parameter("tank" if nom=="Reservoir" else "tank2",(camera.unproject_position(p)-zone.position)/echelle)
+	if cle == "ruee": # case de départ, d'où part la traînée
+		mat.set_shader_parameter("tank",(camera.unproject_position(source)-zone.position)/echelle)
 	mat.set_shader_parameter("age",age)
 	lampe.global_position = (depart if age<0 else destination)+Vector3.UP*0.24
 	lampe.light_energy = 0.48 if age<0 else maxf(0,1.35-age*3.1)

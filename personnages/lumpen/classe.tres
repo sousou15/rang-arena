@@ -20,6 +20,11 @@ emprise = 1
 entrave = 1
 [resource]
 script = ExtResource("1")
+chemin_scene = "res://personnages/lumpen/modeles/Lumpen_Arena.glb"
+classe_fx = "lumpen"
+taille_menu = 1.12
+marche = "walking"
+vitesse = 2.0
 ordre = 30
 role = "Poison · Distance"
 portrait = ExtResource("miniature")

@@ -22,7 +22,7 @@ rayon_max = 1
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_throw"
+animation_lanceur = "cast_bave"
 identifiant = "bave"
 nom = "Bave de crapaud"
 description = ""
