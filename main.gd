@@ -77,6 +77,7 @@ func _ready():
 	cadre_hud.ranger([bouton_fin_tour, hud, barre_sorts])
 	barre_sorts.initialiser_infobulle($CanvasLayer)
 	timeline.initialiser_infobulle($CanvasLayer)
+	vue_zones.plateau = plateau
 	add_child(vue_zones)
 	$CanvasLayer.add_child(marqueurs_prets)
 	infos_survol = InfosSurvol.new($CanvasLayer, camera, noeuds, cadre_hud)

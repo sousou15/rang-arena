@@ -90,10 +90,10 @@ func _ready() -> void:
 			assert(effet.mat.get_shader_parameter("goal").is_finite())
 			if cle=="ruee":
 				assert(modele.position.is_equal_approx(combat.grille.cellule_vers_position(acteur.cellule)))
-			if fiche.classe=="flambeur":
+			if fiche.classe in ["flambeur","farba"]:
 				assert(modele.rig.mat.get_shader_parameter("braise")>0.0)
 				await capture_fx(cle)
-			if cle in ["jugement","chaos","ponction","carapace","rayon"]:
+			if cle in ["jugement","ponction","carapace","rayon"]:
 				await capture_fx(cle)
 			while not combat.file_fx.is_empty():await get_tree().process_frame
 			joues[cle]=true

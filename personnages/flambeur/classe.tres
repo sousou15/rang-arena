@@ -11,6 +11,7 @@
 [ext_resource type="Texture2D" path="res://personnages/flambeur/illustrations/miniature.webp" id="miniature"]
 [ext_resource type="Texture2D" path="res://personnages/flambeur/illustrations/portrait.webp" id="portrait"]
 [ext_resource type="Texture2D" path="res://personnages/flambeur/illustrations/illustration.webp" id="illustration"]
+[ext_resource type="PackedScene" path="res://ui/rang/ilots/ilot_flambeur.scn" id="ilot"]
 [sub_resource type="Resource" id="stats"]
 script = ExtResource("2")
 intensite = 1500
@@ -20,6 +21,7 @@ emprise = 1
 entrave = 1
 [resource]
 script = ExtResource("1")
+scene_ilot = ExtResource("ilot")
 chemin_scene = "res://personnages/flambeur/modeles/Flambeur_Arena.glb"
 classe_fx = "flambeur"
 taille_menu = 1.12

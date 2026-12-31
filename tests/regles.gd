@@ -137,10 +137,10 @@ func zoeth() -> void:
 	verifie(c.pv == 10000 and c.pa == 16 and c.pm == 6, "zoeth : PV PA PM")
 	var k := c.caracteristiques
 	verifie(k.intensite == 1500 and k.critique == 10 and k.amplification == 25 and k.emprise == 1 and k.entrave == 1, "zoeth : caractéristiques")
-	verifie(c.chemin_scene.is_empty() and c.scene == null and c.modele(true) == null, "zoeth : pas de modèle 3D")
+	verifie(c.classe_fx == "zoeth" and ResourceLoader.exists(c.chemin_scene), "zoeth : modèle 3D")
 	verifie(c.portrait != null and c.portrait_selection != null and c.illustration != null, "zoeth : trois images")
 	var vue := c.creer_vue()
-	verifie(vue.hauteur_manuelle > 1.0 and not vue.find_children("*", "MeshInstance3D", true, false).is_empty(), "zoeth : figure provisoire")
+	verifie(not vue.find_children("*", "MeshInstance3D", true, false).is_empty(), "zoeth : modèle affiché")
 	vue.free()
 	for sort in c.sorts:
 		verifie(sort.icone != null and sort.icone.get_width() == 160, "zoeth : icône 160 px " + sort.nom)
@@ -297,9 +297,9 @@ func silex() -> void:
 	verifie(c.nom == "Silex" and c.ordre == 70 and c.role == "Protection · Distance" and c.pv == 9000, "silex : fiche, 9 000 PV")
 	var k := c.caracteristiques
 	verifie(k.intensite == 1500 and k.critique == 10 and k.amplification == 25 and k.emprise == 1 and k.entrave == 1, "silex : caractéristiques")
-	verifie(c.chemin_scene.is_empty() and c.modele(true) == null and c.portrait != null and c.illustration != null, "silex : sans modèle, trois images")
+	verifie(c.classe_fx == "silex" and ResourceLoader.exists(c.chemin_scene) and c.portrait != null and c.illustration != null, "silex : modèle 3D, trois images")
 	var vue := c.creer_vue()
-	verifie(not vue.find_children("*", "MeshInstance3D", true, false).is_empty(), "silex : figure provisoire")
+	verifie(not vue.find_children("*", "MeshInstance3D", true, false).is_empty(), "silex : modèle affiché")
 	vue.free()
 	var temoin := c.creer_entite(Vector2i.ZERO, 0)
 	for sort in c.sorts:
@@ -463,7 +463,7 @@ func kinnik() -> void:
 	verifie(c.nom == "Kinnik" and c.ordre == 80 and c.role == "Contrôle · Glyphes et pièges" and c.pv == 10000, "kinnik : fiche")
 	var k := c.caracteristiques
 	verifie(k.intensite == 1500 and k.critique == 10 and k.amplification == 25 and k.emprise == 1 and k.entrave == 1, "kinnik : caractéristiques")
-	verifie(c.chemin_scene.is_empty() and c.modele(true) == null and c.portrait != null and c.illustration != null, "kinnik : sans modèle, trois images")
+	verifie(c.classe_fx == "kinnik" and ResourceLoader.exists(c.chemin_scene) and c.portrait != null and c.illustration != null, "kinnik : modèle 3D, trois images")
 	var temoin := c.creer_entite(Vector2i.ZERO, 0)
 	for sort in c.sorts:
 		verifie(sort.icone != null and sort.icone.get_width() == 160, "kinnik : icône " + sort.nom)

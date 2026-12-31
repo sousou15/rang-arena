@@ -7,8 +7,17 @@ const IDS = ["jugement","chaos","ponction","eclat","grace","rayon","halo","lueur
 	"etau","garde","rondache","pas","souffle","bandage","tir","vigilance",
 	"dard","bave","peau","miasmes","venin","crachat",
 	"flambade","sang_brulant","aura_sang","ruee","rage","fournaise"]
-const SOI = ["aura_sang","fournaise","carapace","onde","vigilance","rondache","bandage","peau"]
-const TEINTES = {"lieur":"ffac24","farba":"9634ff","siphon":"ff1878","lumpen":"a8ef74","flambeur":"ff8033","commun":"42cdd4"}
+# Classes qui ont leur propre shader (rang_fx/<classe>.gdshader) : l'index du sort suit cet ordre.
+const PROPRES = {
+	"zoeth": ["flemme","en_roue_libre","faux_raccord","dans_ta_face","dans_le_viseur","derniere_prise"],
+	"kinnik": ["coup_de_pinceau","rouge_vif","bleu_profond","jaune_solaire","nature_morte","chef_d_oeuvre"],
+	"silex": ["facette","prisme","ecrin","verriere","contre_jour","cristallisation"],
+}
+# Effets dessinés plus grands que ceux des premières classes.
+const GRANDS = ["farba","zoeth","kinnik","silex"]
+const SOI = ["flemme","chef_d_oeuvre","cristallisation","aura_sang","fournaise","carapace","onde","vigilance","rondache","bandage","peau"]
+const TEINTES = {"lieur":"ffac24","farba":"9634ff","siphon":"ff1878","lumpen":"a8ef74","flambeur":"ff8033","commun":"42cdd4",
+	"zoeth":"20d9cf","kinnik":"ffb43c","silex":"7a5cff"}
 var camera: Camera3D
 var lanceur: EntiteVue
 var cible: EntiteVue
@@ -39,18 +48,20 @@ func installer(cam: Camera3D, acteur: EntiteVue, vise: EntiteVue, position_case:
 	fiche = donnees
 	vitesse = cadence
 	impact = fiche.impact / 30.0
-	duree = 1.32 if id in ["garde","carapace","rondache","vigilance","echo","miasmes","peau","aura_sang"] else 1.08
+	duree = 1.32 if id in ["garde","carapace","rondache","vigilance","echo","miasmes","peau","aura_sang"] or donnees.classe == "farba" else 1.08
+	duree = donnees.get("duree",duree)
 	surface = ColorRect.new()
 	lampe = OmniLight3D.new()
 	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mat.shader = SHADER
+	var propre := PROPRES.has(fiche.classe)
+	mat.shader = load("res://rang_fx/%s.gdshader" % fiche.classe) if propre else SHADER
 	surface.material = mat
 	add_child(surface)
 	add_child(lampe)
-	lampe.light_color = Color("ff2846" if cle in ["sang_brulant","aura_sang"] else TEINTES[fiche.classe])
-	lampe.omni_range = 1.55
+	lampe.light_color = Color("ff2846" if cle in ["sang_brulant","aura_sang"] else fiche.get("lumiere",TEINTES[fiche.classe]))
+	lampe.omni_range = 2.4 if fiche.classe in GRANDS else 1.55
 	lampe.light_energy = 0.0
-	mat.set_shader_parameter("spell",IDS.find(cle))
+	mat.set_shader_parameter("spell",PROPRES[fiche.classe].find(cle) if propre else IDS.find(cle))
 	mat.set_shader_parameter("start_time",fiche.charge/30.0-impact)
 	mat.set_shader_parameter("release_time",fiche.depart/30.0-impact)
 	mat.set_shader_parameter("return_time",(fiche.get("retour",fiche.impact+8)-fiche.impact)/30.0)
@@ -69,7 +80,9 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(camera):
 		queue_free()
 		return
-	temps += delta * vitesse
+	# Grands effets : le geste suit la cadence du combat, puis l'effet prend son temps après l'impact.
+	var allure := minf(vitesse,1.15) if fiche.classe in GRANDS and temps >= impact else vitesse
+	temps += delta * allure
 	if temps < fiche.charge/30.0:
 		return
 	var age := temps - impact
@@ -93,11 +106,15 @@ func _process(delta: float) -> void:
 	var b := camera.unproject_position(destination)
 	var c := camera.unproject_position(sol)
 	var echelle := maxf(0.06,camera.unproject_position(sol + camera.global_basis.x).distance_to(c)/243.59)
+	# Effets dessinés plus grands que ceux des premières classes.
+	if fiche.classe in GRANDS:
+		echelle *= 1.35
 	var zone := Rect2(a,Vector2.ZERO).expand(b).expand(c)
 	if cle == "ruee":
 		zone = zone.expand(camera.unproject_position(source))
-	zone = zone.grow(315.0*echelle)
-	zone = zone.expand(c + Vector2.UP * 470.0*echelle)
+	var propre := PROPRES.has(fiche.classe)
+	zone = zone.grow((700.0 if propre else 460.0 if fiche.classe == "farba" else 315.0)*echelle)
+	zone = zone.expand(c + Vector2.UP * (980.0 if propre else 690.0 if fiche.classe == "farba" else 470.0)*echelle)
 	surface.position = zone.position
 	surface.size = zone.size
 	mat.set_shader_parameter("dimensions",zone.size/echelle)

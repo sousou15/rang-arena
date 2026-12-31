@@ -105,40 +105,6 @@ float fracture(vec2 v,float t){
  float crack_end=75.+seed*115.;
  return (bell(d/2.5)*1.25+.43*bell(d/10.))*fall(crack_end*.43,crack_end,r);
 }
-vec3 abyss(vec2 p,float t,vec3 bg){
- vec2 v=p-goal;
- float pulse=rise(-.065,.024,t)*fall(.19,.77,t);
- float grow=rise(release_time,.033,t);
- float r=length(v);
- float hole=(18.+51.*grow)*fall(.13,.54,t);
- float a=polar(v);
- vec2 swirl=spin(3.2*t+2.7*exp(-r*.014))*v;
- float m=cloud(swirl*.025+vec2(3.4*t,0.));
- float edge=r-hole*(.75+m*.52);
- float w=cloud(swirl*.046-2.*t);
- float fade=rise(release_time-.045,.01,t)*fall(.36,.88,t);
- float smoke=fall(73.,178.,r+64.*(m-.5))*rise(.17,.61,w)*fade;
- float gap=fracture(v,t)*rise(-.04,.02,t)*fall(.06,.48,t)*rise(24.,52.,r);
- float corona=bell(edge/11.)*(.44+1.23*w)+bell(edge/3.2)*.65;
- float flash=bell((r-35.-150.*rise(-.02,.36,t))/13.)*bell((t-.11)*6.)*.55;
- float light=gap+flash+smoke*.58+fade*corona+spark(v,510.)*bell((t-.44)*16.);
- float shade=fade*fall(-3.,8.,edge);
- vec3 col=mix(bg,vec3(.079,.012,.16),.62*smoke);
- col=mix(col+violet(light),vec3(.045,.009,.118)+vec3(.14,.02,.3)*w,shade);
- for(int i=0;i<18;i++){
-  float f=float(i);
-  float k=fract(f*.754+.081);
-  float u=sat((t+.013-.15*k)*1.57);
-  float ang=f*2.4+.74*u;
-  vec2 j=spin(-ang)*v-vec2(22.+(75.+128.*k)*(1.-pow(1.-u,3.)),65.*u*u);
-  j=spin(u*3.2+f)*j;
-  float shard=abs(j.x)/(.8+k)+abs(j.y+.67*j.x)*.34;
-  float mask=sin(3.14159*u);
-  col=mix(col,vec3(.14,.023,.24),fall(5.,6.,shard)*mask);
-  col+=violet((bell((shard-5.)/1.1)+.46*fall(-1.,1.,j.x)*fall(4.,5.,shard))*mask);
- }
- return col;
-}
 float pearl(vec2 v,float size){
  vec2 j=v/size;
  float r=length(j);
@@ -299,46 +265,6 @@ float echo5(vec2 p,float t){
  vec2 v=p-goal;
  float u=rise(-.03,.49,t);
  return comet5(p,t,32.)+pulse5(t,.06,.47)*(wave5(v,17.+133.*u,8.,t,28.)+spark(v,267.)+.32*wave5(v,11.+95.*u,4.,t,23.));
-}
-vec3 void5(vec2 p,float t,float charge,float warming,vec3 bg){
- vec2 v=p-goal;
- float r=length(v);
- float life=pulse5(t,.14,.72);
- float k=rise(0.,.55,t);
- float g=charge*.72+warming*wave5(p-hand,31.+11.*sin(t*12.),6.,t,28.);
- float shadow=0.;
- if(spell==8){
-  // Dissonance
-  g+=comet5(p,t,8.)+life*(fracture(v,t)+wave5(v*vec2(.87,1.65),28.+112.*k,5.,t,30.));
-  g+=flecks(v,t,130.,-40.,1);
- }else if(spell==9){
-  // Pesanteur
-  vec2 b=v*vec2(1.,3.8);
-  float rad=161.-95.*rise(-.06,.37,t);
-  float drop=1.-rise(-.12,.34,t);
-  shadow=.77*life*fall(rad*.6,rad+10.,length(b));
-  g+=life*(wave5(b,rad,9.,t,32.)+fracture(b*.72,t)*.61);
-  g+=pulse5(t+.09,.21,.65)*wave5((v+vec2(0.,222.*drop))*vec2(1.,3.),rad*.91,9.,t,34.);
-  g+=flecks(v+vec2(0.,175.),t,92.,103.,1);
- }else if(spell==10){
-  // Écho mauve
-  g+=echo5(p,t)+echo5(p,t-.36666667);
- }else if(spell==11){
-  // Distorsion
-  vec2 q=spin(t*4.+.022*r)*v;
-  float n=cloud(q*.028+t*2.);
-  shadow=life*bell(r/108.)*.72;
-  g+=life*(wave5(q*vec2(.81,1.72),71.+21.*k,10.,t,26.)+n*bell(q.y/16.)*fall(34.,170.,abs(q.x)));
-  g+=flecks(v,t,110.,-87.,1);
- }else{
-  // Voile trouble
-  float n=cloud(v*vec2(.018,.035)+vec2(-t*3.,t));
-  float m=exp(-sq(v/vec2(119.,50.)));
-  shadow=life*m*1.55;
-  g+=life*m*(.42+.85*n+.41*sin(11.*n+t*4.));
-  g+=flecks(v,t,86.,-99.,3)*.65+comet5(p,t,54.);
- }
- return mix(bg,vec3(.064,.014,.134),sat(shadow))+violet(g);
 }
 float pressure5(vec2 p,float t,float charge,float warming){
  vec2 v=p-goal;
@@ -917,6 +843,176 @@ vec4 efecto_flambeur(int spell_l,vec2 p,float t,float start_time_l,float release
  return sobre(ardor(g,sa),sobre(fuego(f,b,t,sa),s));
 }
 
+// ── Farba ──
+// Masa de Vacío: suma al campo f
+void masa(inout float f,vec2 v,float r){if(r<.6){return;}float d=max(0.,1.-.25*sq(v)/(r*r));f+=1.7*d*d*d;}
+// Vacío de dibujo: borde lila encendido, cuerpo violeta y corazón negro con estrellas
+vec4 vacio(float f,vec2 q,float t){
+ if(f<.12){return vec4(0.);}
+ f=1.95*(1.-exp(-f*.72));
+ float n=cloud(q*.016+vec2(t*.6,-t*1.3));float n2=mist(q*.045+n*2.+vec2(-t*2.,t*1.4));
+ float k=f*(.46+.84*n)+(n2-.5)*.42*sat(f)-.05;float m=rise(.36,.42,k);
+ vec3 c=mix(vec3(.97,.80,1.),vec3(.66,.22,1.),rise(.47,.53,k));c=mix(c,vec3(.31,.06,.66),rise(.63,.70,k));c=mix(c,vec3(.05,.008,.12),rise(.84,.93,k));
+ vec2 g=q/15.;vec2 id=floor(g);float es=step(.86,hash21(id))*bell(length(fract(g)-.5)*4.6)*(.55+.45*sin(t*9.+hash21(id+7.)*40.));
+ c+=vec3(.80,.62,1.)*es*rise(.95,1.05,k);return vec4(c*m,m*.98);
+}
+vec4 lila(float v){v=max(v,0.);return vec4(vec3(.60,.17,1.)*v+vec3(.40,.52,.05)*rise(.75,1.9,v),.32*sat(v));}
+// Aro plano de tres tonos. d: distancia a la línea; w: medio grosor
+vec4 aro_v(float d,float w){
+ if(w<.7){return vec4(0.);}
+ float a=abs(d);float m=fall(w,w+1.6,a);vec3 c=mix(vec3(.98,.85,1.),vec3(.64,.20,1.),rise(w*.24,w*.46,a));c=mix(c,vec3(.17,.02,.36),rise(w*.66,w*.86,a));return vec4(c*m,m);
+}
+vec4 tenue(vec4 c,float k){return c*sat(k);}
+// Rayo quebrado de A a B, cambia 24 veces por segundo
+vec4 rayo(vec2 p,vec2 A,vec2 B,float amp,float w,float se,float t){
+ vec2 d=B-A;float L=length(d);if(L<6.){return vec4(0.);}vec2 e=d/L;float x=dot(p-A,e);float y=dot(p-A,vec2(-e.y,e.x));if(x<-w||x>L+w||abs(y)>amp*1.7+w*2.){return vec4(0.);}
+ float s=floor(t*24.);float z=sin(3.14159*sat(x/L));y+=((mist(vec2(x*.040,se+s*3.7))-.5)*2.+(mist(vec2(x*.12,se*2.+s*5.3))-.5)*.9)*amp*z;
+ return tenue(aro_v(y,w*(.55+.45*z)*1.5),rise(-w,0.,x)*fall(L,L+w,x));
+}
+// Grietas en estrella: negras por dentro y encendidas en el borde
+vec4 grietas(vec2 v,float R,int n,float w,float se,float luz){
+ float g=9.;float r=length(v);if(r>R*1.15){return vec4(0.);}
+ for(int i=0;i<n;i++){float k=float(i);float an=(k+.36*sin(k*3.1+se))*6.28318/float(n)+se;vec2 u=vec2(cos(an),sin(an));float x=dot(v,u);if(x<0.){continue;}
+  float lr=R*(.62+.38*fract(k*.618+se));float y=dot(v,vec2(-u.y,u.x))+(mist(vec2(x*.034,k*7.+se))-.5)*min(74.,x*.75)+(mist(vec2(x*.10,k*3.+se))-.5)*13.;g=min(g,abs(y)/max(.01,w*(1.-x/lr)*rise(0.,.16,1.-x/lr)+.01)+9.*step(lr,x));}
+ float m=fall(1.42,1.62,g);vec3 c=mix(vec3(.04,.0,.10),vec3(.64,.20,1.),rise(.58,.70,g));c=mix(c,vec3(.98,.84,1.),rise(.92,1.05,g));c=mix(c,mix(vec3(.98,.86,1.),vec3(.58,.16,1.),rise(.35,.75,g)),luz);return vec4(c*m,m);
+}
+// Esquirla tallada: una cara clara y otra oscura. pa: tono azul de los puntos de acción
+vec4 esquirla(vec2 j,float s,float pa){
+ float d=abs(j.x)*1.55+abs(j.y)*.62-s;float m=fall(-.6,1.,d);vec3 c=mix(mix(vec3(.20,.04,.44),vec3(.52,.16,.95),step(0.,j.x)),mix(vec3(.08,.20,.62),vec3(.24,.56,1.),step(0.,j.x)),pa);c=mix(c,vec3(.95,.86,1.),rise(-3.8,-2.4,d));return vec4(c*m,m);
+}
+// Bruma de dibujo, tres tonos lilas y borde comido por el ruido
+vec4 bruma(vec2 v,vec2 R,float t,float dens){vec4 h=humo(v,R,t,dens);if(h.a<.004){return vec4(0.);}float l=dot(h.rgb,vec3(.30,.59,.11))/h.a;vec3 c=mix(vec3(.25,.07,.46),vec3(.52,.22,.84),rise(.24,.30,l));c=mix(c,vec3(.82,.60,1.),rise(.56,.64,l));return vec4(c*h.a,h.a);}
+// Galón de empuje
+vec4 galon(vec2 q,float s,float w){float d=max(abs(q.x+abs(q.y)*.62)-w,abs(q.y)-s);float m=fall(-.8,.8,d);vec3 c=mix(vec3(.60,.18,1.),vec3(.96,.82,1.),rise(-w*.72,-w*.35,d));c=mix(c,vec3(.17,.02,.36),rise(-2.4,-1.2,d));return vec4(c*m,m);}
+float flujo(vec2 v,float t,float R0,float R1,int n){float s=0.;for(int i=0;i<n;i++){float k=float(i);float z=fract(t*1.7+k*.618);float r=mix(R1,R0,z*z);float a=k*2.39996+z*1.5;vec2 e=vec2(cos(a),sin(a));vec2 q=v-e*r;s+=bell(dot(q,vec2(-e.y,e.x))/3.)*bell(dot(q,e)/(9.+20.*z))*rise(0.,.2,z)*fall(.88,1.,z);}return s;}
+// un impulso del Écho: tau = 0 en el impacto; k = tamaño
+vec4 impulso(vec2 p,float tau,float vuelo,vec2 A,vec2 B,float k,float t){
+ vec2 d=B-A;float L=max(1.,length(d));vec2 e=d/L;vec2 no=vec2(-e.y,e.x);vec4 s=vec4(0.);float f=0.;vec2 v=p-B;
+ float u=sat((tau+vuelo)/vuelo);float vive=rise(-vuelo-.01,-vuelo+.02,tau)*fall(-.005,.05,tau);
+ if(vive>0.){for(int i=0;i<5;i++){float z=float(i);vec2 q=p-mix(A,B,sat(u-.11*z));float x=dot(q,e);float y=dot(q,no);s=sobre(tenue(aro_v(length(vec2(x*2.7,y))-(34.+15.*z)*k,(9.-1.3*z)*k),vive*(1.-.14*z)*step(.02,u-.11*z+.02)),s);}
+  masa(f,p-mix(A,B,u),36.*k*vive);masa(f,p-mix(A,B,sat(u-.07)),26.*k*vive);}
+ float on=rise(-.012,.012,tau);
+ if(on>0.){float r=length(v);for(int i=0;i<4;i++){float z=float(i);float w=rise(-.03+.075*z,.52+.075*z,tau);float rad=(26.+(232.-26.*z)*(1.-(1.-w)*(1.-w)))*k;s=sobre(tenue(aro_v(r-rad,(17.-3.2*z)*(1.-.62*w)*k),on*step(.001,w)*fall(.34+.09*z,.66+.09*z,tau)),s);}
+  for(int i=0;i<8;i++){float z=float(i);float a=z*.7854+.4+k;float ex=1.-exp(-8.*max(tau,0.));masa(f,v-vec2(cos(a),sin(a))*(24.+92.*ex)*k,(31.+5.*sin(z*3.))*k*on*fall(.06,.40,tau));}}
+ return sobre(lila(on*fall(.02,.26,tau)*(1.4*spark(v,1500.*k*k)+.9*bell(length(v)/(120.*k)))+vive*.5*bell(length(p-mix(A,B,u))/(80.*k))),sobre(vacio(f,v,t),s));
+}
+// lente que retuerce la imagen: Chaos y Distorsion doblan el espacio, Pesanteur lo hunde
+vec2 lente_farba(int spell_l,vec2 p,float t,vec2 goal_l,vec2 ground_l){
+ vec2 h=p-goal_l;
+ if(spell_l==1){return spin(1.25)*h*bell(length(h)/178.)*.46*rise(-.05,.05,t)*fall(.30,.72,t);}
+ if(spell_l==8){return vec2(sin(p.y*.11+t*95.)*15.,0.)*bell(length(h)/170.)*rise(-.01,.01,t)*fall(.12,.55,t);}
+ if(spell_l==9){vec2 b=p-ground_l;return vec2(b.x*.10,-(b.y+230.)*.20)*bell(b.x/170.)*bell((b.y+150.)/260.)*rise(-.02,.05,t)*fall(.22,.6,t);}
+ if(spell_l==11){return spin(1.45)*h*bell(length(h*vec2(1.,1.35))/205.)*.62*rise(-.02,.08,t)*fall(.42,.82,t);}
+ return vec2(0.);
+}
+// 1 Chaos · 8 Dissonance · 9 Pesanteur · 10 Écho mauve · 11 Distorsion · 12 Voile trouble
+vec4 efecto_farba(int spell_l,vec2 p,float t,float start_time_l,float release_time_l,vec2 hand_l,vec2 goal_l,vec2 ground_l){
+ float aim=rise(start_time_l,release_time_l,t);float carga=rise(start_time_l,start_time_l+.08,t)*fall(release_time_l,release_time_l+.05,t);float vuela=rise(release_time_l-.01,release_time_l+.01,t)*fall(0.,.03,t);
+ float u=sat((t-release_time_l)/max(-release_time_l,.01));float on=rise(-.012,.012,t);float ex=1.-exp(-7.*max(t,0.));
+ vec2 h=p-hand_l;vec2 v=p-goal_l;vec2 b=p-ground_l;vec2 eje=normalize(goal_l-hand_l+vec2(.001,0.));vec2 no=vec2(-eje.y,eje.x);float r=length(v);
+ vec4 s=vec4(0.);float f=0.;float g=0.;
+ if(spell_l==1){
+  // Chaos: esfera negra sobre los cuernos con dos arcos a contramano; en la víctima se abre un agujero que se traga lo que rompe
+  vec2 oc=hand_l-vec2(0.,205.*fall(release_time_l-.13,release_time_l+.01,t));vec2 o=p-oc;float ro=length(o);float R=20.+56.*aim;
+  if(carga>0.){masa(f,o,R*1.75*carga);masa(f,o,R*1.1*carga);for(int i=0;i<7;i++){float k=float(i);float a=k*.8976+t*5.;masa(f,o-vec2(cos(a),sin(a))*R*.92,(R*.40+4.*sin(k*3.+t*11.))*carga);}
+   g+=carga*(.62*bell(ro/(150.+60.*aim))+.95*flujo(o,t,R,330.,18));}
+  vec2 bo=mix(oc,goal_l,u*u*(3.-2.*u)*.35+u*.65)-vec2(0.,96.*sin(3.14159*u));vec2 j=p-bo;
+  if(vuela>0.){masa(f,j,102.*vuela);masa(f,j,66.*vuela);for(int i=1;i<9;i++){float z=sat(u-.062*float(i));vec2 q=mix(oc,goal_l,z)-vec2(0.,96.*sin(3.14159*z));masa(f,p-q,(66.-6.4*float(i))*vuela*step(.01,u));}g+=vuela*.8*bell(length(j)/150.);}
+  float H=(34.+98.*ex)*on*(1.-rise(.56,.72,t));
+  if(H>1.){masa(f,v,H*1.42);for(int i=0;i<12;i++){float k=float(i);float z=fract(k*.0833+t*.55);float a=k*2.0944+z*4.2-t*3.;masa(f,v-vec2(cos(a),sin(a))*H*mix(2.35,.9,z),H*(.20+.26*z)*rise(0.,.2,z));}}
+  s=tenue(grietas(v,(150.+300.*ex)*on,9,25.,.6,0.),fall(.46,.70,t));
+  s=sobre(tenue(aro_v(r-(40.+345.*ex),17.*(1.-.72*ex)),on*fall(.16,.42,t)),s);s=sobre(tenue(aro_v(r-(20.+235.*(1.-exp(-5.*max(t-.07,0.)))),12.),step(.07,t)*fall(.22,.50,t)),s);
+  vec2 di=spin(.34)*v*vec2(1.,2.9);float dd=length(di);vec4 disco=tenue(aro_v(dd-H*2.05,13.),step(3.,H));disco=sobre(tenue(aro_v(dd-H*2.62,6.),step(3.,H)),disco);
+  s=sobre(disco,s);s=sobre(vacio(f,(vuela>.5&&t<0.)?j:(t<0.?o:v),t),s);s=sobre(tenue(disco,rise(-4.,4.,di.y)),s);
+  // los dos arcos, uno contra el otro
+  float ar=max(carga,vuela);if(ar>0.){vec2 c=t<release_time_l?o:j;float Rc=t<release_time_l?R:62.;float an=polar(c);for(int i=0;i<2;i++){float k=float(i);float sg=1.-2.*k;float cs=cos(an-sg*t*13.-k*2.);s=sobre(tenue(aro_v(length(c)-(Rc*1.42+24.+27.*k),(15.-3.*k)*rise(-.25,.85,cs)),ar),s);}}
+  for(int i=0;i<3;i++){float k=float(i);float a=k*2.1+floor(t*12.)*1.7;s=sobre(tenue(rayo(p,oc,oc+vec2(cos(a),sin(a))*(R+128.),34.,3.4,k*9.+2.,t),carga*rise(.35,.6,aim)),s);s=sobre(tenue(rayo(p,goal_l,goal_l+vec2(cos(a),sin(a)*.9)*(H+165.),40.,4.2,k*7.+1.,t),step(3.,H)*rise(.02,.06,t)),s);}
+  if(t>0.&&t<.74){for(int i=0;i<20;i++){float k=float(i);float z=fract(k*.618+.08);float w=sat(t/(.50+.20*z));float ra=H*.8+(110.+235.*z)*sin(3.14159*pow(w,.62));float a=k*2.39996+1.9*w*w;vec2 q=v-vec2(cos(a),sin(a)*.86)*ra;s=sobre(tenue(esquirla(spin(a+k+t*7.)*q,(8.+17.*fract(k*.37))*(1.-.45*w),0.),fall(.90,1.,w)),s);}}
+  float im=bell((t-.70)*17.);g+=on*fall(.02,.24,t)*(1.7*spark(v,3200.)+1.1*spark(spin(.78)*v,1300.)+1.1*bell(r/150.))+im*(1.6*spark(v,2100.)+.8*bell(r/120.));
+  s=sobre(tenue(aro_v(r-210.*rise(.70,.98,t),8.),step(.70,t)*fall(.82,1.02,t)),s);
+  // dos esquirlas azules: los PA que pierde
+  for(int i=0;i<2;i++){float k=float(i)*2.-1.;float w=rise(.10,.40,t);vec2 q=v-vec2(k*(24.+62.*w),-54.-104.*w-46.*rise(.4,1.25,t));s=sobre(tenue(esquirla(spin(k*(.35+.2*sin(t*6.)))*q,31.*w,1.),step(.1,t)*fall(.98,1.24,t)),s);g+=.45*w*fall(.9,1.2,t)*bell(length(q)/40.);}
+ }else if(spell_l==8){
+  // Dissonance: chasquido, dos rayos en zigzag y ondas dentadas que hacen vibrar la cara
+  float rh=length(h);for(int i=0;i<3;i++){float k=float(i);float z=fract(t*3.6+k*.333);s=sobre(tenue(aro_v(rh-mix(118.,12.,z),6.5*z+1.5),carga*rise(0.,.25,z)),s);}
+  masa(f,h,(8.+15.*aim)*carga);float cha=rise(release_time_l-.012,release_time_l+.004,t)*fall(release_time_l+.02,release_time_l+.16,t);
+  g+=carga*.6*bell(rh/78.)+cha*(1.9*spark(h,2100.)+1.3*spark(spin(.78)*h,800.)+bell(rh/92.));s=sobre(tenue(aro_v(rh-190.*rise(release_time_l,release_time_l+.17,t),9.),cha),s);
+  float bz=rise(release_time_l-.005,release_time_l+.012,t)*fall(.06,.17,t);if(bz>0.){float al=rise(0.,.72,u);vec2 B=mix(hand_l,goal_l,t<0.?al:1.);s=sobre(tenue(rayo(p,hand_l,B,64.,5.,3.,t),bz),s);s=sobre(tenue(rayo(p,hand_l,B,40.,9.5,11.,t),bz),s);
+   for(int i=0;i<6;i++){float k=float(i);float z=fract(k*.1667+t*2.6);vec2 q=p-mix(hand_l,goal_l,z*al);s=sobre(tenue(aro_v(length(vec2(dot(q,eje)*3.,dot(q,no)))-(22.+30.*z),4.6),bz*sin(3.14159*z)),s);}}
+  vec2 w=v+vec2(9.*sin(t*118.)*on*fall(.05,.5,t),0.);float a=polar(w);float rr=length(w);
+  s=sobre(tenue(grietas(w,(80.+190.*ex)*on,7,15.,2.2,0.),fall(.34,.58,t)),s);
+  for(int i=0;i<5;i++){float k=float(i);float q=rise(-.02+.068*k,.46+.068*k,t);float n=13.+2.*k;float tri=abs(fract(a*n/6.28318+k*.5+t*(1.5-3.*mod(k,2.)))-.5)*4.-1.;float rad=24.+252.*(1.-(1.-q)*(1.-q));s=sobre(tenue(aro_v(rr+tri*(7.+17.*q)-rad,(14.-1.8*k)*(1.-.6*q)),on*step(.001,q)*fall(.34+.06*k,.60+.06*k,t)),s);}
+  // franjas desplazadas, como una imagen que falla
+  if(t>0.&&t<.62){float fi=floor(v.y/15.);float q=floor(t*22.);float hs=hash21(vec2(fi,q));float an=(60.+150.*hash21(vec2(fi+9.,q)));float m=step(.70,hs)*step(abs(v.x+(hs-.5)*150.),an)*step(abs(v.y),118.)*fall(.30,.60,t);vec3 c=mix(vec3(.08,.01,.18),vec3(.70,.28,1.),step(.86,hs));s=sobre(vec4(c*m,m)*.86,s);}
+  g+=on*fall(.02,.22,t)*(1.5*spark(w,2100.)+.9*bell(rr/110.))+.35*on*fall(.4,.95,t)*bell(rr/110.);
+  for(int i=0;i<5;i++){float k=float(i);float z=fract(k*.618+.3);float an=-1.5708+(z-.5)*3.3;vec2 q=v-vec2(cos(an),sin(an))*(40.+175.*ex*(.6+.5*z))-vec2(0.,210.*t*t);s=sobre(tenue(esquirla(spin(k+t*4.*(z-.5))*q,(15.+11.*z)*rise(0.,.06,t),1.),step(0.,t)*fall(.62,.92,t)),s);}
+ }else if(spell_l==9){
+  // Pesanteur: un disco negro se forma sobre la víctima, cae y la clava al suelo
+  vec2 e=b*vec2(1.,3.3);float le=length(e);vec2 q=(h+vec2(0.,84.))*vec2(1.,3.1);float lq=length(q);float Rh=16.+68.*aim;
+  if(carga>0.){vec4 d0=vec4(vec3(.05,.008,.12),1.)*fall(Rh-3.,Rh,lq)*.94;s=sobre(tenue(aro_v(lq-Rh,8.),1.),d0);s=sobre(tenue(aro_v(lq-Rh*1.45,4.5),1.),s)*carga;g+=carga*(.55*bell(length(h+vec2(0.,70.))/105.)+.7*flujo(h+vec2(0.,84.),t,Rh,220.,12));}
+  float al=438.*(1.-pow(u,2.4));float Rc=(70.+158.*rise(0.,.85,aim));vec2 c=(b+vec2(0.,al))*vec2(1.,3.3);float lc=length(c);float cae=rise(start_time_l+.10,start_time_l+.22,t)*fall(.0,.05,t);
+  if(cae>0.){vec4 d1=vec4(vec3(.05,.008,.12),1.)*fall(Rc-3.,Rc,lc)*.95;d1=sobre(aro_v(lc-Rc,13.),d1);d1=sobre(aro_v(lc-Rc*.62,5.),d1);d1=sobre(aro_v(lc-Rc*1.24,6.),d1);s=sobre(d1*cae,s);
+   float li=step(.62,hash21(vec2(floor(b.x/11.),3.)))*fall(Rc*.8,Rc,abs(b.x))*rise(-al-230.,-al-20.,b.y)*fall(-al-8.,-al,b.y);s=sobre(vec4(vec3(.72,.34,1.),1.)*li*.8*rise(.02,.3,u)*cae,s);g+=cae*.5*bell(lc/(Rc*1.3));}
+  float viv=fall(.96,1.24,t);
+  if(on>0.){
+   float R=mix(300.,176.,rise(0.,.30,t));vec4 su=vec4(vec3(.045,.006,.11),1.)*fall(R-4.,R,le)*.90;su=sobre(tenue(grietas(e,R*1.0,8,15.,.9,1.),1.),su);
+   for(int i=0;i<4;i++){float k=float(i);float z=fract(t*1.55-k*.25);su=sobre(tenue(aro_v(le-mix(392.,R*.62,z),4.+8.*z),rise(0.,.15,z)*fall(.82,1.,z)*fall(.55,.95,t)),su);}
+   su=sobre(aro_v(le-R,14.),su);s=sobre(su*on*viv,s);
+   // columna que aplasta
+   float an=mix(188.,92.,rise(.10,.62,t));float co=fall(an-5.,an,abs(b.x))*rise(-600.,-330.,b.y)*step(b.y,sqrt(max(0.,1.-b.x*b.x/(an*an)))*an*.30)*on*fall(.34,.66,t);float st=mist(vec2(b.x*.085,b.y*.006-t*13.));vec3 cc=mix(vec3(.07,.01,.17),vec3(.33,.08,.68),rise(.46,.56,st));cc=mix(cc,vec3(.83,.54,1.),rise(.70,.78,st));cc=mix(cc,vec3(.95,.80,1.),rise(an-13.,an-8.,abs(b.x)));s=sobre(vec4(cc,1.)*co*.80,s);
+   s=sobre(tenue(aro_v(le-(60.+420.*ex),18.*(1.-.7*ex)),fall(.12,.40,t)),s);
+   for(int i=0;i<12;i++){float k=float(i);float a=k*.5236+.2;float rr=R+90.*ex;masa(f,b-vec2(cos(a)*rr,sin(a)*rr*.30-30.*sin(3.14159*sat(t/.5))),(29.+6.*sin(k*3.))*fall(.16,.50+.08*sin(k),t));}
+   s=sobre(vacio(f,b,t),s);
+   // grilletes a los pies: los PM que pierde
+   for(int i=0;i<3;i++){float k=float(i);float z=rise(.05+.07*k,.18+.07*k,t);vec2 a=(b+vec2(0.,18.+34.*k+130.*(1.-z)))*vec2(1.,3.3);float la=length(a)-(104.-9.*k);s=sobre(tenue(aro_v(la,11.),z*viv*(.45+.55*rise(-10.,10.,a.y))),s);}
+   for(int i=0;i<6;i++){float k=float(i);float z=fract(t*1.5+k*.29);vec2 a=b-vec2((k-2.5)*62.,-330.+300.*z);vec2 fe=vec2(a.y,a.x);s=sobre(tenue(galon(fe,30.,8.5),sin(3.14159*z)*rise(.06,.2,t)*fall(.62,.95,t)),s);}
+  }
+  g+=on*fall(.02,.26,t)*(1.6*spark(b+vec2(0.,20.),2600.)+1.1*bell(length(b*vec2(1.,2.2))/190.));
+ }else if(spell_l==10){
+  // Écho mauve: un impulso y, once imágenes después, su eco más fuerte
+  float t2=t-.36666667;float ca2=rise(.02,.10,t)*fall(.22,.27,t);
+  masa(f,h,(14.+20.*aim)*carga+34.*ca2);for(int i=0;i<3;i++){float k=float(i);float z=fract(t*3.+k*.333);s=sobre(tenue(aro_v(length(h)-mix(130.,20.,z),7.*z+1.5),max(carga,ca2)*rise(0.,.25,z)),s);}
+  g+=max(carga,ca2)*(.6*bell(length(h)/92.)+.6*spark(h,300.));s=sobre(vacio(f,h,t),s);
+  s=sobre(impulso(p,t,-release_time_l,hand_l,goal_l,1.,t),s);s=sobre(impulso(p,t2,-release_time_l,hand_l,goal_l,1.5,t),s);
+  // aro que queda en el aire entre los dos golpes
+  s=sobre(tenue(aro_v(r-(96.+7.*sin(t*22.)),6.),rise(.10,.2,t)*fall(.30,.38,t)),s);
+  if(t2>0.){for(int i=0;i<12;i++){float k=float(i);float z=fract(k*.618+.2);float a=k*2.39996;vec2 q=v-vec2(cos(a),sin(a))*(60.+270.*(.5+.6*z)*(1.-exp(-5.*t2)))-vec2(0.,120.*t2*t2);s=sobre(tenue(esquirla(spin(a+t2*6.)*q,9.+11.*z,0.),fall(.34,.62,t2)),s);}}
+ }else if(spell_l==11){
+  // Distorsion: dos líneas violetas que se retuercen, salen como un sacacorchos y pliegan el espacio a la altura de la cintura
+  if(carga>0.){float vu=.030+.045*aim;float L=74.+66.*aim;for(int i=0;i<2;i++){float sg=1.-2.*float(i);float fa=h.x*vu+t*15.;float y=sg*sin(fa)*(20.+27.*aim);float de=sg*cos(fa);s=de>0.?sobre(tenue(aro_v(h.y-y,(10.+4.*de)*rise(0.,.3,1.-abs(h.x)/L)),step(abs(h.x),L)*carga),s):sobre(s,tenue(aro_v(h.y-y,8.*rise(0.,.3,1.-abs(h.x)/L)),step(abs(h.x),L)*carga));}
+   g+=carga*(.62*bell(length(h/vec2(150.,82.)))+.6*flujo(h,t,30.,230.,12));masa(f,h,(8.+20.*aim)*carga);s=sobre(vacio(f,h,t),s);f=0.;}
+  float x=dot(h,eje);float y=dot(h,no);float L=length(goal_l-hand_l);float pas=rise(release_time_l-.01,release_time_l+.01,t)*fall(.02,.12,t);
+  if(pas>0.){float pu=L*(t<0.?u:1.);float m=rise(max(0.,pu-330.)-30.,max(0.,pu-330.)+30.,x)*fall(pu-6.,pu+6.,x)*pas;for(int i=0;i<3;i++){float k=float(i);float fa=x*.040-t*46.+k*2.0944;float yy=sin(fa)*(48.*rise(0.,130.,pu-x)+5.);s=sobre(tenue(aro_v(y-yy,8.+4.5*cos(fa)),m),s);}masa(f,p-hand_l-eje*pu,38.*pas);masa(f,p-hand_l-eje*(pu-44.),27.*pas);g+=pas*.7*bell(length(p-hand_l-eje*pu)/110.);}
+  float ab=rise(-.01,.10,t)*fall(.52,.76,t);vec2 w=spin(-.16+.05*sin(t*13.))*v;float bo=1.-w.x*w.x/(262.*262.);
+  if(on>0.){
+   for(int i=0;i<4;i++){float k=float(i);float sg=1.-2.*mod(k,2.);vec2 q=spin(sg*(t*5.+.6*k)+.0055*r*sg)*v*vec2(1.,2.2);float a=polar(q);s=sobre(tenue(aro_v(length(q)-(74.+48.*k+66.*ex),(13.-1.7*k)*rise(-.75,.35,cos(a*2.+k))),on*fall(.42,.74,t)),s);}
+   s=sobre(tenue(aro_v(r-(40.+330.*ex),15.*(1.-.7*ex)),fall(.12,.38,t)),s);
+   if(bo>0.){float al=(8.+82.*ab)*pow(bo,.85)*step(.01,ab)*(1.+.12*sin(w.x*.055+t*17.));float d=abs(w.y+13.*sin(w.x*.020+t*8.))-al;float m=fall(0.,1.6,d-7.);float n=cloud(vec2(w.x*.012-t*1.4,w.y*.05));vec3 c=mix(vec3(.04,.005,.10),vec3(.30,.06,.62),rise(.55,.62,n));vec2 gg=w/15.;c+=vec3(.8,.62,1.)*step(.86,hash21(floor(gg)))*bell(length(fract(gg)-.5)*4.6);c=mix(c,vec3(.66,.22,1.),rise(-11.,-9.,d));c=mix(c,vec3(.98,.86,1.),rise(-4.,-2.5,d));c=mix(c,vec3(.17,.02,.36),rise(3.6,4.6,d));s=sobre(vec4(c*m,m)*step(.01,ab),s);}
+   // el empujón: galones que salen por detrás
+   for(int i=0;i<5;i++){float k=float(i);float z=sat(t*1.75-.13*k);vec2 q=v-eje*(70.+66.*k+175.*z);vec2 l=vec2(dot(q,eje),dot(q,no));s=sobre(tenue(galon(l,(60.-4.*k)*(.55+.45*z),10.5),rise(.0,.12,z)*fall(.62,1.,z)),s);}
+  }
+  s=sobre(vacio(f,p-hand_l,t),s);g+=on*fall(.02,.24,t)*(1.5*spark(v,2700.)+bell(length(v*vec2(1.,1.6))/170.))+chispas(v,t,eje,1.6,640.,14,.3)*.9;
+ }else{
+  // Voile trouble: barrido de bruma y una venda del Vacío sobre los ojos
+  for(int i=0;i<6;i++){float k=float(i);float z=fract(t*1.9+k*.1667);vec2 q=h-vec2(-sin(k*2.1)*26.,18.*cos(k*1.7)-70.*z);s=sobre(bruma(q,vec2(46.,38.)*(.5+.9*z),t+k,carga*.92*sin(3.14159*z)),s);}
+  masa(f,h,(10.+15.*aim)*carga);g+=carga*(.55*bell(length(h)/98.)+.5*spark(h,260.));
+  float x=dot(h,eje);float y=dot(h,no);float L=max(1.,length(goal_l-hand_l));float pas=rise(release_time_l-.02,release_time_l+.02,t)*fall(.06,.26,t);
+  if(pas>0.){float pu=L*(t<0.?rise(0.,1.,u):1.);float z=sat(x/L);float an=(26.+44.*z);float yy=y+30.*sin(x*.016-t*13.)*sin(3.14159*z);float m=rise(-26.,12.,x)*fall(pu-24.,pu+6.,x)*pas;float pl=sin(yy*.17+x*.018-t*9.);float bm=fall(an-1.,an+1.,abs(yy)+7.*sin(x*.05+t*8.))*m;vec3 c=mix(vec3(.36,.12,.66),vec3(.62,.32,.94),rise(-.1,.1,pl));c=mix(c,vec3(.92,.76,1.),rise(.80,.88,pl));c=mix(c,vec3(.95,.84,1.),rise(an-7.,an-4.,abs(yy)+7.*sin(x*.05+t*8.)));s=sobre(vec4(c,1.)*bm*.93,s);}
+  float viv=fall(.98,1.26,t);
+  if(on>0.){float cr=rise(-.02,.20,t);
+   s=sobre(bruma(v-vec2(0.,14.),vec2(238.,142.)*(.42+.58*cr)*(1.-.12*rise(.8,1.3,t)),t,.95*on*fall(.78,1.18,t)),s);
+   for(int i=0;i<7;i++){float k=float(i);float a=k*.8976+t*2.7;s=sobre(bruma(v-vec2(cos(a)*168.,sin(a)*62.+18.)*cr,vec2(62.,46.),t*1.2+k*3.,.93*on*fall(.60+.05*k,.92+.04*k,t)*(.55+.45*rise(-.5,.5,sin(a)))),s);}
+   // la venda: gira alrededor de la cabeza y tapa los ojos
+   float bx=v.x/138.;float cu=sqrt(max(0.,1.-bx*bx));float d=abs(v.y-20.*cu+8.+6.*sin(v.x*.04+t*6.))-(27.+3.*sin(v.x*.07-t*7.))*rise(.02,.14,t);float m=fall(0.,1.6,d)*step(abs(bx),1.)*rise(.02,.10,t)*viv;float n=mist(vec2(v.x*.03-t*4.*cu,v.y*.10));vec3 c=mix(vec3(.055,.008,.13),vec3(.27,.06,.55),rise(.56,.63,n));c=mix(c,vec3(.66,.22,1.),rise(-9.,-7.5,d));c=mix(c,vec3(.97,.84,1.),rise(-4.5,-3.2,d));s=sobre(vec4(c*m,m),s);
+   // ojo cerrado flotando encima: la vista que pierde
+   vec2 q=(v+vec2(0.,176.+9.*sin(t*4.)))/(1.25*rise(.14,.30,t)+.001);float oj=rise(.14,.2,t)*viv;float cv=q.y-20.*(1.-q.x*q.x/3364.);float le=9.;if(abs(q.x)<58.){le=abs(cv)/(5.8*(1.-.55*abs(q.x)/58.));}for(int i=0;i<5;i++){float k=(float(i)-2.)*.42;vec2 A=vec2(sin(k)*46.,20.*(1.-sin(k)*sin(k)*.63)+4.);vec2 dr=vec2(sin(k*1.3),cos(k*1.3));float xx=dot(q-A,dr);float yy=dot(q-A,vec2(-dr.y,dr.x));if(xx>0.&&xx<20.){le=min(le,abs(yy)/(4.2*(1.-.5*xx/20.)));}}
+   float mm=fall(1.55,1.75,le)*oj;vec3 co=mix(vec3(.98,.86,1.),vec3(.20,.03,.42),rise(.95,1.1,le));s=sobre(vec4(co*mm,mm),s);g+=oj*.55*bell(length(q)/72.);
+  }
+  s=sobre(vacio(f,h,t),s);g+=on*fall(.03,.28,t)*(1.2*spark(v,1700.)+.8*bell(length(v/vec2(190.,120.))));
+ }
+ return sobre(lila(g),s);
+}
+
 void fragment(){
  vec2 p=UV*dimensions;
  float t=age;
@@ -924,15 +1020,8 @@ void fragment(){
  float charging=rise(start_time,start_time+.058,t)*fall(release_time,release_time+.093,t);
  float launch_fx=rise(release_time-.02,release_time+.035,t)*fall(-.009,.095,t);
  float travel=rise(release_time,.0,t);
- vec2 off=vec2(0.);
- if(spell==1){
-  vec2 h=p-goal;
-  off=spin(.75)*h*exp(-sq(h/107.))*.29*rise(-.09,.025,t)*fall(.18,.57,t);
- }
- if(spell==11){
-  vec2 h=p-goal;
-  off=spin(1.38)*h*exp(-sq(h/141.))*.49*pulse5(t,.13,.67);
- }
+ // Le Farba plie l'image autour de la cible.
+ vec2 off=lente_farba(spell,p,t,goal,ground);
  vec3 bg=texture(capture,SCREEN_UV+off*SCREEN_PIXEL_SIZE*(1.0/max(length(dFdx(p)),.01))).rgb;
  vec3 col=bg;
  vec2 v=p-hand;
@@ -942,14 +1031,8 @@ void fragment(){
  if(spell==0){
   col=sort_lieur(bg,p,t);
  }else if(spell==1){
-  col=abyss(p,t,bg);
-  vec2 j=p-ball;
-  float power=max(charging,launch_fx);
-  float core=(18.+15.*aim)*power;
-  float d=length(j)-core;
-  float n=cloud(spin(t*6.+length(j)*.032)*j*.047);
-  col+=violet(power*(bell((d+n*15.-9.)/8.)*1.27+.66*n*bell(d/41.)));
-  col=mix(col,vec3(.047,.006,.112),power*fall(-4.,2.,d));
+  vec4 fa=efecto_farba(spell,p,t,start_time,release_time,hand,goal,ground);
+  col=bg*(1.0-fa.a)+fa.rgb;
  }else if(spell==2){
   float flow=siphon(p,t)+charge;
   float along=sat(dot(p-hand,goal-hand)/max(1.,sq(goal-hand)));
@@ -960,7 +1043,8 @@ void fragment(){
  }else if(spell<8){
   col=sort_lieur(bg,p,t);
  }else if(spell<13){
-  col=void5(p,t,charge,charging,bg);
+  vec4 fa=efecto_farba(spell,p,t,start_time,release_time,hand,goal,ground);
+  col=bg*(1.0-fa.a)+fa.rgb;
  }else if(spell<18){
   col+=nectar(pressure5(p,t,charge,charging));
  }else if(spell>29){

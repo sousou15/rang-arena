@@ -20,10 +20,11 @@ emprise = 1
 entrave = 1
 [resource]
 script = ExtResource("1")
-chemin_scene = ""
-classe_fx = ""
-marche = "run"
-vitesse = 1.6
+chemin_scene = "res://personnages/zoeth/modeles/Zoeth_Arena.glb"
+classe_fx = "zoeth"
+taille_menu = 1.12
+marche = "walking"
+vitesse = 1.9
 ordre = 60
 role = "Dégâts · Mobilité"
 portrait = ExtResource("miniature")

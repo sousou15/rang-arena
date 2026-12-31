@@ -168,8 +168,8 @@
     "impact": 32,
     "origine": "EntreMains",
     "destination": "Tete",
-    "lanceur": "Deux arcs violets tournent à contresens",
-    "cible": "Fracture du Void et deux éclats pour le retrait de PA"
+    "lanceur": "Les bras se lèvent, une sphère noire grossit au-dessus des cornes entre deux arcs qui tournent à contresens",
+    "cible": "Un trou du Void s’ouvre, avale les éclats et se referme ; deux éclats bleus pour le retrait de PA"
   },
   "dissonance": {
     "classe": "farba",
@@ -181,8 +181,8 @@
     "impact": 15,
     "origine": "Droite",
     "destination": "Tete",
-    "lanceur": "Claquement sec et onde fine",
-    "cible": "Vibration mauve et éclats de PA autour du visage"
+    "lanceur": "Claquement de doigts sec et onde fine",
+    "cible": "Éclair en zigzag, ondes dentées qui font vibrer la tête, éclats bleus de PA"
   },
   "pesanteur": {
     "classe": "farba",
@@ -194,8 +194,8 @@
     "impact": 25,
     "origine": "Droite",
     "destination": "Sol",
-    "lanceur": "La paume abaisse un disque sombre",
-    "cible": "Cercle comprimé aux pieds et entrave de PM"
+    "lanceur": "La paume abaisse un disque noir apparu au-dessus de la cible",
+    "cible": "Colonne qui écrase, sol fissuré, anneaux serrés aux chevilles pour l’entrave de PM"
   },
   "echo": {
     "classe": "farba",
@@ -208,7 +208,7 @@
     "origine": "Droite",
     "destination": "Poitrine",
     "lanceur": "Première impulsion, puis rappel du poignet",
-    "cible": "Deux anneaux décalés, une seule résolution des dégâts",
+    "cible": "Deux salves d’anneaux décalées, la seconde plus forte ; une seule résolution des dégâts",
     "depart_2": 24,
     "impact_2": 28
   },
@@ -223,7 +223,7 @@
     "origine": "EntreMains",
     "destination": "Bassin",
     "lanceur": "Les mains tordent deux lignes violettes",
-    "cible": "Pli spatial à la taille, poussée de 2 cases au maximum"
+    "cible": "Pli de l’espace à la taille, chevrons de poussée, 2 cases au maximum"
   },
   "voile": {
     "classe": "farba",
@@ -236,7 +236,7 @@
     "origine": "Droite",
     "destination": "Tete",
     "lanceur": "Balayage latéral et brume lilas",
-    "cible": "Voile devant les yeux, perte de 2 de portée pendant 1 tour"
+    "cible": "Bandeau du Void devant les yeux et œil fermé, perte de 2 de portée pendant 1 tour"
   },
   "rondache": {
     "classe": "commun",
@@ -471,5 +471,244 @@
     "destination": "Bassin",
     "lanceur": "Joues gonflées, jet tendu",
     "cible": "L’acide ronge les jambes : coulures, vapeur, petite flaque"
+  },
+  "flemme": {
+    "classe": "zoeth",
+    "nom": "Flemme",
+    "clip": "cast_flemme",
+    "charge": 8,
+    "depart": 22,
+    "impact": 25,
+    "origine": "EntreMains",
+    "destination": "Poitrine",
+    "duree": 1.5,
+    "lanceur": "Il s’affale sur une hanche, bâille, puis donne un tour de manivelle sec",
+    "cible": "Trois pellicules l’enveloppent, montent et se changent en colonne de lumière"
+  },
+  "en_roue_libre": {
+    "classe": "zoeth",
+    "nom": "En roue libre",
+    "clip": "cast_roue_libre",
+    "charge": 5,
+    "depart": 10,
+    "impact": 22,
+    "origine": "EntreMains",
+    "destination": "Bassin",
+    "duree": 1.4,
+    "lumiere": "20d9cf",
+    "lanceur": "Corps couché vers l’avant, caméra protégée contre la poitrine",
+    "cible": "Jet d’eau sous pression, lames orange et gerbe au freinage"
+  },
+  "faux_raccord": {
+    "classe": "zoeth",
+    "nom": "Faux raccord",
+    "clip": "cast_faux_raccord",
+    "charge": 4,
+    "depart": 12,
+    "impact": 17,
+    "origine": "EntreMains",
+    "destination": "Poitrine",
+    "duree": 1.3,
+    "lanceur": "Il couvre l’objectif de la paume et le découvre à l’arrivée",
+    "cible": "Le diaphragme se ferme, la pellicule saute, l’iris s’ouvre sur l’autre case"
+  },
+  "dans_ta_face": {
+    "classe": "zoeth",
+    "nom": "Dans ta face",
+    "clip": "cast_dans_ta_face",
+    "charge": 8,
+    "depart": 15,
+    "impact": 17,
+    "origine": "EntreMains",
+    "destination": "Tete",
+    "duree": 1.4,
+    "lanceur": "L’objectif part d’un coup vers la cible",
+    "cible": "Très gros plan de la lentille, flash et cadre"
+  },
+  "dans_le_viseur": {
+    "classe": "zoeth",
+    "nom": "Dans le viseur",
+    "clip": "cast_viseur",
+    "charge": 8,
+    "depart": 23,
+    "impact": 26,
+    "origine": "EntreMains",
+    "destination": "Poitrine",
+    "duree": 1.4,
+    "lanceur": "Coudes rentrés, œil au viseur, mise au point",
+    "cible": "Les repères se resserrent, faisceau de projecteur et photo"
+  },
+  "derniere_prise": {
+    "classe": "zoeth",
+    "nom": "Dernière prise",
+    "clip": "cast_derniere_prise",
+    "charge": 10,
+    "depart": 25,
+    "impact": 27,
+    "origine": "EntreMains",
+    "destination": "Poitrine",
+    "duree": 1.7,
+    "lanceur": "Pieds plantés, les deux bobines s’emballent",
+    "cible": "Flash énorme, onde de choc et pellicule qui brûle"
+  },
+  "coup_de_pinceau": {
+    "classe": "kinnik",
+    "nom": "Coup de pinceau",
+    "clip": "cast_coup_pinceau",
+    "charge": 7,
+    "depart": 15,
+    "impact": 20,
+    "origine": "EntreMains",
+    "destination": "Poitrine",
+    "duree": 1.3,
+    "lanceur": "Coup de fouet de l’épaule au poignet",
+    "cible": "Trait à quatre couleurs et grande éclaboussure"
+  },
+  "rouge_vif": {
+    "classe": "kinnik",
+    "nom": "Rouge vif",
+    "clip": "cast_rouge_vif",
+    "charge": 6,
+    "depart": 21,
+    "impact": 25,
+    "origine": "EntreMains",
+    "destination": "Sol",
+    "duree": 1.5,
+    "lumiere": "ff3a20",
+    "lanceur": "Cercle énergique du bras, puis coup au sol",
+    "cible": "Spirale rouge et langues de peinture"
+  },
+  "bleu_profond": {
+    "classe": "kinnik",
+    "nom": "Bleu profond",
+    "clip": "cast_bleu_profond",
+    "charge": 6,
+    "depart": 23,
+    "impact": 27,
+    "origine": "EntreMains",
+    "destination": "Sol",
+    "duree": 1.5,
+    "lumiere": "2f9ae0",
+    "lanceur": "Il traîne le pinceau comme s’il pesait",
+    "cible": "Goutte géante qui s’ouvre en vague d’aquarelle"
+  },
+  "jaune_solaire": {
+    "classe": "kinnik",
+    "nom": "Jaune solaire",
+    "clip": "cast_jaune_solaire",
+    "charge": 6,
+    "depart": 22,
+    "impact": 26,
+    "origine": "EntreMains",
+    "destination": "Sol",
+    "duree": 1.6,
+    "lumiere": "ffc83c",
+    "lanceur": "Le geste naît au sol et s’ouvre vers le ciel",
+    "cible": "Tournesol géant, rayons et pétales"
+  },
+  "nature_morte": {
+    "classe": "kinnik",
+    "nom": "Nature morte",
+    "clip": "cast_nature_morte",
+    "charge": 10,
+    "depart": 24,
+    "impact": 28,
+    "origine": "EntreMains",
+    "destination": "Sol",
+    "duree": 1,
+    "lumiere": "a050a0",
+    "lanceur": "Il trempe le pinceau, s’accroupit et dépose une goutte",
+    "cible": "Petit anneau et feuilles, sans trace durable"
+  },
+  "chef_d_oeuvre": {
+    "classe": "kinnik",
+    "nom": "Chef-d’œuvre",
+    "clip": "cast_chef_oeuvre",
+    "charge": 8,
+    "depart": 29,
+    "impact": 32,
+    "origine": "EntreMains",
+    "destination": "Sol",
+    "duree": 1.7,
+    "lanceur": "La palette levée, le pinceau rassemble toutes les couleurs",
+    "cible": "Anneaux arc-en-ciel, traits et fleurs"
+  },
+  "facette": {
+    "classe": "silex",
+    "nom": "Facette",
+    "clip": "cast_facette",
+    "charge": 6,
+    "depart": 15,
+    "impact": 20,
+    "origine": "Droite",
+    "destination": "Poitrine",
+    "duree": 1.2,
+    "lanceur": "Deux doigts tendus, rotation du poignet",
+    "cible": "Longue écharde noire et éclats"
+  },
+  "prisme": {
+    "classe": "silex",
+    "nom": "Prisme",
+    "clip": "cast_prisme",
+    "charge": 7,
+    "depart": 21,
+    "impact": 26,
+    "origine": "EntreMains",
+    "destination": "Poitrine",
+    "duree": 1.5,
+    "lanceur": "Il taille un prisme entre ses paumes et le pousse",
+    "cible": "Rayon dense à trois couleurs, aiguilles de cristal"
+  },
+  "ecrin": {
+    "classe": "silex",
+    "nom": "Écrin",
+    "clip": "cast_ecrin",
+    "charge": 12,
+    "depart": 24,
+    "impact": 29,
+    "origine": "Droite",
+    "destination": "Sol",
+    "duree": 1.7,
+    "lanceur": "Il consulte l’heure, tend la main et ferme les doigts",
+    "cible": "Dix-neuf facettes s’emboîtent autour de l’allié"
+  },
+  "verriere": {
+    "classe": "silex",
+    "nom": "Verrière",
+    "clip": "cast_verriere",
+    "charge": 6,
+    "depart": 24,
+    "impact": 29,
+    "origine": "Valvula",
+    "destination": "Sol",
+    "duree": 1.9,
+    "lanceur": "La valve tourne, les deux bras s’ouvrent",
+    "cible": "Grande verrière sombre et couronne d’aiguilles"
+  },
+  "contre_jour": {
+    "classe": "silex",
+    "nom": "Contre-jour",
+    "clip": "cast_contre_jour",
+    "charge": 7,
+    "depart": 21,
+    "impact": 26,
+    "origine": "EntreMains",
+    "destination": "Sol",
+    "duree": 1.8,
+    "lanceur": "Bras croisés, puis il déchire la lumière",
+    "cible": "Éclipse derrière l’allié et bouclier tour"
+  },
+  "cristallisation": {
+    "classe": "silex",
+    "nom": "Cristallisation",
+    "clip": "cast_cristallisation",
+    "charge": 8,
+    "depart": 28,
+    "impact": 32,
+    "origine": "EntreMains",
+    "destination": "Sol",
+    "duree": 2,
+    "lanceur": "Avant-bras croisés, puis paumes levées",
+    "cible": "Deux couches de cristal et onde hexagonale"
   }
 }

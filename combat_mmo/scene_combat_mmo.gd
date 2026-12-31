@@ -238,7 +238,9 @@ func _lancer_visuel(a: Dictionary) -> void:
 	else:
 		v.lancer_sort(s.animation_lanceur,s.duree_visuelle)
 	son(s.son_lancement,v.position)
-	fx(s.effet_lancement,v.position)
+	# Les VFX provisoires ne servent qu'aux classes sans shader propre.
+	if not Effet.PROPRES.has(d.classe):
+		fx(s.effet_lancement,v.position)
 	var effet := Effet.new()
 	add_child(effet)
 	effet.installer(camera,v,noeuds.get(a.vise),grille.cellule_vers_position(a.case),
@@ -251,13 +253,16 @@ func _impact_visuel(a: Dictionary, secondaire: bool) -> void:
 	var pos := grille.cellule_vers_position(a.case)
 	if not secondaire:
 		son(s.son_impact,pos)
-		fx(s.effet_impact,pos)
+		if not Effet.PROPRES.has(a.fiche.classe):
+			fx(s.effet_impact,pos)
+		if s.identifiant == "chef_d_oeuvre":
+			vue_zones.eclater(a.acteur)
 		for e in a.mouvements:
 			if not noeuds.has(e) or e.cellule != a.mouvements[e]:
 				continue
 			var v: EntiteVue = noeuds[e]
 			var but := grille.cellule_vers_position(e.cellule)
-			if s.identifiant in ["pas","ruee"]:
+			if s.identifiant in ["pas","ruee","en_roue_libre","faux_raccord"]:
 				v.position = but
 			else:
 				v.glisser(but)
@@ -279,7 +284,12 @@ func _retirer_morts() -> void:
 		presents.append(e)
 	animations.retirer_morts(presents)
 
+## Un glyphe apparaît quand le pinceau touche le sol, pas à l'arrivée de l'instantané.
+func _retenir_glyphes() -> void:
+	vue_zones.retenu = file_fx.any(func(a): return not a.frappe and a.fiche.classe == "kinnik")
+
 func _avancer_fx(delta: float) -> void:
+	_retenir_glyphes()
 	if file_fx.is_empty():
 		return
 	var a: Dictionary = file_fx.front()
@@ -291,11 +301,11 @@ func _avancer_fx(delta: float) -> void:
 	a.temps += delta*a.cadence
 	var image: float = a.temps*30.0
 	# La case finale vient exclusivement de l’instantané du serveur.
-	if a.sort.identifiant == "ruee" and a.mouvements.has(a.acteur) and noeuds.has(a.acteur):
+	if a.sort.identifiant in ["ruee","en_roue_libre"] and a.mouvements.has(a.acteur) and noeuds.has(a.acteur):
 		var vue: EntiteVue = noeuds[a.acteur]
 		var debut := grille.cellule_vers_position(a.origine)
 		var fin_ruee := grille.cellule_vers_position(a.mouvements[a.acteur])
-		vue.position = debut.lerp(fin_ruee,smoothstep(0.0,d.impact,image))
+		vue.position = debut.lerp(fin_ruee,smoothstep(float(d.depart) if a.sort.identifiant == "en_roue_libre" else 0.0,d.impact,image))
 	if not a.frappe and image >= d.impact:
 		a.frappe = true
 		_impact_visuel(a,false)
@@ -341,6 +351,7 @@ func appliquer_instantane(d: Dictionary) -> void:
 			CODEC.ecrire(coup, ligne, CODEC.COUP)
 			liste.append(coup)
 	var anime := _preparer_fx(d.get("lancement",{}),liste,avant)
+	_retenir_glyphes()
 	if not anime and not liste.is_empty():
 		affichage_coups.afficher(liste)
 	

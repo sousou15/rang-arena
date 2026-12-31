@@ -87,6 +87,17 @@ func marquer(cellule: Vector2i, marque: Marque) -> void:
 		dalles[cellule].material_override = materiaux_marques[marque]
 
 
+# 0 : case normale. 0.55 : case de PM. 1 : chemin, portée, zone de sort…
+# Les glyphes peints au sol s'effacent d'autant (vue/zones_persistantes_vue.gd).
+func poids_marque(cellule: Vector2i) -> float:
+	if not dalles.has(cellule):
+		return 0.0
+	var materiau: Material = dalles[cellule].material_override
+	if materiau == null or materiau == materiaux_base.get(cellule):
+		return 0.0
+	return 0.55 if materiau == materiaux_marques[Marque.ACCESSIBLE] else 1.0
+
+
 func preparer_materiaux() -> void:
 	materiaux_marques[Marque.ACCESSIBLE] = couleur_simple(
 		Color(0.4, 0.75, 0.4)

@@ -9,7 +9,16 @@ const ZONES={
  "lieur":["Peau turquoise","Cheveux","Foulard","Pantalon","Intérieur des oreilles"],
  "siphon":["Combinaison","Cheveux","Cuir sombre","Laiton","Réservoirs"],
  "lumpen":["Peau","Capuche et cape","Tunique et pantalon","Étoffes ocre","Cuir"],
- "farba":["Robe","Barbe et cheveux","Cornes","Broderies dorées","Peau"]
+ "farba":["Robe","Barbe et cheveux","Cornes","Broderies dorées","Peau"],
+ "zoeth":["Peau","Crête","Gilet","Pantalon et col","Caméra et cuir"],
+ "kinnik":["Peau","Poncho","Bande","Pantalon","Barbe et queue"],
+ "silex":["Pierre","Redingote","Doublure","Chaudière","Bottes"]
+}
+# Lueur des marques pendant un sort : [creux, vif, lueur de repos].
+const LUEURS={
+ "zoeth":[Vector3(0.03,0.5,0.52),Vector3(0.35,1.5,1.45),0.0],
+ "kinnik":[Vector3(0.55,0.3,0.02),Vector3(1.5,1.15,0.35),0.0],
+ "silex":[Vector3(0.03,0.36,0.5),Vector3(0.42,1.5,1.7),0.35]
 }
 var points={}
 var attaches={}
@@ -28,16 +37,34 @@ func installer(id:String)->void:
  squelette=modele.find_children("*","Skeleton3D",true,false)[0]
  lecteur=modele.find_children("*","AnimationPlayer",true,false)[0]
  mat=peindre(modele,id,{})
+ if id=="farba" and mat: # tatouages et runes : lueur mauve du Void
+  mat.set_shader_parameter("braise_creux",Vector3(.36,.05,.90))
+  mat.set_shader_parameter("braise_vive",Vector3(1.0,.44,1.6))
+  mat.set_shader_parameter("braise_coeur",.85)
+ if LUEURS.has(id) and mat:
+  mat.set_shader_parameter("braise_creux",LUEURS[id][0])
+  mat.set_shader_parameter("braise_vive",LUEURS[id][1])
  var z=0.21 if id=="lieur" else 0.0
  _point("Sol","",Vector3(0,0,z))
  _point("Bassin","Hips",Vector3.ZERO)
- _point("Poitrine","Spine2",Vector3(0,.15 if id=="farba" else .05,.31 if id=="farba" else .15))
+ _point("Poitrine","Spine2",Vector3(0,.05,.31 if id=="farba" else .15))
  _point("Tete","Head",Vector3(0,.12,.14))
  var v=Vector3(.058,-.053,.02)
  if id=="flambeur":v=Vector3(.072,-.068,.02) # les poings, à hauteur des phalanges
+ if id=="farba":v=Vector3(.023,-.07,.002) # le creux des paumes
  _point("Gauche","LeftHand",v)
  _point("Droite","RightHand",Vector3(-v.x,v.y,v.z))
  _point("EntreMains","",Vector3.ZERO)
+ # Outils et accessoires : les effets partent d'un os du modèle.
+ if id=="zoeth":_os("EntreMains","FX_Objetivo")
+ if id=="kinnik":
+  _os("EntreMains","FX_Trazo")
+  _os("Droite","FX_Trazo")
+ if id=="silex":
+  _os("Gauche","FX_Paume_L")
+  _os("Droite","FX_Paume_R")
+  _point("Valvula","",Vector3.ZERO)
+  _os("Valvula","FX_Valvula")
  if id=="lumpen":
   _point("Bouche","Head",Vector3(0,.1,.24))
  if id=="siphon":
@@ -72,12 +99,17 @@ func _point(nom:String,os:String,decalage:Vector3)->void:
  var repos=squelette.get_bone_global_rest(i)
  attaches[nom]=[i,repos.basis.inverse()*decalage]
 
+func _os(nom:String,os:String)->void:
+ var i=squelette.find_bone(os)
+ assert(i>=0,os)
+ attaches[nom]=[i,Vector3.ZERO]
+
 func actualiser()->void:
  for nom in attaches:
   var a=attaches[nom]
   var t=squelette.global_transform*squelette.get_bone_global_pose(a[0])
   points[nom].global_transform=Transform3D(t.basis.orthonormalized(),t*a[1])
- points.EntreMains.global_position=(points.Gauche.global_position+points.Droite.global_position)*.5
+ if not attaches.has("EntreMains"):points.EntreMains.global_position=(points.Gauche.global_position+points.Droite.global_position)*.5
 
 # Les ressources GLB sont partagées. Seule la surface de cette instance change.
 static func peindre(modele:Node, id:String, couleurs:Dictionary) -> ShaderMaterial:
@@ -122,7 +154,7 @@ func _demarrer(clip:StringName)->void:
 func _process(_delta:float)->void:
  if not is_instance_valid(squelette):return
  actualiser()
- if classe=="flambeur" and mat:mat.set_shader_parameter("braise",_braise())
+ if (classe in ["flambeur","farba"] or LUEURS.has(classe)) and mat:mat.set_shader_parameter("braise",maxf(_braise(),LUEURS[classe][2] if LUEURS.has(classe) else 0.0))
  if actif=="":return
  if lecteur.current_animation!=fiche.clip:
   actif=""
@@ -134,9 +166,10 @@ func _process(_delta:float)->void:
   if passage<instant and instant<=temps:evenement.emit(actif,str(phase),fiche)
  passage=temps
 
-# Flambeur : les marques s'allument pendant la charge et s'éteignent à la fin du clip.
+# Les marques s'allument pendant la charge et s'éteignent à la fin du clip.
 func _braise()->float:
- if actif=="" or fiche.classe!="flambeur" or lecteur.current_animation!=fiche.clip:return 0.0
+ if actif=="" or fiche.classe!=classe or lecteur.current_animation!=fiche.clip:return 0.0
  var t=lecteur.current_animation_position
  var fin=lecteur.current_animation_length
- return smoothstep(fiche.charge/30.0,fiche.depart/30.0,t)*(1.0-smoothstep(fin-.43,fin-.1,t))
+ var avance=6.0 if classe=="farba" else 0.0 # ses runes s'éveillent avant la charge
+ return smoothstep((fiche.charge-avance)/30.0,fiche.depart/30.0,t)*(1.0-smoothstep(fin-.43,fin-.1,t))

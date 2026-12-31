@@ -20,10 +20,11 @@ emprise = 1
 entrave = 1
 [resource]
 script = ExtResource("1")
-chemin_scene = ""
-classe_fx = ""
-marche = "run"
-vitesse = 1.4
+chemin_scene = "res://personnages/kinnik/modeles/Kinnik_Arena.glb"
+classe_fx = "kinnik"
+taille_menu = 1.12
+marche = "walking"
+vitesse = 1.8
 ordre = 80
 role = "Contrôle · Glyphes et pièges"
 portrait = ExtResource("miniature")
