@@ -21,6 +21,11 @@ func calculer_degats(
 	jet: int,
 	critique: bool = false
 ) -> int:
+	# Invocation : dégâts fixes stricts, le jet plus son bonus fixe. Ni stats,
+	# ni critique, ni renfort, ni résistance de la cible.
+	if lanceur.invocateur != null:
+		return maxi(0, jet + lanceur.bonus_fixe)
+
 	var puissance := lanceur.caracteristiques.puissance(couleur)
 	var intensite := lanceur.caracteristiques.intensite
 	var densite := 0
@@ -88,7 +93,7 @@ func appliquer(lanceur: Entite, cible: Entite) -> Coup:
 		lanceur.caracteristiques.critique, 0, 100
 	)
 
-	var critique := randi_range(1, 100) <= chance
+	var critique := randi_range(1, 100) <= chance and lanceur.invocateur == null
 
 	var degats := calculer_degats(
 		lanceur, cible, jet, critique

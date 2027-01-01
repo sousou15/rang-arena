@@ -108,12 +108,16 @@ func _lire_participants(d: Dictionary) -> bool:
 	for fiche: Dictionary in d["participants"]:
 		var id: int = fiche["id"]
 		if not entites_reseau.has(id):
-			var definition := CatalogueArena.classe(fiche["reference"])
+			# Une invocation arrive avec le chemin de sa fiche de créature.
+			var invocation := str(fiche["reference"]).begins_with("res://")
+			var definition: DefinitionCombattant = (load(fiche["reference"]) as DefinitionCombattant) if invocation \
+				else CatalogueArena.classe(fiche["reference"])
 			if definition == null:
 				push_error("Définition combat inconnue : " + fiche["reference"])
 				return false
 			var e := definition.creer_entite(fiche["cellule"], fiche["equipe"])
-			e.sorts = CatalogueArena.sorts(fiche.reference, fiche.sorts.slice(6))
+			if not invocation:
+				e.sorts = CatalogueArena.sorts(fiche.reference, fiche.sorts.slice(6))
 			entites_reseau[id] = e
 			definitions_participants[e] = definition
 			portraits[e] = definition.portrait
@@ -132,6 +136,8 @@ func _lire_participants(d: Dictionary) -> bool:
 			if not vue.classe_fx.is_empty():
 				vue.regarder(Vector2i.RIGHT if e.equipe == 0 else Vector2i.LEFT)
 		CODEC.appliquer(entites_reseau[id], fiche)
+		if int(fiche.get("invocateur", 0)) != 0:
+			entites_reseau[id].invocateur = entites_reseau.get(fiche["invocateur"])
 	return true
 
 
@@ -468,8 +474,10 @@ func afficher_resultats_combat() -> void:
 	var bilan := preload("res://ui/commun/bilan.gd").new()
 	resultats_combat = bilan
 	add_child(bilan)
+	# Le bilan ne montre que les participants, pas les invocations.
+	var participants_bilan := entites_reseau.values().filter(func(e): return e.invocateur == null)
 	bilan.afficher(carte.nom,etat.numero_tour,int(duree_reseau),gagnant,joueur_local,
-		entites_reseau.values(),definitions_participants,func(): Reseau.envoyer("retour"))
+		participants_bilan,definitions_participants,func(): Reseau.envoyer("retour"))
 
 func rafraichir():
 	timeline.deconnectes = deconnectes

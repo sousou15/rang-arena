@@ -13,6 +13,10 @@ static func construire(c: InstanceCombatMMO, statut: String, fin_unix: float) ->
 		return a < b if ea.equipe == eb.equipe else ea.equipe < eb.equipe)
 	for cle in cles:
 		var e: Entite = c.entites[cle]
+		# Les invocations ne sont pas des participants : leurs dégâts sont déjà
+		# crédités à leur invocateur.
+		if e.invocateur != null:
+			continue
 		var p := {"team": e.equipe, "damage_dealt": int(e.bilan[0]), "healing_done": int(e.bilan[1]),
 			"damage_taken": int(e.bilan[2]), "shields_given": int(e.bilan[3])}
 		if cle < 0:

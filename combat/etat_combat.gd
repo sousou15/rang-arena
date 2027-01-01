@@ -44,6 +44,9 @@ var entites: Array[Entite] = []
 var zones_persistantes: Array[ZonePersistante] = []
 var index_tour := 0
 var _prochain_id_zone := 1
+## Émis quand une invocation entre en combat (le serveur lui donne un
+## identifiant réseau).
+signal entite_invoquee(entite: Entite)
 var numero_tour := 1
 
 
@@ -1019,6 +1022,51 @@ func declencher_poisons(
 		coups_infliges.emit(coups)
 		
 
+## Fait entrer une invocation : posée sur la case, jouée par l'IA, placée
+## dans l'ordre juste après son invocateur et ses invocations plus anciennes.
+## duree : tours de l'invocateur avant de disparaître (0 : permanente).
+func invoquer(lanceur: Entite, definition: DefinitionCombattant, cellule: Vector2i, duree: int) -> Entite:
+	if definition == null or not cellule_libre(cellule):
+		return null
+	var e := definition.creer_entite(cellule, lanceur.equipe)
+	e.invocateur = lanceur
+	e.fiche_invocation = definition.resource_path
+	e.ia = IaTactique.new()
+	if duree > 0:
+		e.expire_invocation = lanceur.tours_commences + duree
+	var position := entites.find(lanceur)
+	if position < 0:
+		position = entites.size() - 1
+	position += 1
+	while position < entites.size() and _invoque_par(entites[position], lanceur):
+		position += 1
+	entites.insert(position, e)
+	participants.append(e)
+	if position <= index_tour:
+		index_tour += 1
+	prets[e] = true
+	mettre_a_jour_obstacles()
+	entite_invoquee.emit(e)
+	return e
+
+
+func _invoque_par(e: Entite, lanceur: Entite) -> bool:
+	var invocateur := e.invocateur
+	while invocateur != null:
+		if invocateur == lanceur:
+			return true
+		invocateur = invocateur.invocateur
+	return false
+
+
+## Invocations arrivées au terme de leur durée : elles disparaissent au
+## début du tour concerné de leur invocateur.
+func expirer_invocations(entite: Entite) -> void:
+	for e in entites:
+		if e.invocateur == entite and e.expire_invocation > 0 and entite.tours_commences >= e.expire_invocation:
+			e.pv = 0
+
+
 func nouvel_id_zone() -> int:
 	_prochain_id_zone += 1
 	return _prochain_id_zone - 1
@@ -1430,6 +1478,16 @@ func retirer_entites_mortes() -> void:
 	var ronde_en_cours := numero_tour
 	var active := entite_active()
 
+	# Les invocations disparaissent avec leur invocateur (en chaîne).
+	var change := true
+	while change:
+		change = false
+		for entite in entites:
+			if entite.invocateur != null and entite.pv > 0 and (
+					entite.invocateur.pv <= 0 or entite.invocateur not in entites):
+				entite.pv = 0
+				change = true
+
 	for entite in entites.duplicate():
 		if entite != active and entite.pv <= 0:
 			retirer(entite)
@@ -1465,6 +1523,7 @@ func preparer_tour_actif() -> void:
 				ZonePersistante.Declencheur.DEBUT_TOUR
 			)
 		expirer_zones_lanceur(entite)
+		expirer_invocations(entite)
 
 		retirer_entites_mortes()
 

@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3]
+
+[ext_resource type="Script" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" path="res://combat/caracteristiques.gd" id="2"]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Resource" path="res://tests/donnees/morsure_test.tres" id="s0"]
+[ext_resource type="Texture2D" path="res://ui/rang/art/tir.png" id="portrait"]
+
+[sub_resource type="Resource" id="stats"]
+script = ExtResource("2")
+intensite = 1500
+critique = 100
+amplification = 50
+
+[resource]
+script = ExtResource("1")
+chemin_scene = ""
+classe_fx = ""
+marche = "run"
+vitesse = 1.6
+ordre = 999
+role = "Invocation"
+portrait = ExtResource("portrait")
+portrait_selection = ExtResource("portrait")
+illustration = ExtResource("portrait")
+nom = "Créature d’essai"
+pv = 800
+pa = 6
+pm = 3
+caracteristiques = SubResource("stats")
+sorts = Array[ExtResource("3")]([ExtResource("s0")])
+teinte = Color(1, 0.55, 0.2, 1)

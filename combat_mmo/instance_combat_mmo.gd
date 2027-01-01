@@ -39,6 +39,9 @@ var debut_unix := Time.get_unix_time_from_system()
 var personnages := {}
 var prochain_message := {}
 var journal := preload("res://combat_mmo/journal.gd").new()
+## Identifiants réseau des invocations : négatifs et loin de ceux des bots.
+const PREMIER_ID_INVOCATION := -1000000
+var _prochain_id_invocation := PREMIER_ID_INVOCATION
 
 func initialiser(membres: Dictionary, maintenant: int) -> bool:
 	var compte := [0,0]
@@ -85,6 +88,7 @@ func initialiser(membres: Dictionary, maintenant: int) -> bool:
 			etat.definir_pret(e,true)
 	journal.brancher(etat, ids)
 	etat.coups_infliges.connect(_memoriser_coups)
+	etat.entite_invoquee.connect(_enregistrer_invocation)
 	echeance = maintenant + PREPARATION_MS
 	return true
 
@@ -128,6 +132,20 @@ func reprendre(maintenant: int) -> void:
 		debut += duree
 	for cle in absents:
 		absents[cle] += duree
+
+
+## Une invocation reçoit un identifiant réseau ; elle reste dans « entites »
+## (avec 0 PV une fois disparue) pour que les clients la retirent.
+func _enregistrer_invocation(e: Entite) -> void:
+	var cle := _prochain_id_invocation
+	_prochain_id_invocation -= 1
+	entites[cle] = e
+	references[cle] = e.fiche_invocation
+	niveaux[cle] = 1
+	teintes[cle] = Color.WHITE
+	palettes[cle] = {}
+	ids[e] = cle
+	journal.vie[e] = e.pv
 
 
 func _memoriser_coups(liste: Array[Coup]) -> void:
@@ -335,6 +353,10 @@ func instantane(maintenant: int, consommer := true) -> Dictionary:
 		fiche["sorts"] = noms
 		fiche["teinte"] = teintes[cle]
 		fiche["couleurs"] = palettes[cle].duplicate()
+		var e_fiche: Entite = entites[cle]
+		if e_fiche.invocateur != null:
+			fiche["invocateur"] = ids.get(e_fiche.invocateur, 0)
+			fiche["bonus_fixe"] = e_fiche.bonus_fixe
 		participants.append(fiche)
 	for e in etat.entites:
 		ordre.append(ids[e])

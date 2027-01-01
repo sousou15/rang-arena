@@ -19,6 +19,18 @@ var lancers_ce_tour := {}
 ## Nombre de tours commencés par cette entité (expiration des glyphes et
 ## pièges au rythme de leur lanceur, retraits de PM non cumulés).
 var tours_commences := 0
+## Invocation : l'entité qui l'a invoquée (null pour un joueur ou un bot).
+## Ses dégâts sont fixes (EffetDegats) et crédités à son invocateur ; elle
+## disparaît avec lui.
+var invocateur: Entite = null
+## Dégâts fixes ajoutés à chaque coup d'une invocation (futurs sorts de
+## l'invocateur, par exemple « +100 dommages »). Aucun multiplicateur.
+var bonus_fixe := 0
+## Tour de l'invocateur (tours_commences) au début duquel l'invocation
+## disparaît ; 0 : permanente.
+var expire_invocation := 0
+## Chemin de la fiche de créature (res://…), envoyé aux clients.
+var fiche_invocation := ""
 var relances := {}
 var etats: Array[Etat] = []
 var sorts: Array[Sort] = []
@@ -90,6 +102,10 @@ func ajouter_bouclier(points: int, duree: int) -> int:
 
 
 ## Points de bouclier hors couche de Cristallisation.
+func est_invocation() -> bool:
+	return invocateur != null
+
+
 func total_bouclier_hors_cristal() -> int:
 	var total := 0
 	for bouclier in boucliers:
@@ -137,7 +153,11 @@ func recevoir_degats(quantite: int, auteur: Entite = null) -> int:
 	var perte := mini(pv,restants)
 	bilan[2]+=perte
 	if auteur:
-		auteur.bilan[0]+=perte
+		# Les dégâts d'une invocation comptent pour son invocateur.
+		var credit := auteur
+		while credit.invocateur != null:
+			credit = credit.invocateur
+		credit.bilan[0]+=perte
 	pv -= perte
 
 	return absorbes

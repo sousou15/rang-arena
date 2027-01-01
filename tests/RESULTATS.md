@@ -1,5 +1,18 @@
 # Vérifications du prototype
 
+## Invocations (sur 335734b) — Ubuntu, Godot 4.7.2 stable officiel, API 8 classes
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `regles.gd` — invocations | case occupée refusée ; deux créatures sans limite ; ordre invocateur → créatures → suivant ; IA, équipe, prête ; dégâts fixes 300 malgré 1 500 d'intensité, 100 % de critique, renfort, puissance et résistance ; bonus fixe +100 ; deux morsures de 300 jouées par l'IA, créditées à l'invocateur ; mort de l'invocateur ; victoire sans compter les créatures ; durée 2 tours et permanente ; piège déclenché par une créature ; serveur : identifiant dynamique, instantané, ordre, reconnexion, tour joué par l'IA, résultat officiel sans créature, bonus transmis | REGLES : OK |
+| Client réel (Xvfb) | créature reçue, vue ajoutée, invocateur et ordre corrects ; retirée à la mort de l'invocateur | OK |
+| `lancer_tests.sh` | toute la batterie | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` (API réelle) | inchangé | BOUT EN BOUT : OK |
+
+Modèles de Zoeth, Silex, Kinnik et Farba (Git LFS) non téléchargeables ici : remplacés
+localement pour les tests, jamais livrés.
+
+
 ## Classes Silex et Kinnik (sur 0.8.6 + Zoeth) — Ubuntu, Godot 4.7.2 stable officiel, API à 8 classes
 
 | Bloc | Contenu | Résultat |

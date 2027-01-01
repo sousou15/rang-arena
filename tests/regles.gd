@@ -89,6 +89,7 @@ func _initialize() -> void:
 	zoeth()
 	silex()
 	kinnik()
+	invocations()
 	print("REGLES : ", "OK" if erreurs==0 else "%d erreurs" % erreurs)
 	quit(0 if erreurs==0 else 1)
 
@@ -675,3 +676,140 @@ func kinnik() -> void:
 	var lances2 := _jouer_ia(etat6, bot)
 	print("  IA Kinnik (tour 2) : ", ", ".join(PackedStringArray(lances2)))
 	verifie(lances2.size() <= 20, "IA Kinnik : tour 2 sans boucle")
+
+
+# --- Invocations (créature d'essai, tests/donnees/) ---
+
+const INVOCATION_PERMANENTE := preload("res://tests/donnees/invocation_test_0.tres")
+const INVOCATION_2_TOURS := preload("res://tests/donnees/invocation_test_2.tres")
+
+func invocations() -> void:
+	var a := Entite.new("Invocateur", 10000, 16, 6, Vector2i(1,1), 0)
+	a.sorts.append_array([INVOCATION_PERMANENTE, INVOCATION_2_TOURS])
+	var e := Entite.new("Ennemi", 10000, 16, 6, Vector2i(3,1), 1)
+	var b := Entite.new("Allié", 10000, 16, 6, Vector2i(7,5), 0)
+	var etat := arene([a, e, b])
+	var invoquees := []
+	etat.entite_invoquee.connect(func(x): invoquees.append(x))
+	verifie(not etat.ciblage_valide(INVOCATION_PERMANENTE, a, e.cellule), "invocation : case occupée refusée")
+	verifie(etat.lancer_sort(INVOCATION_PERMANENTE, Vector2i(2,1)) and a.pa == 14, "invocation lancée")
+	var c1: Entite = etat.entites[1]
+	verifie(c1.invocateur == a and c1.nom == "Créature d’essai" and c1.ia is IaTactique and c1.equipe == 0, "créature : invocateur, IA, équipe")
+	verifie(invoquees == [c1] and c1 in etat.participants and etat.est_pret(c1), "créature : signal, participants, prête")
+	verifie(etat.lancer_sort(INVOCATION_PERMANENTE, Vector2i(1,2)), "deuxième invocation (pas de limite)")
+	var c2: Entite = etat.entites[2]
+	verifie(etat.entites == [a, c1, c2, e, b] and etat.entite_active() == a, "ordre : invocateur, créatures (plus anciennes d'abord), puis les autres")
+	verifie(c1.sorts.size() == 1 and c1.pv == 800 and c1.expire_invocation == 0, "créature : ses sorts, ses PV, permanente")
+
+	# Dégâts fixes stricts : ni stats (1 500 d'intensité, 100 % de critique
+	# dans la fiche), ni renfort, ni résistance.
+	var morsure := c1.sorts[0].effets[0] as EffetDegats
+	verifie(morsure.calculer_degats(c1, e, 300) == 300 and morsure.calculer_degats(c1, e, 300, true) == 300, "dégâts fixes : 300")
+	c1.etats.append(Etat.new("Renfort", 2, -1, 80))
+	c1.caracteristiques.rouge = 500
+	e.caracteristiques.densite_rouge = 200
+	verifie(morsure.calculer_degats(c1, e, 300) == 300, "renfort, puissance et résistance ignorés")
+	c1.bonus_fixe = 100
+	verifie(morsure.calculer_degats(c1, e, 300) == 400 and not morsure.infos_infobulle(c1).texte.contains("300 à"), "bonus fixe : +100 (400)")
+	c1.bonus_fixe = 0
+	c1.etats.clear()
+	e.caracteristiques.densite_rouge = 0
+
+	# Tour de la créature : l'IA mord l'ennemi au contact ; dégâts crédités à l'invocateur.
+	etat.fin_de_tour()
+	verifie(etat.entite_active() == c1 and c1.pa == 6, "tour de la créature juste après l'invocateur")
+	var pv := e.pv
+	var lances := _jouer_ia(etat, c1)
+	print("  IA créature : ", ", ".join(PackedStringArray(lances)))
+	verifie(lances.count("morsure_test") == 2 and pv - e.pv == 600, "créature : deux morsures de 300 (%d)" % (pv - e.pv))
+	verifie(a.bilan[0] == 600 and c1.bilan[0] == 0, "dégâts crédités à l'invocateur")
+	etat.fin_de_tour()
+	verifie(etat.entite_active() == c2, "puis la deuxième créature")
+	etat.fin_de_tour()
+	verifie(etat.entite_active() == e, "puis le joueur suivant")
+	# Mort de l'invocateur : ses créatures disparaissent.
+	a.pv = 0
+	etat.retirer_entites_mortes()
+	verifie(c1 not in etat.entites and c2 not in etat.entites and c1.pv <= 0, "mort de l'invocateur : créatures retirées")
+	verifie(not etat.combat_termine(), "l'allié vivant garde le combat ouvert")
+	b.pv = 0
+	etat.retirer_entites_mortes()
+	verifie(etat.phase == EtatCombat.Phase.TERMINE and etat.entites == [e], "victoire : les créatures ne comptent pas")
+
+	# Durée : 2 tours de l'invocateur ; la permanente reste.
+	var a2 := Entite.new("Invocateur", 10000, 16, 6, Vector2i(1,1), 0)
+	a2.sorts.append_array([INVOCATION_PERMANENTE, INVOCATION_2_TOURS])
+	var e2 := Entite.new("Ennemi", 10000, 16, 6, Vector2i(8,6), 1)
+	var etat2 := arene([a2, e2])
+	etat2.lancer_sort(INVOCATION_2_TOURS, Vector2i(2,1))
+	etat2.lancer_sort(INVOCATION_PERMANENTE, Vector2i(1,2))
+	var courte: Entite = etat2.entites[1]
+	var longue: Entite = etat2.entites[2]
+	verifie(courte.expire_invocation == 2 and longue.expire_invocation == 0, "durées : 2 tours et permanente")
+	jusqua(etat2, a2)
+	verifie(courte in etat2.entites, "tour suivant : encore là")
+	jusqua(etat2, a2)
+	verifie(courte not in etat2.entites and longue in etat2.entites and etat2.entite_active() == a2, "2e tour suivant : la courte disparaît")
+	for i in 4:
+		jusqua(etat2, a2)
+	verifie(longue in etat2.entites, "la permanente reste")
+
+	# Une créature déclenche les pièges ennemis comme tout le monde.
+	var k := CatalogueArena.classe("kinnik").creer_entite(Vector2i(6,4), 1)
+	k.caracteristiques.critique = 0
+	var a3 := Entite.new("Invocateur", 10000, 16, 6, Vector2i(1,4), 0)
+	a3.sorts.append(INVOCATION_PERMANENTE)
+	var etat3 := arene([a3, k])
+	etat3.lancer_sort(INVOCATION_PERMANENTE, Vector2i(2,4))
+	var c3: Entite = etat3.entites[1]
+	jusqua(etat3, k)
+	verifie(etat3.lancer_sort(sort_de(k, "nature_morte"), Vector2i(4,4)), "piège posé devant la créature")
+	jusqua(etat3, c3)
+	etat3.deplacer(Vector2i(5,4))
+	verifie(c3.pv == 800 - 448, "la créature déclenche le piège (%d)" % c3.pv)
+
+	# Réseau : identifiant dynamique, instantané, reconnexion, résultat officiel.
+	var membres := {900: {"nom":"Inv","classe":"flambeur","communs":CatalogueArena.COMMUNS.slice(0,4),"equipe":0},
+		901: {"nom":"Riv","classe":"lieur","communs":CatalogueArena.COMMUNS.slice(0,4),"equipe":1}}
+	var inst := InstanceCombatMMO.new()
+	inst.id = 11
+	verifie(inst.initialiser(membres, 0), "invocation : instance")
+	var joueur: Entite = inst.entites[900]
+	joueur.sorts.append(INVOCATION_PERMANENTE)
+	for id in membres:
+		inst.action(id, "pret", Vector2i.ZERO, -1, 100)
+	var t := 1000
+	while inst.ids[inst.etat.entite_active()] != 900:
+		inst.action(inst.ids[inst.etat.entite_active()], "tour", Vector2i.ZERO, -1, t)
+		t += 1000
+	var case_libre := Vector2i(-1, -1)
+	for cellule in inst.etat.cellules_ciblables(INVOCATION_PERMANENTE):
+		case_libre = cellule
+		break
+	verifie(inst.action(900, "sort", case_libre, joueur.sorts.size() - 1, t), "invocation par le serveur")
+	var cle_creature := -1
+	for cle in inst.entites:
+		if inst.entites[cle].invocateur == joueur:
+			cle_creature = cle
+	verifie(cle_creature <= InstanceCombatMMO.PREMIER_ID_INVOCATION and inst.ids[inst.entites[cle_creature]] == cle_creature, "identifiant réseau dynamique")
+	var d := inst.instantane(t)
+	var fiche := {}
+	for p in d.participants:
+		if p.id == cle_creature:
+			fiche = p
+	verifie(fiche.get("reference") == "res://tests/donnees/creature_test.tres" and fiche.get("invocateur") == 900, "instantané : fiche de créature et invocateur")
+	verifie(d.ordre.find(cle_creature) == d.ordre.find(900) + 1, "instantané : ordre de jeu")
+	verifie(inst.pour_joueur(inst.instantane(t, false), 901).participants.any(func(p): return p.id == cle_creature), "reconnexion : créature présente")
+	inst.action(900, "tour", Vector2i.ZERO, -1, t + 1000)
+	verifie(inst.etat.entite_active() == inst.entites[cle_creature], "serveur : tour de la créature")
+	var avant_ia := inst.revision
+	for n in 30:
+		t += 700
+		inst.actualiser(t + 1000)
+	verifie(inst.etat.entite_active() != inst.entites[cle_creature], "serveur : l'IA joue puis passe")
+	var resultat := ResultatCombat.construire(inst, "completed", Time.get_unix_time_from_system())
+	verifie(resultat.participants.size() == 2, "résultat officiel : créature exclue")
+	var client := CatalogueArena.classe("flambeur").creer_entite(Vector2i.ZERO, 0)
+	fiche["bonus_fixe"] = 50
+	CODEC.appliquer(client, fiche)
+	verifie(client.bonus_fixe == 50, "bonus fixe transmis")

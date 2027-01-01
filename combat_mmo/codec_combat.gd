@@ -67,6 +67,7 @@ static func encoder(e: Entite, id: int, reference: String, niveau: int) -> Dicti
 static func appliquer(e: Entite, d: Dictionary) -> void:
 	ecrire(e, d, POINTS)
 	e.bilan=d.get("bilan",[0,0,0,0])
+	e.bonus_fixe = int(d.get("bonus_fixe", 0))
 	e.nom = d["nom"]
 	e.cellule = d["cellule"]
 	ecrire(e.caracteristiques, d["caracteristiques"], Caracteristiques.PROPRIETES)
