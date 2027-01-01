@@ -8,7 +8,10 @@ const DEFAUT = {"chat_opacite":85,"chat_position":Vector2(12,765),"chat_taille":
 	# Écran de connexion animé : boucle du Lieur et cinématique.
 	"animations_connexion":true,
 	# Barre de combat déplaçable : coin haut gauche, (-1, -1) = en bas à droite.
-	"barre_position":Vector2(-1,-1)}
+	"barre_position":Vector2(-1,-1),
+	# Vidéos que le joueur a choisi de ne plus voir (identifiant par vidéo,
+	# voir VideoOuverture) : une nouvelle vidéo s'affiche quand même.
+	"videos_masquees":[]}
 const TAILLES = [Vector2i(1024,576),Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(2560,1440)]
 var options := DEFAUT.duplicate(true)
 var pistes := {}

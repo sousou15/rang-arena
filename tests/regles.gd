@@ -93,6 +93,7 @@ func _initialize() -> void:
 	syro()
 	grand_theatre()
 	vol_de_vie_et_apercus()
+	video_ouverture()
 	print("REGLES : ", "OK" if erreurs==0 else "%d erreurs" % erreurs)
 	quit(0 if erreurs==0 else 1)
 
@@ -1160,3 +1161,17 @@ func vol_de_vie_et_apercus() -> void:
 	verifie(etat2.previsualiser_degats(conservation, allie.cellule)[allie].soin_max == 50, "aperçu : soin plafonné aux PV manquants")
 	# Préférence de la barre : position par défaut « en bas à droite ».
 	verifie(Preferences.DEFAUT.barre_position == Vector2(-1, -1), "barre : position par défaut (en bas à droite) en préférences")
+
+
+# --- Vidéo d'ouverture : masquage propre à chaque vidéo ---
+
+func video_ouverture() -> void:
+	var id: String = VideoOuverture.ACTUELLE.id
+	var defaut: Dictionary = preload("res://arena/preferences.gd").DEFAUT
+	verifie(defaut.videos_masquees == [] and id.begins_with("ouverture_"), "ouverture : rien de masqué par défaut")
+	verifie(ResourceLoader.exists(VideoOuverture.ACTUELLE.fichier), "ouverture : fichier présent (%s)" % VideoOuverture.ACTUELLE.fichier)
+	verifie(load(VideoOuverture.ACTUELLE.fichier) is VideoStreamTheora, "ouverture : Ogg Theora lisible par Godot")
+	var liste := VideoOuverture.liste_apres([], id, true)
+	verifie(id in liste and "ouverture_v9" not in liste and "autre_animation" not in liste, "ouverture : « Ne plus afficher » ne masque que cette vidéo")
+	verifie(VideoOuverture.liste_apres(liste, id, true).count(id) == 1, "ouverture : pas de doublon")
+	verifie(VideoOuverture.liste_apres(["autre_animation", id], id, false) == ["autre_animation"], "ouverture : réactivée (Paramètres), les autres restent masquées")

@@ -2485,6 +2485,18 @@ func _parametres_general(c: Control) -> void:
 	c.add_child(test_b)
 	placer(test_b,908-12-200,305,200,42)
 	test_b.pressed.connect(func(): tester_reseau(test_b))
+	StyleModerne.surtitre(c,"Vidéos",12,480)
+	var ligne_video := FenetreParametres.ligne_reglage(c,"Vidéo d’ouverture",506)
+	var inter_video := CheckButton.new()
+	inter_video.name = "Interrupteur_ouverture"
+	StyleModerne.interrupteur(inter_video)
+	var id_video: String = VideoOuverture.ACTUELLE.id
+	inter_video.button_pressed = id_video not in brouillon.get("videos_masquees",[])
+	ligne_video.add_child(inter_video)
+	placer(inter_video,908-12-64,10,64,38)
+	inter_video.toggled.connect(func(montrer: bool):
+		brouillon.videos_masquees = VideoOuverture.liste_apres(brouillon.get("videos_masquees",[]),id_video,not montrer)
+		_maj_etat_parametres())
 	StyleModerne.surtitre(c,"Compte",12,372)
 	if Api.actif:
 		var compte := FenetreParametres.ligne_reglage(c,"",398)
@@ -2606,6 +2618,15 @@ func appliquer_options():
 func _input(e):
 	if Reseau.serveur or not e is InputEventKey or not e.pressed or e.echo or is_instance_valid(combat):
 		return
+	if is_instance_valid(video_ouverture) and not video_ouverture.fin:
+		# Vidéo d'ouverture : Échap ouvre (ou referme) la fenêtre « Passer ».
+		if e.keycode == KEY_ESCAPE:
+			if is_instance_valid(fenetre_ouverte):
+				_reprendre_ouverture()
+			else:
+				_demander_passer_ouverture()
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(ecran_connexion) and ecran_connexion.en_cinematique:
 		# Pendant la cinématique : Échap la passe (une fois), rien d'autre.
 		if e.keycode == KEY_ESCAPE:
@@ -2725,6 +2746,14 @@ func _compte_change() -> void:
 				_annuler_cinematique()
 				return
 		if onglet == "Connexion":
+			# Vidéo d'ouverture : une fois par lancement, avant l'Accueil.
+			if not _ouverture_jouee and VideoOuverture.a_montrer():
+				_ouverture_jouee = true
+				await _jouer_ouverture(revision)
+				if revision != _revision_compte or is_instance_valid(combat) or not salon.is_empty():
+					_annuler_cinematique()
+					return
+				avec_film = true
 			_vers_accueil(avec_film)
 		else:
 			_actualiser_statut()
@@ -2782,6 +2811,88 @@ func _derouler_cinematique(revision: int, suivi: Dictionary) -> void:
 	if is_instance_valid(e) and not suivi.charge and not interrompu.call():
 		e.montrer_attente()
 	suivi.fini = true
+
+## Vidéo d'ouverture jouée une fois par lancement (voir VideoOuverture).
+var video_ouverture: VideoOuverture
+var _ouverture_jouee := false
+var _case_ne_plus_afficher: Button
+
+## Joue la vidéo d'ouverture par-dessus la page de connexion, musique du menu
+## baissée ; rend la main à sa fin, quand elle est passée, ou si le compte change.
+func _jouer_ouverture(revision: int) -> void:
+	video_ouverture = VideoOuverture.new()
+	interface.add_child(video_ouverture)
+	if not video_ouverture.demarrer():
+		video_ouverture.queue_free()
+		return
+	_baisser_musique()
+	while is_instance_valid(video_ouverture) and not video_ouverture.fin \
+			and revision == _revision_compte and not is_instance_valid(combat) and salon.is_empty():
+		await get_tree().process_frame
+	if is_instance_valid(fenetre_ouverte):
+		fermer_fenetre()
+	if is_instance_valid(video_ouverture):
+		video_ouverture.terminer()
+		video_ouverture = null
+
+## Échap pendant la vidéo : pause et fenêtre du menu « Passer la vidéo
+## d'ouverture ? », avec la case « Ne plus afficher » (propre à cette vidéo).
+func _demander_passer_ouverture() -> void:
+	video_ouverture.mettre_en_pause(true)
+	_dans_fenetre(func():
+		var hauteur := 300
+		var o := fenetre(640,hauteur,"Passer la vidéo d’ouverture ?","Tu pourras la réactiver dans Paramètres › Général.")
+		_case_ne_plus_afficher = case_a_cocher("Ne plus afficher",o.x+(640-230)/2.0,o.y+132)
+		_case_ne_plus_afficher.name = "NePlusAfficher"
+		bouton_moderne("Reprendre",_reprendre_ouverture,o.x+40,o.y+hauteur-90,270,60).name = "Reprendre"
+		bouton_moderne("Passer",_passer_ouverture,o.x+330,o.y+hauteur-90,270,60,"principal").name = "Passer")
+
+func _retenir_choix_ouverture() -> void:
+	if is_instance_valid(_case_ne_plus_afficher) and is_instance_valid(video_ouverture) \
+			and _case_ne_plus_afficher.button_pressed:
+		VideoOuverture.masquer(video_ouverture.id)
+
+func _reprendre_ouverture() -> void:
+	_retenir_choix_ouverture()
+	fermer_fenetre()
+	if is_instance_valid(video_ouverture):
+		video_ouverture.mettre_en_pause(false)
+
+func _passer_ouverture() -> void:
+	_retenir_choix_ouverture()
+	fermer_fenetre()
+	if is_instance_valid(video_ouverture):
+		video_ouverture.terminer()
+
+## Case à cocher du style de l'écran de connexion (« Rester connecté »).
+func case_a_cocher(texte: String,x: float,y: float,coche := false) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.button_pressed = coche
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var vide := StyleBoxEmpty.new()
+	for etat in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		b.add_theme_stylebox_override(etat,vide)
+	interface.add_child(b)
+	placer(b,x,y,230,44)
+	var boite := Control.new()
+	boite.name = "Case"
+	boite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(boite)
+	boite.position = Vector2(8,9)
+	boite.size = Vector2(26,26)
+	boite.draw.connect(func():
+		var r := Rect2(Vector2(0.5,0.5),Vector2(25,25))
+		boite.draw_rect(r,Color(0.141,0.098,0.141,0.75),true)
+		boite.draw_rect(r,Color("c98a4b"),false,1.5)
+		if b.button_pressed:
+			boite.draw_polyline(PackedVector2Array([Vector2(6,13),Vector2(11,18),Vector2(20,7)]),
+				Color("ffd28a"),2.6,true))
+	b.toggled.connect(func(_actif: bool): boite.queue_redraw())
+	StyleModerne.libelle(b,texte,46,0,184,44,20,StyleModerne.TEXTE)
+	return b
 
 ## Le son du film passe devant la musique et l'ambiance du menu.
 func _baisser_musique() -> void:

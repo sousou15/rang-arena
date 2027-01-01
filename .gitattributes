@@ -1,3 +1,6 @@
 # Fichiers lourds stockés avec Git LFS (v0.8.2) : modèles 3D et effets animés.
 *.glb filter=lfs diff=lfs merge=lfs -text
 rang_fx/flambeur/*.res filter=lfs diff=lfs merge=lfs -text
+## Vidéo d'ouverture (remplacée à chaque version) : sous LFS pour ne pas
+## alourdir l'historique. jugement.ogv et attente.ogv ne sont pas concernés.
+ui/ouverture/*.ogv filter=lfs diff=lfs merge=lfs -text

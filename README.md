@@ -11,6 +11,20 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
 
+## Vidéo d'ouverture (version et protocole inchangés)
+
+- Jouée **une fois par lancement**, juste après la connexion et la cinématique du Lieur, avant l'Accueil (aussi après une reprise de session « Rester connecté »). Jamais sur le serveur ni sans écran. **Totalement indépendante** des « animations de connexion » (qui ne concernent que le Lieur de l'écran de connexion).
+- **Échap** met la vidéo en pause et ouvre une fenêtre du menu « Passer la vidéo d'ouverture ? » : case « Ne plus afficher », boutons « Reprendre » et « Passer » (Échap dans la fenêtre = Reprendre).
+- **« Ne plus afficher »** est enregistré côté client (`videos_masquees` dans `user://options.cfg`) **par identifiant de vidéo** : une autre animation, ou une nouvelle version de la vidéo, s'affiche quand même.
+- **Paramètres › Général › Vidéos** : interrupteur « Vidéo d'ouverture » pour la réactiver.
+- Fichiers : `ui/ouverture/video_ouverture.gd` (`VideoOuverture`), `ui/ouverture/ouverture.ogv` (Ogg Theora 1080p 30 i/s, 110 s, ~154 Mo, **sous LFS** : règle `ui/ouverture/*.ogv` dans `.gitattributes` ; `jugement.ogv` et `attente.ogv` ne changent pas).
+
+**Remplacer la vidéo d'ouverture (futur patch)** :
+1. Convertir la nouvelle vidéo en Ogg Theora (Godot ne lit pas le MP4), par exemple :
+   `ffmpeg -i Nouvelle.mp4 -c:v libtheora -b:v 12M -qmin 1 -c:a libvorbis -q:a 6 -ar 48000 ouverture.ogv`
+2. Écraser `ui/ouverture/ouverture.ogv` (même nom, même dossier : elle reste sous LFS).
+3. Dans `ui/ouverture/video_ouverture.gd`, changer l'identifiant de `ACTUELLE` (`ouverture_v8` → `ouverture_v9`). Les joueurs qui avaient masqué l'ancienne voient la nouvelle une fois. Sans changer l'identifiant (simple correction), ceux qui l'avaient masquée ne la revoient pas.
+
 ## HUD de combat compact, fiche fixe, vol de vie visible (version et protocole inchangés)
 
 - **Barre compacte (option A)** (`ui/cadre_hud.gd`) : un seul bloc de 86 px (au lieu de 180) avec le cadran du tour, les fioles PA / PV / PM (qui dépassent vers le haut) et les 10 sorts. On la déplace par la poignée à points de gauche ; elle reste dans l'écran (fioles comprises), se colle à un bord à moins de 24 px, et sa place est retenue (`barre_position` dans les préférences). Par défaut : en bas à droite, sur les nuages, où elle ne cache aucune case du Grand Théâtre. Paramètres › Combat › « Position de la barre » la remet en place. Un clic sur la barre ne part plus vers le plateau. Si la barre est en haut, l'infobulle des sorts passe dessous.

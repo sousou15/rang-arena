@@ -1,5 +1,17 @@
 # Vérifications du prototype
 
+## Vidéo d'ouverture (sur d8e2262) — Ubuntu, Godot 4.7.2 stable officiel, GL Compatibility
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| Conversion | MP4 H.264 1080p 30 i/s 110 s (237 Mo) → Ogg Theora + Vorbis 1080p 30 i/s 110 s, 12 Mb/s, 154 Mo | — |
+| `regles.gd` — nouveau bloc | rien de masqué par défaut ; fichier présent et lu comme `VideoStreamTheora` ; « Ne plus afficher » ne masque que cette vidéo (v9 et autres animations non) ; pas de doublon ; réactivation sans toucher aux autres | OK |
+| `regles.gd` — ensemble | 41 échecs **déjà présents sur d8e2262** sans ce patch (25 d'équilibrage ; les autres sur Syro, dont les modèles LFS sont remplacés ici par un modèle de substitution) ; aucun nouvel échec | inchangé |
+| Vidéo (Xvfb, clavier et souris X réels), 1920 × 1080 et 1280 × 720 | lecture ; Échap : fenêtre + pause ; Échap : reprise ; Reprendre ; case cochée au clic ; Passer ; retenu et écrit dans `user://options.cfg` ; une v9 s'affiche quand même ; Paramètres › Général : interrupteur éteint, rallumé + Appliquer = réactivée | OK |
+| Connexion réelle (API, joueur1) | connexion → cinématique du Lieur → vidéo (l'Accueil attend) → Échap → Passer → Accueil ; rien masqué sans la case | OK |
+| `lancer_tests.sh` | tous les autres blocs (clients sans écran : vidéo jamais jouée) | OK (seul `regles.gd`, voir ci-dessus) |
+| `e2e_comptes.sh` (API réelle) | inchangé | BOUT EN BOUT : OK |
+
 ## HUD compact, fiche fixe, vol de vie (sur b08c8fd) — Ubuntu, Godot 4.7.2 stable officiel, GL Compatibility
 
 | Bloc | Contenu | Résultat |
