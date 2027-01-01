@@ -90,7 +90,11 @@ func _peindre(cle: String, zone: ZonePersistante, grille: Grille) -> void:
 	materiau.render_priority = -1 # sous les socles des combattants
 	materiau.set_shader_parameter("motif", SKINS[zone.motif])
 	materiau.set_shader_parameter("cote", float(cote))
-	materiau.set_shader_parameter("teinte", zone.couleur)
+	# Le dessin est centré sur la case visée et prend la taille de la zone,
+	# même si un mur ou le bord de la carte en coupe une partie.
+	var milieu := zone.centre if zone.centre.x >= 0 else bas + Vector2i.ONE * (cote / 2)
+	materiau.set_shader_parameter("rayon", float(zone.rayon))
+	materiau.set_shader_parameter("centre", Vector2(milieu - bas) - Vector2.ONE * ((cote - 1) * 0.5))
 	materiau.set_shader_parameter("graine", fposmod(bas.x * 1.37 + bas.y * 2.71, 5.0))
 	var texture := ImageTexture.create_from_image(image)
 	materiau.set_shader_parameter("cases", texture)
