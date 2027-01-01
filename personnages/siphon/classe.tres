@@ -1,41 +1,45 @@
-[gd_resource type="Resource" script_class="ClassePersonnage" format=3]
-[ext_resource type="Script" path="res://classes/classe_personnage.gd" id="1"]
-[ext_resource type="Script" path="res://combat/caracteristiques.gd" id="2"]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="3"]
-[ext_resource type="Resource" path="res://personnages/siphon/sorts/ponction.tres" id="s0"]
-[ext_resource type="Resource" path="res://personnages/siphon/sorts/aspiration.tres" id="s1"]
-[ext_resource type="Resource" path="res://personnages/siphon/sorts/carapace.tres" id="s2"]
-[ext_resource type="Resource" path="res://personnages/siphon/sorts/onde.tres" id="s3"]
-[ext_resource type="Resource" path="res://personnages/siphon/sorts/etau.tres" id="s4"]
-[ext_resource type="Resource" path="res://personnages/siphon/sorts/garde.tres" id="s5"]
-[ext_resource type="Texture2D" path="res://personnages/siphon/illustrations/miniature.webp" id="miniature"]
-[ext_resource type="Texture2D" path="res://personnages/siphon/illustrations/portrait.webp" id="portrait"]
-[ext_resource type="Texture2D" path="res://personnages/siphon/illustrations/illustration.webp" id="illustration"]
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3 uid="uid://cedfop5kcmvms"]
+
+[ext_resource type="Script" uid="uid://cutks8f08ksnh" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" uid="uid://conhpna4sihi2" path="res://combat/caracteristiques.gd" id="2"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Texture2D" uid="uid://p3yudhs4d1k5" path="res://personnages/siphon/illustrations/illustration.webp" id="illustration"]
 [ext_resource type="PackedScene" path="res://ui/rang/ilots/ilot_siphon.scn" id="ilot"]
+[ext_resource type="Texture2D" uid="uid://5p8ljmydqvx1" path="res://personnages/siphon/illustrations/miniature.webp" id="miniature"]
+[ext_resource type="Texture2D" uid="uid://db18277h7tkld" path="res://personnages/siphon/illustrations/portrait.webp" id="portrait"]
+[ext_resource type="Resource" uid="uid://c8rf2v3j774wg" path="res://personnages/siphon/sorts/ponction.tres" id="s0"]
+[ext_resource type="Resource" uid="uid://dh1hilvcqo2x1" path="res://personnages/siphon/sorts/aspiration.tres" id="s1"]
+[ext_resource type="Resource" uid="uid://btpu5unno27jf" path="res://personnages/siphon/sorts/carapace.tres" id="s2"]
+[ext_resource type="Resource" uid="uid://b71qy7iajr0ee" path="res://personnages/siphon/sorts/onde.tres" id="s3"]
+[ext_resource type="Resource" uid="uid://c74y5tfmppbi" path="res://personnages/siphon/sorts/etau.tres" id="s4"]
+[ext_resource type="Resource" uid="uid://b0w8tco5ghkqx" path="res://personnages/siphon/sorts/garde.tres" id="s5"]
+
 [sub_resource type="Resource" id="stats"]
 script = ExtResource("2")
+concentration = 2800
+emprise = 2
+entrave = 2
 intensite = 1500
 critique = 10
 amplification = 25
-emprise = 2
-entrave = 2
+
 [resource]
 script = ExtResource("1")
-scene_ilot = ExtResource("ilot")
-chemin_scene = "res://personnages/siphon/modeles/Siphon_Arena_v2.glb"
-classe_fx = "siphon"
-taille_menu = 1.12
-marche = "walking"
-vitesse = 1.75
+teinte = Color(0.6313726, 0.17254902, 0.45490196, 1)
 ordre = 20
 role = "Protection · Vol de vie · Placement"
-portrait = ExtResource("miniature")
 portrait_selection = ExtResource("portrait")
 illustration = ExtResource("illustration")
+taille_menu = 1.12
+chemin_scene = "res://personnages/siphon/modeles/Siphon_Arena_v2.glb"
+scene_ilot = ExtResource("ilot")
+classe_fx = "siphon"
+marche = "walking"
+vitesse = 1.75
 nom = "Siphon"
 pv = 15000
 pa = 16
 pm = 6
-caracteristiques = SubResource("stats")
+portrait = ExtResource("miniature")
 sorts = Array[ExtResource("3")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5")])
-teinte = Color(0.6313725490196078, 0.17254901960784313, 0.4549019607843137, 1)
+caracteristiques = SubResource("stats")

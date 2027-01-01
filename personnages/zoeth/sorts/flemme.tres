@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/zoeth/icones/flemme.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_conversion_pm.gd" id="conversion"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://bfps5crvcf7ch"]
+
+[ext_resource type="Script" uid="uid://7qtlrg7j44bt" path="res://sorts/effet_conversion_pm.gd" id="conversion"]
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
 [ext_resource type="PackedScene" path="res://personnages/zoeth/vfx/lancement.tscn" id="effet_lancement"]
+[ext_resource type="Texture2D" uid="uid://mots1j8xr21e" path="res://personnages/zoeth/icones/flemme.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("conversion")
@@ -11,21 +12,18 @@ filtre = 1
 
 [resource]
 script = ExtResource("sort")
+nom = "Flemme"
+identifiant = "flemme"
 animation_lanceur = "cast_one_hand"
 effet_lancement = ExtResource("effet_lancement")
 duree_visuelle = 0.45
-identifiant = "flemme"
-nom = "Flemme"
 description = "Zoeth s’affale : tous ses PM restants deviennent des PA pour ce tour."
 icone = ExtResource("icon")
 cout_pa = 0
 portee_min = 0
 portee_max = 0
-portee_flexible = false
 lancers_par_tour = 1
 relance = 3
-ciblage = 5
-lancer_en_ligne = false
 ligne_de_vue = false
-rayon_zone = 0
+ciblage = 5
 effets = Array[ExtResource("ef")]([SubResource("e0")])

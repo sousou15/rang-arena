@@ -1,10 +1,11 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/zoeth/icones/faux_raccord.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_deplacement.gd" id="deplacement"]
-[ext_resource type="PackedScene" path="res://personnages/zoeth/vfx/lancement.tscn" id="effet_lancement"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://xhmhn5ifb8bi"]
+
+[ext_resource type="Script" uid="uid://ceskmxuh4u8w7" path="res://sorts/effet_deplacement.gd" id="deplacement"]
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
 [ext_resource type="PackedScene" path="res://personnages/zoeth/vfx/sillage.tscn" id="effet_impact"]
+[ext_resource type="PackedScene" path="res://personnages/zoeth/vfx/lancement.tscn" id="effet_lancement"]
+[ext_resource type="Texture2D" uid="uid://bxmt8aata7ep5" path="res://personnages/zoeth/icones/faux_raccord.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("deplacement")
@@ -14,22 +15,17 @@ filtre = 2
 
 [resource]
 script = ExtResource("sort")
+nom = "Faux raccord"
+identifiant = "faux_raccord"
 animation_lanceur = "commun_pas"
 effet_lancement = ExtResource("effet_lancement")
 effet_impact = ExtResource("effet_impact")
 duree_visuelle = 0.45
-identifiant = "faux_raccord"
-nom = "Faux raccord"
 description = "Coupe au montage : Zoeth réapparaît sur une case libre, par-dessus les obstacles."
 icone = ExtResource("icon")
 cout_pa = 2
-portee_min = 1
 portee_max = 2
-portee_flexible = false
 lancers_par_tour = 1
-relance = 0
-ciblage = 1
-lancer_en_ligne = false
 ligne_de_vue = false
-rayon_zone = 0
+ciblage = 1
 effets = Array[ExtResource("ef")]([SubResource("e0")])

@@ -1,5 +1,20 @@
 # Vérifications du prototype
 
+## Grand Théâtre redessiné (sur f74f789) — Ubuntu, Godot 4.7.2 stable officiel, GL Compatibility
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `godot --headless --editor --path . --import` | fond, motifs, shaders | aucune erreur |
+| `regles.gd` — théâtre | 21 × 21, 29 obstacles, 412 libres ; branche seulement pour cette carte ; 17 soleils, 10 masques, 2 Fanaux ; UV des pointes ; module d'une case ; 29 modules + 1 ombre ; fond 882 + 88 triangles ; pas de parallaxe | REGLES : OK |
+| Partie réelle (serveur local + bot, Xvfb, pointeur X réel), 1920 × 1080 et 1280 × 720 | cadrage = illustration (pointes à ±1 px) ; sélection des 441 cases par coordonnées du monde à 100 %, 150 %, 200 %, dans les quatre coins après glisser et au retour à 100 % : 0 erreur ; survol et chemin ; clic de déplacement confirmé par le serveur ; portée et zone ; annulation au clic droit (parquet visible de nouveau) ; lancer au clic ; zoom à la molette, glisser au bouton central borné au cadre | OK |
+| Captures | vue à 100 % (10 personnages), détail à 200 %, personnage derrière un relief visible, coins, comparaison avec `Rang_Grand_Theatre_29.png` (couleurs des reliefs à ±5 près) | — |
+| `lancer_tests.sh` | toute la batterie | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` (API réelle) | inchangé | BOUT EN BOUT : OK |
+
+Seule arène du jeu : aucune seconde carte à vérifier. La proportion en haut du losange diffère
+de l'illustration (projection orthographique : pointes gauche/droite à 489 px au lieu de
+459 px) ; le parquet est redressé sur la vraie grille, donc les cases restent justes.
+
 ## Classe Syro (sur 85c3433) — Ubuntu, Godot 4.7.2 stable officiel, API à 9 classes
 
 | Bloc | Contenu | Résultat |

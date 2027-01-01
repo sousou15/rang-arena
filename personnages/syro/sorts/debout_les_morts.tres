@@ -1,10 +1,11 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/syro/icones/debout_les_morts.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_bouclier.gd" id="e_0"]
-[ext_resource type="Script" path="res://sorts/effet_caracteristique.gd" id="e_1"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://3lp58ouvx35l"]
+
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
 [ext_resource type="PackedScene" path="res://personnages/syro/vfx/main.tscn" id="effet_lancement"]
+[ext_resource type="Script" uid="uid://b5n687v4lx767" path="res://sorts/effet_bouclier.gd" id="e_0"]
+[ext_resource type="Script" uid="uid://bj635vcgw80i4" path="res://sorts/effet_caracteristique.gd" id="e_1"]
+[ext_resource type="Texture2D" uid="uid://goeenatx0b13" path="res://personnages/syro/icones/debout_les_morts.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("e_0")
@@ -21,21 +22,16 @@ filtre = 1
 
 [resource]
 script = ExtResource("sort")
+nom = "Debout les morts !"
+identifiant = "debout_les_morts"
 animation_lanceur = "cast_one_hand"
 effet_lancement = ExtResource("effet_lancement")
 duree_visuelle = 0.45
-identifiant = "debout_les_morts"
-nom = "Debout les morts !"
 description = "Syro seul : 200 de bouclier et +2 PA pendant 3 tours."
 icone = ExtResource("icon")
-cout_pa = 3
 portee_min = 0
 portee_max = 0
-portee_flexible = false
-lancers_par_tour = 0
 relance = 5
-ciblage = 5
-lancer_en_ligne = false
 ligne_de_vue = false
-rayon_zone = 0
+ciblage = 5
 effets = Array[ExtResource("ef")]([SubResource("e0"), SubResource("e1")])

@@ -11,6 +11,31 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
 
+## Grand Théâtre redessiné (vue seulement, version et protocole inchangés)
+
+Le combat au Grand Théâtre reprend l'illustration validée (`assets/grand_theatre/`) : gradins,
+rideaux, balcons, ciel, parquet et damier. Les données de jeu ne changent pas : 21 × 21,
+29 obstacles, 412 cases libres, départs A et B ; `donnees/grand_theatre.tres` n'est pas modifié.
+
+- **`vue/decor_theatre.gd`** (`DecorTheatre`, hérite de `Decor`) : choisi dans `main.gd` seulement
+  pour cette carte (`DecorTheatre.pour`). Les autres cartes gardent `Decor`.
+- **Fond redressé** : une seule malle fixée au monde, sans parallaxe. Le plateau a 22 × 22
+  sommets aux positions de la grille, avec les UV de l'illustration (formule de
+  `Alineacion.md`). Une bande relie chaque côté du losange au coin de l'image qui lui fait face,
+  reculée le long de la vue : elle reste toujours derrière le jeu.
+- **Caméra** : même azimut. La hauteur (31,3°) et l'échelle sont réglées pour que le losange
+  occupe à 100 % la même place que dans l'illustration (pointes à 836,110 / 1567 / 836,869 /
+  105). Le zoom (100 à 200 %), le glisser et le retour à 100 % ne changent pas.
+- **Reliefs** : un module d'une case par obstacle lu dans `grille.obstacles`, canton de 0,26,
+  cantons #602131 / #8C3530, rivets, filet de laiton à 91 %, motif doré droit à l'écran
+  (17 soleils, 10 masques, Fanaux en (2,9) et (18,11)). Une malle et quatre matériaux partagés.
+  Une seule ombre de contact courte pour tout le plateau (aucun contour au sol).
+- **Plateau** : branche `decor_naturel` (inutilisée jusqu'ici) : les dalles restent pour les
+  marques (portée, chemin, zone, glyphes) sur une base transparente. `effacer` fait réapparaître
+  le parquet. Ni damier, ni joints, ni cubes en double.
+
+En GL Compatibility, les couleurs des shaders sont écrites telles quelles (sRGB), sans conversion.
+
 ## Classe Syro — invocations (modèle provisoire, version et protocole inchangés)
 
 Syro, « Le Fossoyeur des Neiges » (`personnages/syro/`) : Invocation · Soutien, ordre 90,

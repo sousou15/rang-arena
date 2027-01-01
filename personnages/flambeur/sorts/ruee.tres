@@ -1,30 +1,25 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://ui/rang/art/ruee.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_deplacement.gd" id="deplacement"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://cx6uh5j41mvbg"]
+
+[ext_resource type="Script" uid="uid://ceskmxuh4u8w7" path="res://sorts/effet_deplacement.gd" id="deplacement"]
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" uid="uid://db5q0abhmgev2" path="res://ui/rang/art/ruee.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("deplacement")
 type_deplacement = 3
 nombre_cases = 3
-filtre = 0
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_ruee"
-identifiant = "ruee"
 nom = "Ruée furieuse"
+identifiant = "ruee"
+animation_lanceur = "cast_ruee"
 description = "Se rapproche en ligne droite, jusqu’au contact."
 icone = ExtResource("icon")
-cout_pa = 3
 portee_min = 2
 portee_max = 4
-portee_flexible = false
 lancers_par_tour = 1
-relance = 0
-ciblage = 3
 lancer_en_ligne = true
-ligne_de_vue = true
-rayon_zone = 0
+ciblage = 3
 effets = Array[ExtResource("ef")]([SubResource("e0")])

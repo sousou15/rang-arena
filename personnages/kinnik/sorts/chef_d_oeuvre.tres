@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/kinnik/icones/chef_d_oeuvre.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_chef_d_oeuvre.gd" id="e_0"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://ce1s2ewv7wt8t"]
+
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
 [ext_resource type="PackedScene" path="res://personnages/kinnik/vfx/lancement.tscn" id="effet_lancement"]
+[ext_resource type="Script" uid="uid://ba8mwhcsqjk8e" path="res://sorts/effet_chef_d_oeuvre.gd" id="e_0"]
+[ext_resource type="Texture2D" uid="uid://br7kvdwja5df2" path="res://personnages/kinnik/icones/chef_d_oeuvre.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("e_0")
@@ -11,21 +12,17 @@ filtre = 2
 
 [resource]
 script = ExtResource("sort")
+nom = "Chef-d’œuvre"
+identifiant = "chef_d_oeuvre"
 animation_lanceur = "cast_one_hand"
 effet_lancement = ExtResource("effet_lancement")
 duree_visuelle = 0.45
-identifiant = "chef_d_oeuvre"
-nom = "Chef-d’œuvre"
 description = "Active tout de suite tous tes glyphes, une fois chacun."
 icone = ExtResource("icon")
 cout_pa = 5
 portee_min = 0
 portee_max = 0
-portee_flexible = false
-lancers_par_tour = 0
 relance = 4
-ciblage = 5
-lancer_en_ligne = false
 ligne_de_vue = false
-rayon_zone = 0
+ciblage = 5
 effets = Array[ExtResource("ef")]([SubResource("e0")])

@@ -1,41 +1,44 @@
-[gd_resource type="Resource" script_class="ClassePersonnage" format=3]
-[ext_resource type="Script" path="res://classes/classe_personnage.gd" id="1"]
-[ext_resource type="Script" path="res://combat/caracteristiques.gd" id="2"]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="3"]
-[ext_resource type="Resource" path="res://personnages/zoeth/sorts/flemme.tres" id="s0"]
-[ext_resource type="Resource" path="res://personnages/zoeth/sorts/en_roue_libre.tres" id="s1"]
-[ext_resource type="Resource" path="res://personnages/zoeth/sorts/faux_raccord.tres" id="s2"]
-[ext_resource type="Resource" path="res://personnages/zoeth/sorts/dans_ta_face.tres" id="s3"]
-[ext_resource type="Resource" path="res://personnages/zoeth/sorts/dans_le_viseur.tres" id="s4"]
-[ext_resource type="Resource" path="res://personnages/zoeth/sorts/derniere_prise.tres" id="s5"]
-[ext_resource type="Texture2D" path="res://personnages/zoeth/illustrations/miniature.webp" id="miniature"]
-[ext_resource type="Texture2D" path="res://personnages/zoeth/illustrations/portrait.webp" id="portrait"]
-[ext_resource type="Texture2D" path="res://personnages/zoeth/illustrations/illustration.webp" id="illustration"]
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3 uid="uid://nv5oiw4m1cbr"]
+
+[ext_resource type="Script" uid="uid://cutks8f08ksnh" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" uid="uid://conhpna4sihi2" path="res://combat/caracteristiques.gd" id="2"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Texture2D" uid="uid://dv3vm450v6r4p" path="res://personnages/zoeth/illustrations/illustration.webp" id="illustration"]
 [ext_resource type="PackedScene" path="res://ui/rang/ilots/ilot_zoeth.scn" id="ilot"]
+[ext_resource type="Texture2D" uid="uid://dhh0ieceqicii" path="res://personnages/zoeth/illustrations/miniature.webp" id="miniature"]
+[ext_resource type="Texture2D" uid="uid://b623cur4lquo7" path="res://personnages/zoeth/illustrations/portrait.webp" id="portrait"]
+[ext_resource type="Resource" uid="uid://bfps5crvcf7ch" path="res://personnages/zoeth/sorts/flemme.tres" id="s0"]
+[ext_resource type="Resource" uid="uid://dqbenjhnfnowp" path="res://personnages/zoeth/sorts/en_roue_libre.tres" id="s1"]
+[ext_resource type="Resource" uid="uid://xhmhn5ifb8bi" path="res://personnages/zoeth/sorts/faux_raccord.tres" id="s2"]
+[ext_resource type="Resource" uid="uid://bjpy3gl6ncge1" path="res://personnages/zoeth/sorts/dans_ta_face.tres" id="s3"]
+[ext_resource type="Resource" uid="uid://py048q52388j" path="res://personnages/zoeth/sorts/dans_le_viseur.tres" id="s4"]
+[ext_resource type="Resource" uid="uid://cnexmb8iv1k55" path="res://personnages/zoeth/sorts/derniere_prise.tres" id="s5"]
+
 [sub_resource type="Resource" id="stats"]
 script = ExtResource("2")
-intensite = 1500
-critique = 10
-amplification = 25
-emprise = 1
+concentration = 1100
 entrave = 1
+intensite = 1500
+critique = 50
+amplification = 25
+
 [resource]
 script = ExtResource("1")
-scene_ilot = ExtResource("ilot")
-chemin_scene = "res://personnages/zoeth/modeles/Zoeth_Arena.glb"
-classe_fx = "zoeth"
-taille_menu = 1.12
-marche = "walking"
-vitesse = 1.9
+teinte = Color(0.1254902, 0.8509804, 0.8117647, 1)
 ordre = 60
 role = "Dégâts · Mobilité"
-portrait = ExtResource("miniature")
 portrait_selection = ExtResource("portrait")
 illustration = ExtResource("illustration")
+taille_menu = 1.12
+chemin_scene = "res://personnages/zoeth/modeles/Zoeth_Arena.glb"
+scene_ilot = ExtResource("ilot")
+classe_fx = "zoeth"
+marche = "walking"
+vitesse = 1.9
 nom = "Zoeth"
 pv = 10000
 pa = 16
 pm = 6
-caracteristiques = SubResource("stats")
+portrait = ExtResource("miniature")
 sorts = Array[ExtResource("3")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5")])
-teinte = Color(0.1254902, 0.85098039, 0.81176471, 1)
+caracteristiques = SubResource("stats")

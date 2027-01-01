@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/siphon/icones/garde.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_bouclier.gd" id="bouclier"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://b0w8tco5ghkqx"]
+
+[ext_resource type="Script" uid="uid://b5n687v4lx767" path="res://sorts/effet_bouclier.gd" id="bouclier"]
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" uid="uid://cgbbew6d3o4ut" path="res://personnages/siphon/icones/garde.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("bouclier")
@@ -12,19 +13,12 @@ filtre = 1
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_garde"
-identifiant = "garde"
 nom = "Garde liée"
-description = ""
+identifiant = "garde"
+animation_lanceur = "cast_garde"
 icone = ExtResource("icon")
-cout_pa = 3
-portee_min = 1
 portee_max = 3
-portee_flexible = false
 lancers_par_tour = 1
 relance = 2
 ciblage = 4
-lancer_en_ligne = false
-ligne_de_vue = true
-rayon_zone = 0
 effets = Array[ExtResource("ef")]([SubResource("e0")])

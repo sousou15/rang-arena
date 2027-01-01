@@ -48,11 +48,17 @@ func _ready():
 		set_process(false)
 		set_process_unhandled_input(false)
 		return
+	# Grand Théâtre : fond redressé et reliefs dans leur propre branche ; les
+	# dalles du plateau ne gardent que les marques tactiques (decor_naturel).
+	if DecorTheatre.pour(carte):
+		decor = DecorTheatre.new()
 	add_child(decor)
 	decor.preparer(camera)
 	add_child(zoom_camera)
 	zoom_camera.preparer(camera, decor)
-	plateau.construire(grille)
+	plateau.construire(grille, decor is DecorTheatre)
+	if decor is DecorTheatre:
+		(decor as DecorTheatre).construire(grille)
 	add_child(plateau)
 	add_child(socles)
 	add_child(animations)

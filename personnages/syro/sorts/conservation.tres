@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/syro/icones/conservation.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_soin.gd" id="e_0"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://bf8iagsebwpoi"]
+
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
 [ext_resource type="PackedScene" path="res://personnages/syro/vfx/ruban.tscn" id="effet_impact"]
+[ext_resource type="Script" uid="uid://6i66mshjtmnx" path="res://sorts/effet_soin.gd" id="e_0"]
+[ext_resource type="Texture2D" uid="uid://sciq3iybjuto" path="res://personnages/syro/icones/conservation.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("e_0")
@@ -13,21 +14,16 @@ filtre = 1
 
 [resource]
 script = ExtResource("sort")
+nom = "Conservation"
+identifiant = "conservation"
 animation_lanceur = "cast_one_hand"
 effet_impact = ExtResource("effet_impact")
 duree_visuelle = 0.45
-identifiant = "conservation"
-nom = "Conservation"
 description = "Referme les fissures d’un allié, de Syro ou d’une invocation alliée."
 icone = ExtResource("icon")
 cout_pa = 2
 portee_min = 0
 portee_max = 5
-portee_flexible = false
 lancers_par_tour = 3
-relance = 0
 ciblage = 4
-lancer_en_ligne = false
-ligne_de_vue = true
-rayon_zone = 0
 effets = Array[ExtResource("ef")]([SubResource("e0")])

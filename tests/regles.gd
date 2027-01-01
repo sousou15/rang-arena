@@ -91,6 +91,7 @@ func _initialize() -> void:
 	kinnik()
 	invocations()
 	syro()
+	grand_theatre()
 	print("REGLES : ", "OK" if erreurs==0 else "%d erreurs" % erreurs)
 	quit(0 if erreurs==0 else 1)
 
@@ -1064,3 +1065,38 @@ func _transform_relatif(racine: Node3D, noeud: Node3D) -> Transform3D:
 			t = (courant as Node3D).transform * t
 		courant = courant.get_parent()
 	return t
+
+
+# --- Grand Théâtre : vue redessinée, données de jeu inchangées ---
+
+func grand_theatre() -> void:
+	var carte: Carte = CatalogueArena.CARTE
+	var grille := Grille.new(carte)
+	verifie(carte.largeur() == 21 and carte.hauteur() == 21 and grille.obstacles.size() == 29
+		and grille.toutes_les_cellules().size() - grille.obstacles.size() == 412, "théâtre : 21 × 21, 29 obstacles, 412 cases libres")
+	verifie(DecorTheatre.pour(carte), "théâtre : branche redessinée pour le Grand Théâtre")
+	var autre := Carte.new()
+	autre.plan = ".....\n..#..\n....."
+	verifie(not DecorTheatre.pour(autre), "autre carte : Decor d'origine")
+	var compte := {"sol": 0, "mascara": 0, "fanal": 0}
+	for c in grille.obstacles:
+		compte[DecorTheatre.motif(c)] += 1
+	verifie(compte == {"sol": 17, "mascara": 10, "fanal": 2} and DecorTheatre.motif(Vector2i(2, 9)) == "fanal"
+		and DecorTheatre.motif(Vector2i(18, 11)) == "fanal", "théâtre : 17 soleils, 10 masques, Fanaux en (2,9) et (18,11)")
+	verifie(DecorTheatre.uv_image(0, 0, 21).is_equal_approx(Vector2(836.0 / 1672.0, 110.0 / 941.0))
+		and DecorTheatre.uv_image(21, 21, 21).is_equal_approx(Vector2(836.0 / 1672.0, 869.0 / 941.0)), "théâtre : UV des pointes (Alineacion.md)")
+	var b := DecorTheatre.maillage_relief().get_aabb()
+	verifie(b.size.distance_to(Vector3(1.0, DecorTheatre.HAUTEUR_RELIEF, 1.0)) < 0.001 and b.position.y == 0.0, "relief : une case exactement, canton bas")
+	# Sans caméra dans l'arbre (script de règles) : fond et reliefs construits
+	# à partir d'une caméra posée à la main ; la sélection à l'écran est
+	# vérifiée en partie réelle sous Xvfb (README).
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var decor := DecorTheatre.new()
+	decor.camera_theatre = camera
+	decor.preparer(camera)
+	decor.construire(grille)
+	verifie(decor.reliefs.get_child_count() == 30 and decor.fond_theatre.mesh.get_faces().size() / 3 == 21 * 21 * 2 + 4 * 21 + 4, "théâtre : 29 modules + une ombre, fond 882 + 88 triangles")
+	verifie(decor.fond_3d == null, "théâtre : aucun fond qui suit la caméra (pas de parallaxe)")
+	decor.free()
+	camera.free()

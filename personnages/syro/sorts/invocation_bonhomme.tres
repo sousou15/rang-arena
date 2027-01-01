@@ -1,33 +1,27 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://beynhk5rvxdwm"]
+
 [ext_resource type="Resource" path="res://personnages/syro/invocations/bonhomme.tres" id="creature"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/syro/icones/invocation_bonhomme.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_invocation.gd" id="e_0"]
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
 [ext_resource type="PackedScene" path="res://personnages/syro/vfx/spirale.tscn" id="effet_impact"]
+[ext_resource type="Script" uid="uid://bi4yy4vxia348" path="res://sorts/effet_invocation.gd" id="e_0"]
+[ext_resource type="Texture2D" uid="uid://c7ex22y4kdmtu" path="res://personnages/syro/icones/invocation_bonhomme.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("e_0")
 creature = ExtResource("creature")
-duree = 0
 
 [resource]
 script = ExtResource("sort")
+nom = "Invocation : Bonhomme"
+identifiant = "invocation_bonhomme"
 animation_lanceur = "cast_one_hand"
 effet_impact = ExtResource("effet_impact")
 duree_visuelle = 0.45
-identifiant = "invocation_bonhomme"
-nom = "Invocation : Bonhomme"
 description = "Un Bonhomme de neige se forme : 650 PV, 10 PM, une charge de 300."
 icone = ExtResource("icon")
 cout_pa = 4
-portee_min = 1
 portee_max = 3
-portee_flexible = false
-lancers_par_tour = 0
 relance = 3
 ciblage = 1
-lancer_en_ligne = false
-ligne_de_vue = true
-rayon_zone = 0
 effets = Array[ExtResource("ef")]([SubResource("e0")])

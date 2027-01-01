@@ -1,41 +1,46 @@
-[gd_resource type="Resource" script_class="ClassePersonnage" format=3]
-[ext_resource type="Script" path="res://classes/classe_personnage.gd" id="1"]
-[ext_resource type="Script" path="res://combat/caracteristiques.gd" id="2"]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="3"]
-[ext_resource type="Resource" path="res://personnages/farba/sorts/chaos.tres" id="s0"]
-[ext_resource type="Resource" path="res://personnages/farba/sorts/dissonance.tres" id="s1"]
-[ext_resource type="Resource" path="res://personnages/farba/sorts/pesanteur.tres" id="s2"]
-[ext_resource type="Resource" path="res://personnages/farba/sorts/echo.tres" id="s3"]
-[ext_resource type="Resource" path="res://personnages/farba/sorts/distorsion.tres" id="s4"]
-[ext_resource type="Resource" path="res://personnages/farba/sorts/voile.tres" id="s5"]
-[ext_resource type="Texture2D" path="res://personnages/farba/illustrations/miniature.webp" id="miniature"]
-[ext_resource type="Texture2D" path="res://personnages/farba/illustrations/portrait.webp" id="portrait"]
-[ext_resource type="Texture2D" path="res://personnages/farba/illustrations/illustration.webp" id="illustration"]
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3 uid="uid://bfbdhmoio8uc3"]
+
+[ext_resource type="Script" uid="uid://cutks8f08ksnh" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" uid="uid://conhpna4sihi2" path="res://combat/caracteristiques.gd" id="2"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Texture2D" uid="uid://byk3py3ougyue" path="res://personnages/farba/illustrations/illustration.webp" id="illustration"]
 [ext_resource type="PackedScene" path="res://ui/rang/ilots/ilot_farba.scn" id="ilot"]
+[ext_resource type="Texture2D" uid="uid://64vogelgrcq7" path="res://personnages/farba/illustrations/miniature.webp" id="miniature"]
+[ext_resource type="Texture2D" uid="uid://bw6w575e7dfff" path="res://personnages/farba/illustrations/portrait.webp" id="portrait"]
+[ext_resource type="Resource" uid="uid://caijmcga8hi8l" path="res://personnages/farba/sorts/chaos.tres" id="s0"]
+[ext_resource type="Resource" uid="uid://br2xxvhwoclmt" path="res://personnages/farba/sorts/dissonance.tres" id="s1"]
+[ext_resource type="Resource" uid="uid://dghuy6j5ca3ef" path="res://personnages/farba/sorts/pesanteur.tres" id="s2"]
+[ext_resource type="Resource" uid="uid://ujy7s5p65bqb" path="res://personnages/farba/sorts/echo.tres" id="s3"]
+[ext_resource type="Resource" uid="uid://bk87ew6fxvk5y" path="res://personnages/farba/sorts/distorsion.tres" id="s4"]
+[ext_resource type="Resource" uid="uid://p5rjsmu7w4t4" path="res://personnages/farba/sorts/voile.tres" id="s5"]
+
 [sub_resource type="Resource" id="stats"]
 script = ExtResource("2")
+concentration = 5000
+entrave = 105
+tenacite = 95
 intensite = 1500
+densite_generale = 5
 critique = 10
 amplification = 25
-emprise = 1
-entrave = 1
+
 [resource]
 script = ExtResource("1")
-scene_ilot = ExtResource("ilot")
-chemin_scene = "res://personnages/farba/modeles/Farba_Arena_v2.glb"
-classe_fx = "farba"
-taille_menu = 1.12
-marche = "walking"
-vitesse = 1.75
+teinte = Color(0.47058824, 0.26666668, 0.6509804, 1)
 ordre = 40
 role = "Entrave · Distance"
-portrait = ExtResource("miniature")
 portrait_selection = ExtResource("portrait")
 illustration = ExtResource("illustration")
+taille_menu = 1.12
+chemin_scene = "res://personnages/farba/modeles/Farba_Arena_v2.glb"
+scene_ilot = ExtResource("ilot")
+classe_fx = "farba"
+marche = "walking"
+vitesse = 1.75
 nom = "Farba"
 pv = 10000
 pa = 16
 pm = 6
-caracteristiques = SubResource("stats")
+portrait = ExtResource("miniature")
 sorts = Array[ExtResource("3")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5")])
-teinte = Color(0.47058823529411764, 0.26666666666666666, 0.6509803921568628, 1)
+caracteristiques = SubResource("stats")

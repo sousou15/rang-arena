@@ -1,33 +1,28 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/silex/icones/ecrin.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_bouclier.gd" id="e_0"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://tfprrxhf0oee"]
+
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
 [ext_resource type="PackedScene" path="res://personnages/silex/vfx/bouclier.tscn" id="effet_impact"]
+[ext_resource type="Script" uid="uid://b5n687v4lx767" path="res://sorts/effet_bouclier.gd" id="e_0"]
+[ext_resource type="Texture2D" uid="uid://b5o2mnbb5hofy" path="res://personnages/silex/icones/ecrin.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("e_0")
 points = 800
-duree = 2
 filtre = 1
 
 [resource]
 script = ExtResource("sort")
+nom = "Écrin"
+identifiant = "ecrin"
 animation_lanceur = "cast_one_hand"
 effet_impact = ExtResource("effet_impact")
 duree_visuelle = 0.45
-identifiant = "ecrin"
-nom = "Écrin"
 description = "Enferme un allié, ou Silex, dans un écrin de cristal."
 icone = ExtResource("icon")
 cout_pa = 4
 portee_min = 0
 portee_max = 6
-portee_flexible = false
 lancers_par_tour = 1
-relance = 0
 ciblage = 4
-lancer_en_ligne = false
-ligne_de_vue = true
-rayon_zone = 0
 effets = Array[ExtResource("ef")]([SubResource("e0")])

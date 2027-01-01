@@ -1,41 +1,40 @@
-[gd_resource type="Resource" script_class="ClassePersonnage" format=3]
-[ext_resource type="Script" path="res://classes/classe_personnage.gd" id="1"]
-[ext_resource type="Script" path="res://combat/caracteristiques.gd" id="2"]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="3"]
-[ext_resource type="Resource" path="res://personnages/syro/sorts/invocation_decongele.tres" id="s0"]
-[ext_resource type="Resource" path="res://personnages/syro/sorts/invocation_bonhomme.tres" id="s1"]
-[ext_resource type="Resource" path="res://personnages/syro/sorts/invocation_grelottant.tres" id="s2"]
-[ext_resource type="Resource" path="res://personnages/syro/sorts/faux_de_glace.tres" id="s3"]
-[ext_resource type="Resource" path="res://personnages/syro/sorts/conservation.tres" id="s4"]
-[ext_resource type="Resource" path="res://personnages/syro/sorts/debout_les_morts.tres" id="s5"]
-[ext_resource type="Texture2D" path="res://personnages/syro/illustrations/miniature.webp" id="miniature"]
-[ext_resource type="Texture2D" path="res://personnages/syro/illustrations/portrait.webp" id="portrait"]
-[ext_resource type="Texture2D" path="res://personnages/syro/illustrations/illustration.webp" id="illustration"]
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3 uid="uid://dsgnlu766nk3n"]
+
+[ext_resource type="Script" uid="uid://cutks8f08ksnh" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" uid="uid://conhpna4sihi2" path="res://combat/caracteristiques.gd" id="2"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Texture2D" uid="uid://7h0gjndnw8po" path="res://personnages/syro/illustrations/illustration.webp" id="illustration"]
+[ext_resource type="Texture2D" uid="uid://crwckawjkixky" path="res://personnages/syro/illustrations/miniature.webp" id="miniature"]
+[ext_resource type="Texture2D" uid="uid://d3ho8j60kyk8o" path="res://personnages/syro/illustrations/portrait.webp" id="portrait"]
+[ext_resource type="Resource" uid="uid://bxxxew8cx626v" path="res://personnages/syro/sorts/invocation_decongele.tres" id="s0"]
+[ext_resource type="Resource" uid="uid://beynhk5rvxdwm" path="res://personnages/syro/sorts/invocation_bonhomme.tres" id="s1"]
+[ext_resource type="Resource" uid="uid://cpyx73ao4yb8b" path="res://personnages/syro/sorts/invocation_grelottant.tres" id="s2"]
+[ext_resource type="Resource" uid="uid://djpdcqumolp87" path="res://personnages/syro/sorts/faux_de_glace.tres" id="s3"]
+[ext_resource type="Resource" uid="uid://bf8iagsebwpoi" path="res://personnages/syro/sorts/conservation.tres" id="s4"]
+[ext_resource type="Resource" uid="uid://3lp58ouvx35l" path="res://personnages/syro/sorts/debout_les_morts.tres" id="s5"]
 
 [sub_resource type="Resource" id="stats"]
 script = ExtResource("2")
+entrave = 1
 intensite = 1500
 critique = 10
 amplification = 25
-emprise = 1
-entrave = 1
 
 [resource]
 script = ExtResource("1")
-chemin_scene = "res://personnages/syro/modeles/Syro_Provisoire.tscn"
-classe_fx = "syro"
-taille_menu = 1.05
-marche = "run"
-vitesse = 1.5
+teinte = Color(0.6, 0.82, 0.95, 1)
 ordre = 90
 role = "Invocation · Soutien"
-portrait = ExtResource("miniature")
 portrait_selection = ExtResource("portrait")
 illustration = ExtResource("illustration")
+taille_menu = 1.05
+chemin_scene = "res://personnages/syro/modeles/Syro_Provisoire.tscn"
+classe_fx = "syro"
+vitesse = 1.5
 nom = "Syro"
 pv = 10000
 pa = 16
 pm = 6
-caracteristiques = SubResource("stats")
+portrait = ExtResource("miniature")
 sorts = Array[ExtResource("3")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5")])
-teinte = Color(0.6, 0.82, 0.95, 1)
+caracteristiques = SubResource("stats")
