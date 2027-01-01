@@ -11,6 +11,62 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
 
+## Classe Syro — invocations (modèle provisoire, version et protocole inchangés)
+
+Syro, « Le Fossoyeur des Neiges » (`personnages/syro/`) : Invocation · Soutien, ordre 90,
+10 000 PV, 16 PA, 6 PM, intensité 1 500. Images et six icônes : celles fournies, copiées
+telles quelles (`illustrations/`, `icones/`).
+
+| Sort | PA | PO | Effet (valeurs réelles, × 16) |
+|---|---|---|---|
+| Invocation : Décongelé | 6 | 1–3, LDV | case libre, relance 4 |
+| Invocation : Bonhomme | 4 | 1–3, LDV | case libre, relance 3 |
+| Invocation : Grelottant | 5 | 1–3, LDV | case libre, relance 4 |
+| Faux de glace | 4 | 1–6, LDV | 288–320 aux ennemis d'une croix de rayon 1 (centre vide permis, jamais les diagonales) |
+| Conservation | 2 | 0–5, LDV | soin 144–160 (jets 9–10) à un allié vivant, Syro ou une invocation ; 3 par tour |
+| Debout les morts ! | 3 | 0 | Syro seul : 200 de bouclier et +2 PA pendant 3 tours (16 → 15, puis 18, 18), relance 5 |
+
+Arrondis : le brief demandait 280–320 et 140–170 ; le moteur multiplie chaque jet par 16, donc
+le jet 18–20 donne 288–320 et 9–10 donne 144–160.
+
+**Créatures** (`personnages/syro/invocations/`) : fiches hors de `classe.tres`, donc hors du
+catalogue et de l'API ; permanentes ; dégâts fixes, sans critique ni intensité ; disparaissent
+à la mort de Syro et ne comptent pas dans le résultat officiel.
+
+| Créature | PV | PM | Sorts (6 PA) |
+|---|---|---|---|
+| Décongelé | 1 500 | 4 | Morsure 800, PO 1 ; va vers l'ennemi le plus proche |
+| Bonhomme | 650 | 10 | Charge 300, PO 1 ; poursuit l'ennemi accessible le plus fragile (`ia_cible = "fragile"`) |
+| Grelottant | 800 | 6 | Pulsation 250 aux ennemis d'un losange de rayon 3 autour de lui (2 PA, 2 fois) ; Carapace 400 sur lui pour 1 tour (2 PA, relance 2) |
+
+*Portée provisoire du Bonhomme* : la charge est une attaque au contact (PO 1) après sa course
+de 10 PM ; à revoir si elle doit devenir une vraie charge à distance.
+
+**IA** (`combat/ia_tactique.gd`, générique, lue dans les effets) : un invocateur prend d'abord
+son bonus de PA, puis invoque sur la case libre la plus proche d'un ennemi ; soigne avec le
+plan de soin existant et vise la croix avec l'IA de base. Une attaque centrée sur soi
+(Pulsation) se joue depuis la case atteignable qui touche le plus d'ennemis. La carapace passe
+par le plan de bouclier existant (relance 2 : jamais en boucle).
+
+**Cumul mesuré** (aucune limite ajoutée) : en partie longue IA contre un ennemi qui ne meurt
+pas, 3 créatures au tour 1, 6 au 5e, plafond de 8 quand plus aucune case libre n'est à portée
+(carte de test 9 × 7). Sur une vraie carte, ~1 créature de plus tous les deux tours.
+
+**Modèle provisoire** (`modeles/Syro_Provisoire.tscn`, géométrie Godot, aucun fichier
+importé) : ~2,1 m pelle comprise, origine aux semelles ; clips `idle_classe` (appuyé sur la
+pelle), `idle_combat`, `run`, `hit`, `cast_one_hand`, `death`, `victory` ; pelle détachable ;
+points FX `FX_Main`, `FX_MainG`, `FX_Pelle`, `FX_Poitrine`, `FX_Dos`. Cinq zones de couleur
+(frac, pantalon, bottes, cuivre, fourrure) multipliées par la couleur choisie ; peau, cheveux
+et glace jamais teintés. Même système pour les trois silhouettes de créatures. Les modèles ne
+sont chargés qu'à l'affichage (jamais par le serveur).
+
+**Effets** (`vfx/fx_syro.gd`) : croûte de glace, spirale de neige, double anneau de givre,
+croissant et fissures sur les 5 cases de la croix, ruban blanc, main spectrale, morsure,
+carapace et pulsation qui dessine le vrai losange. Aucune règle ne dépend d'un effet ; rien
+n'est construit en mode serveur.
+
+Backend : `syro` ajouté à `CLASSES`, même version de catalogue, aucune migration.
+
 ## Classes Silex et Kinnik (sans modèle 3D, version et protocole inchangés)
 
 Images de classe (`illustrations/`) **provisoires** : simples silhouettes avec l'initiale, à
