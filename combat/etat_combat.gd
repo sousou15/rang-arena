@@ -814,12 +814,17 @@ func previsualiser_degats(
 	)
 
 	var lanceur_modifie := false
+	# Vol de vie : PV rendus au lanceur, additionnés sur toutes les cibles.
+	var vol_min_total := 0
+	var vol_max_total := 0
 
 	for cible in entites:
 		if cible.pv <= 0 or cible.cellule not in zone:
 			continue
 
 		var lignes: Array[Dictionary] = []
+		var soin_min := 0
+		var soin_max := 0
 
 		var bouclier_initial := cible.total_bouclier()
 
@@ -839,6 +844,11 @@ func previsualiser_degats(
 			var effet_degats := effet as EffetDegats
 
 			if effet_degats == null:
+				if effet is EffetSoin:
+					var effet_soin := effet as EffetSoin
+					soin_min += effet_soin.soin_effectif(lanceur, effet_soin.soins_min)
+					soin_max += effet_soin.soin_effectif(lanceur, effet_soin.soins_max)
+
 				if (
 					effet is EffetCaracteristique
 					or effet is EffetEtat
@@ -893,6 +903,10 @@ func previsualiser_degats(
 			total_brut_min += brut_min
 			total_brut_max += brut_max
 
+			if effet_degats.vol_vie > 0:
+				vol_min_total += effet_degats.soin_vol_vie(perte_min)
+				vol_max_total += effet_degats.soin_vol_vie(perte_max)
+
 			var densite := cible.caracteristiques.densite(
 				effet_degats.couleur
 			)
@@ -912,8 +926,13 @@ func previsualiser_degats(
 				"vulnerabilite": vulnerabilite
 			})
 
-		if lignes.is_empty():
+		if lignes.is_empty() and soin_max <= 0:
 			continue
+
+		# Un soin ne dépasse pas les PV max de la cible.
+		var manque := maxi(0, cible.pv_max - cible.pv)
+		soin_min = mini(soin_min, manque)
+		soin_max = mini(soin_max, manque)
 
 		var total_min := maxi(
 			0, total_brut_min - bouclier_initial
@@ -929,13 +948,41 @@ func previsualiser_degats(
 			"bouclier_max": bouclier_initial - bouclier_min,
 			"total_min": total_min,
 			"total_max": total_max,
-			"fatal": total_min >= cible.pv and not approximatif,
-			"critique": mode_critique,
-			"critique_conditionnel": mode_critique and chance < 100,
-			"approximatif": approximatif
+			"fatal": total_min >= cible.pv and not approximatif and not lignes.is_empty(),
+			"critique": mode_critique and not lignes.is_empty(),
+			"critique_conditionnel": mode_critique and chance < 100 and not lignes.is_empty(),
+			"approximatif": approximatif,
+			"soin_min": soin_min,
+			"soin_max": soin_max
 		}
 
+	# Le lanceur voit dans sa propre infobulle ce que le vol de vie lui rend.
+	var manque_lanceur := maxi(0, lanceur.pv_max - lanceur.pv)
+	if vol_max_total > 0 and lanceur.pv > 0 and manque_lanceur > 0:
+		var entree: Dictionary = resultat.get(lanceur, apercu_vide())
+		entree["soin_min"] = mini(entree.get("soin_min", 0) + vol_min_total, manque_lanceur)
+		entree["soin_max"] = mini(entree.get("soin_max", 0) + vol_max_total, manque_lanceur)
+		entree["vol_vie"] = true
+		resultat[lanceur] = entree
+
 	return resultat
+
+
+## Aperçu sans dégâts (cible seulement soignée, ou lanceur hors zone).
+static func apercu_vide() -> Dictionary:
+	return {
+		"lignes": [],
+		"bouclier_min": 0,
+		"bouclier_max": 0,
+		"total_min": 0,
+		"total_max": 0,
+		"fatal": false,
+		"critique": false,
+		"critique_conditionnel": false,
+		"approximatif": false,
+		"soin_min": 0,
+		"soin_max": 0
+	}
 
 
 func cellules_zone(
@@ -1237,6 +1284,7 @@ func appliquer_effets_aux_entites(
 					continue
 
 			coups.append(coup)
+			coups.append_array(coup.coups_lies)
 
 	if not coups.is_empty():
 		coups_infliges.emit(coups)

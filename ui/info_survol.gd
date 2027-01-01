@@ -6,9 +6,30 @@ const COULEUR_BOUCLIER := Color("#db91ef")
 const COULEUR_FATAL := Color("#ff7777")
 const COULEUR_VULNERABILITE := Color("#ff9999")
 
+const COULEUR_SOIN := InfobulleSort.COULEUR_SOIN
+const COULEUR_NOM := Color("ffe3a3")
+const COULEUR_PV := Color("ff9fb0")
+const COULEUR_BARRE := Color("e0456a")
+const COULEUR_PERTE := Color(1.0, 0.35, 0.42, 0.55)
+const COULEUR_FOND_BARRE := Color("1a1024")
+const POLICE := preload("res://ui/rang/LiberationSerif-Bold.ttf")
+const TAILLE_BARRE := Vector2(132, 8)
+
 var cadre := PanelContainer.new()
-var etiquette := Label.new()
+var contenu := VBoxContainer.new()
+var nom := Label.new()
+var ligne_pv := HBoxContainer.new()
+var valeur_pv := Label.new()
+var ligne_bouclier := HBoxContainer.new()
+var valeur_bouclier := Label.new()
+var barre := Control.new()
 var estimations := VBoxContainer.new()
+
+# Ce que la barre de PV dessine : PV actuels, perte et soin prévus.
+var pv := 0
+var pv_max := 1
+var perte_prevue := 0
+var soin_prevu := 0
 
 
 func _ready() -> void:
@@ -18,28 +39,55 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 2)
 	z_index = 20
 
-	# Cadre habituel : nom, PV et bouclier.
+	# Cadre du nouveau style (comme le compteur du tour) : nom, PV, bouclier.
 	cadre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cadre.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
 	var fond := StyleBoxFlat.new()
-	fond.bg_color = Color(0.12, 0.12, 0.14, 0.92)
-	fond.set_corner_radius_all(4)
-	fond.set_content_margin_all(8)
+	fond.bg_color = Color(0.17, 0.12, 0.23, 0.96)
+	fond.border_color = Color("c9953f")
+	fond.set_border_width_all(2)
+	fond.set_corner_radius_all(10)
+	fond.shadow_color = Color(0, 0, 0, 0.45)
+	fond.shadow_size = 6
+	fond.shadow_offset = Vector2(0, 3)
+	fond.content_margin_left = 12
+	fond.content_margin_right = 12
+	fond.content_margin_top = 5
+	fond.content_margin_bottom = 7
 
 	cadre.add_theme_stylebox_override("panel", fond)
-
 	add_child(cadre)
 
-	etiquette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contenu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contenu.add_theme_constant_override("separation", 2)
+	cadre.add_child(contenu)
 
-	etiquette.horizontal_alignment = (
-		HORIZONTAL_ALIGNMENT_CENTER
-	)
+	nom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nom.add_theme_font_override("font", POLICE)
+	nom.add_theme_font_size_override("font_size", 17)
+	nom.add_theme_color_override("font_color", COULEUR_NOM)
+	nom.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	contenu.add_child(nom)
 
-	etiquette.add_theme_font_size_override("font_size", 16)
+	for ligne in [ligne_pv, ligne_bouclier]:
+		ligne.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ligne.alignment = BoxContainer.ALIGNMENT_CENTER
+		ligne.add_theme_constant_override("separation", 5)
+		contenu.add_child(ligne)
+	ajouter_embleme(ligne_pv, Embleme.Forme.COEUR, COULEUR_PV)
+	preparer_valeur(valeur_pv, COULEUR_PV)
+	ligne_pv.add_child(valeur_pv)
+	ajouter_embleme(ligne_bouclier, Embleme.Forme.BOUCLIER, COULEUR_BOUCLIER)
+	preparer_valeur(valeur_bouclier, COULEUR_BOUCLIER)
+	ligne_bouclier.add_child(valeur_bouclier)
 
-	cadre.add_child(etiquette)
+	barre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	barre.custom_minimum_size = TAILLE_BARRE
+	barre.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	barre.draw.connect(dessiner_barre)
+	contenu.add_child(barre)
 
 	# Chiffres sans arrière-plan.
 	estimations.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -48,23 +96,42 @@ func _ready() -> void:
 	add_child(estimations)
 
 
+func preparer_valeur(label: Label, couleur: Color) -> void:
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", StyleModerne.police_grasse())
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", couleur)
+
+
+func ajouter_embleme(parent: Control, forme: Embleme.Forme, couleur: Color) -> void:
+	var support := Control.new()
+	support.custom_minimum_size = Vector2(16, 16)
+	support.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(support)
+	var embleme := Embleme.new(forme)
+	embleme.teinte = couleur
+	embleme.scale = Vector2.ONE * 0.032
+	embleme.position = Vector2(8, 8)
+	support.add_child(embleme)
+
+
 func afficher(
 	entite: Entite,
 	point_ecran: Vector2,
 	apercu: Dictionary = {}
 ) -> void:
-	var texte := "%s\n%d / %d PV" % [
-		entite.nom,
-		entite.pv,
-		entite.pv_max
-	]
+	nom.text = entite.nom
+	valeur_pv.text = "%d / %d" % [entite.pv, entite.pv_max]
 
 	var bouclier := entite.total_bouclier()
+	ligne_bouclier.visible = bouclier > 0
+	valeur_bouclier.text = "%d bouclier" % bouclier
 
-	if bouclier > 0:
-		texte += "\n%d Bouclier" % bouclier
-
-	etiquette.text = texte
+	pv = entite.pv
+	pv_max = maxi(1, entite.pv_max)
+	perte_prevue = int(apercu.get("total_max", 0))
+	soin_prevu = int(apercu.get("soin_max", 0))
+	barre.queue_redraw()
 
 	for enfant in estimations.get_children():
 		estimations.remove_child(enfant)
@@ -100,6 +167,28 @@ func afficher(
 	)
 
 	position = pos
+
+
+## Barre de PV : rose jusqu'aux PV restants, rouge pâle pour la perte prévue,
+## vert pour le soin prévu (vol de vie, soins).
+func dessiner_barre() -> void:
+	var w := TAILLE_BARRE.x
+	var h := TAILLE_BARRE.y
+	var fond := StyleBoxFlat.new()
+	fond.bg_color = COULEUR_FOND_BARRE
+	fond.border_color = Color(0.79, 0.58, 0.25, 0.5)
+	fond.set_border_width_all(1)
+	fond.set_corner_radius_all(4)
+	barre.draw_style_box(fond, Rect2(0, 0, w, h))
+	var interieur := Rect2(1, 1, w - 2, h - 2)
+	var ratio := func(v: int) -> float: return clampf(float(v) / pv_max, 0.0, 1.0) * interieur.size.x
+	var apres := maxi(0, pv - perte_prevue)
+	barre.draw_rect(Rect2(interieur.position, Vector2(ratio.call(apres), interieur.size.y)), COULEUR_BARRE)
+	if perte_prevue > 0:
+		barre.draw_rect(Rect2(interieur.position + Vector2(ratio.call(apres), 0), Vector2(ratio.call(pv) - ratio.call(apres), interieur.size.y)), COULEUR_PERTE)
+	if soin_prevu > 0:
+		var debut: float = ratio.call(apres)
+		barre.draw_rect(Rect2(interieur.position + Vector2(debut, 0), Vector2(ratio.call(apres + soin_prevu) - debut, interieur.size.y)), COULEUR_SOIN)
 
 
 func afficher_estimations(apercu: Dictionary) -> void:
@@ -161,6 +250,18 @@ func afficher_estimations(apercu: Dictionary) -> void:
 			16
 		)
 
+	var soin_min: int = apercu.get("soin_min", 0)
+	var soin_max: int = apercu.get("soin_max", 0)
+
+	if soin_max > 0:
+		ajouter_ligne(
+			formater_soin(soin_min, soin_max),
+			COULEUR_SOIN,
+			20
+		)
+		if apercu.get("vol_vie", false):
+			ajouter_ligne("Vol de vie", COULEUR_SOIN, 12)
+
 	if apercu.get("approximatif", false):
 		ajouter_ligne(
 			"Estimation approximative",
@@ -180,6 +281,12 @@ func formater_intervalle(
 		"−%d" % minimum if minimum > 0 else "0",
 		maximum
 	]
+
+
+func formater_soin(minimum: int, maximum: int) -> String:
+	if minimum == maximum:
+		return "+%d" % minimum
+	return "+%d à +%d" % [minimum, maximum]
 
 
 func ajouter_ligne(

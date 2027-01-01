@@ -70,7 +70,7 @@ func infos_infobulle(lanceur: Entite) -> Dictionary:
 		lanceur, null, degats_max, true
 	)
 
-	return {
+	var infos := {
 		"type": "degats",
 		"couleur": couleur,
 		"texte": "%d à %d dégâts" % [
@@ -84,6 +84,15 @@ func infos_infobulle(lanceur: Entite) -> Dictionary:
 			critique_max
 		]
 	}
+	if vol_vie > 0:
+		infos["vol_vie"] = {
+			"pourcentage": vol_vie,
+			"minimum": soin_vol_vie(minimum),
+			"maximum": soin_vol_vie(maximum),
+			"critique_min": soin_vol_vie(critique_min),
+			"critique_max": soin_vol_vie(critique_max),
+		}
+	return infos
 
 
 func appliquer(lanceur: Entite, cible: Entite) -> Coup:
@@ -112,7 +121,16 @@ func appliquer(lanceur: Entite, cible: Entite) -> Coup:
 	coup.bouclier_absorbe = absorbes
 	if vol_vie > 0:
 		var avant := lanceur.pv
-		lanceur.pv = mini(lanceur.pv_max, lanceur.pv + roundi(float(degats - absorbes) * vol_vie / 100.0))
+		lanceur.pv = mini(lanceur.pv_max, lanceur.pv + soin_vol_vie(degats - absorbes))
 
 		lanceur.bilan[1]+=lanceur.pv-avant
+		# Chiffre vert sur le lanceur et ligne « +N PV » dans le journal.
+		if lanceur.pv > avant:
+			coup.coups_lies.append(Coup.new(lanceur, lanceur.pv - avant, EffetSoin.COULEUR_SOIN, true))
 	return coup
+
+
+## PV rendus au lanceur pour des dégâts passés après le bouclier (règle du
+## vol de vie, avant le plafond des PV max du lanceur).
+func soin_vol_vie(degats_passes: int) -> int:
+	return roundi(float(maxi(0, degats_passes)) * vol_vie / 100.0)

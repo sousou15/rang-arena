@@ -12,6 +12,8 @@ var nature: Nature
 var gain: bool
 var bouclier_absorbe := 0
 var points_resistes := 0
+## Coups nés de celui-ci, affichés juste après (vol de vie : soin du lanceur).
+var coups_lies: Array[Coup] = []
 
 func _init(
 	p_cible: Entite,

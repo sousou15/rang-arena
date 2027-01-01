@@ -2,7 +2,6 @@ class_name FicheTactique
 extends PanelContainer
 
 const LARGEUR := 512.0
-const ECART_HUD := 12.0
 
 const FOND := InfobulleSort.FOND
 const CUIVRE := InfobulleSort.CUIVRE
@@ -379,37 +378,21 @@ func afficher(
 	set_process(true)
 
 
+## Place fixe, hors du plateau : en haut à droite, sous le compteur du tour.
+## Si la barre de combat a été déplacée à cet endroit, la fiche passe en haut
+## à gauche, sous la frise des portraits.
+const POSITION_DROITE_Y := 84.0
+const POSITION_GAUCHE_Y := 112.0
+const MARGE_ECRAN := 14.0
+
+
 func positionner() -> void:
-	if not is_instance_valid(cadre_reference):
-		return
-
-	var rectangle := cadre_reference.get_global_rect()
 	var ecran := get_viewport_rect().size
-
-	var x := (
-		rectangle.position.x
-		+ rectangle.size.x / 2.0
-		- size.x / 2.0
-	)
-
-	var y := (
-		rectangle.position.y
-		- size.y
-		- ECART_HUD
-	)
-
-	global_position = Vector2(
-		clampf(
-			x,
-			0.0,
-			maxf(0.0, ecran.x - size.x)
-		),
-		clampf(
-			y,
-			0.0,
-			maxf(0.0, ecran.y - size.y)
-		)
-	)
+	var place := Rect2(Vector2(ecran.x - size.x - MARGE_ECRAN, POSITION_DROITE_Y), size)
+	if is_instance_valid(cadre_reference) and cadre_reference.visible \
+			and cadre_reference.get_global_rect().intersects(place):
+		place.position = Vector2(MARGE_ECRAN, POSITION_GAUCHE_Y)
+	global_position = place.position.clamp(Vector2.ZERO, (ecran - size).max(Vector2.ZERO))
 
 
 func _process(_delta: float) -> void:

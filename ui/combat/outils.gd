@@ -199,6 +199,8 @@ func parametres_modifies() -> bool:
 func appliquer_options():
 	Preferences.appliquer(brouillon)
 	chat.disposer()
+	if is_instance_valid(jeu.cadre_hud):
+		jeu.cadre_hud.placer()
 	effets.actualiser()
 	FenetreParametres.maj_etat(self)
 

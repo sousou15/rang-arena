@@ -18,7 +18,7 @@ func appliquer(lanceur: Entite, cible: Entite) -> Coup:
 	var minimum := maxi(0, soins_min)
 	var maximum := maxi(minimum, soins_max)
 
-	var jet := roundi(randi_range(minimum, maximum) * (1.0 + lanceur.caracteristiques.intensite / 100.0))
+	var jet := soin_effectif(lanceur, randi_range(minimum, maximum))
 	var pv_manquants := maxi(0, cible.pv_max - cible.pv)
 	var soin := mini(jet, pv_manquants)
 
@@ -34,6 +34,11 @@ func appliquer(lanceur: Entite, cible: Entite) -> Coup:
 		COULEUR_SOIN,
 		true
 	)
+
+
+## Soin réel d'un jet, avant le plafond des PV max de la cible.
+func soin_effectif(lanceur: Entite, jet: int) -> int:
+	return roundi(maxi(0, jet) * (1.0 + lanceur.caracteristiques.intensite / 100.0))
 
 
 func infos_infobulle(lanceur: Entite) -> Dictionary:

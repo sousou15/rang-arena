@@ -6,7 +6,9 @@ const DEFAUT = {"chat_opacite":85,"chat_position":Vector2(12,765),"chat_taille":
 	"chat_reduit":false,"effets":true,"durees":true,"bulles":true,"son_tour":true,"son_fin":true,
 	"volumes":[80,60,50,90,70],"muet":false,"resolution":1,"plein":false,"vsync":true,"fps":60,"qualite":0,"adresse":"127.0.0.1","port":7777,"api":"http://127.0.0.1:8000","touches":[KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9,KEY_0,KEY_F1,KEY_ESCAPE,KEY_C,KEY_G],
 	# Écran de connexion animé : boucle du Lieur et cinématique.
-	"animations_connexion":true}
+	"animations_connexion":true,
+	# Barre de combat déplaçable : coin haut gauche, (-1, -1) = en bas à droite.
+	"barre_position":Vector2(-1,-1)}
 const TAILLES = [Vector2i(1024,576),Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(2560,1440)]
 var options := DEFAUT.duplicate(true)
 var pistes := {}

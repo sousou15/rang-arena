@@ -11,6 +11,18 @@ Client Godot ──HTTP──► API (comptes, personnages, historique, tickets)
      └──ENet (ticket)──► Serveur Godot ──HTTP + clé serveur──┘ (tickets, personnages, résultats)
 ```
 
+## HUD de combat compact, fiche fixe, vol de vie visible (version et protocole inchangés)
+
+- **Barre compacte (option A)** (`ui/cadre_hud.gd`) : un seul bloc de 86 px (au lieu de 180) avec le cadran du tour, les fioles PA / PV / PM (qui dépassent vers le haut) et les 10 sorts. On la déplace par la poignée à points de gauche ; elle reste dans l'écran (fioles comprises), se colle à un bord à moins de 24 px, et sa place est retenue (`barre_position` dans les préférences). Par défaut : en bas à droite, sur les nuages, où elle ne cache aucune case du Grand Théâtre. Paramètres › Combat › « Position de la barre » la remet en place. Un clic sur la barre ne part plus vers le plateau. Si la barre est en haut, l'infobulle des sorts passe dessous.
+- **Fiche du personnage survolé** (`ui/fiche_tactique.gd`) : fixe en haut à droite, sous le compteur du tour, sur les gradins ; elle ne cache plus les cases de déplacement. Si la barre occupe cette place, la fiche passe en haut à gauche.
+- **Étiquette au-dessus de la tête** (`ui/info_survol.gd`) : nouveau style violet et doré (comme le compteur), nom, PV avec cœur, bouclier, et une barre de PV qui montre la perte prévue (rouge pâle) et le soin prévu (vert).
+- **Vol de vie** (règle inchangée : un pourcentage des dégâts passés après le bouclier, sans dépasser les PV max du lanceur) :
+  - l'infobulle du sort affiche « ♥ Vol de vie 50 % : +120 à 160 PV » (avec ALT : rappel de la règle et valeurs en critique) ;
+  - au lancer, un coup de soin sur le lanceur suit le coup de dégâts : chiffre vert flottant et ligne « +N PV » dans le journal ;
+  - la prévisualisation affiche le vol au-dessus du lanceur, comme dans Dofus (somme sur toutes les cibles, plafonnée à ses PV manquants ; rien s'il est à PV max).
+- **Soins prévisualisés** : un sort de soin (Conservation, Jugement…) affiche « +X à +Y » au-dessus de l'allié survolé, plafonné à ses PV manquants.
+- La surpuissance du vol de vie (dégâts au-delà des PV restants de la cible) est laissée telle quelle : la prévisualisation suit exactement la règle actuelle.
+
 ## Grand Théâtre redessiné (vue seulement, version et protocole inchangés)
 
 Le combat au Grand Théâtre reprend l'illustration validée (`assets/grand_theatre/`) : gradins,

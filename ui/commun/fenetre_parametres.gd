@@ -315,6 +315,18 @@ static func _combat(h: Object, c: Control) -> void:
 	StyleModerne.surtitre(c, "Sons du tour", 12, 320)
 	interrupteur(h, c, "Son de début de tour", "son_tour", 346)
 	interrupteur(h, c, "Alerte à 10 secondes", "son_fin", 404)
+	StyleModerne.surtitre(c, "Barre de sorts", 12, 480)
+	var l := ligne_reglage(c, "Position de la barre", 506)
+	var b := Button.new()
+	b.name = "ReinitialiserBarre"
+	b.text = "En bas à droite"
+	b.focus_mode = Control.FOCUS_NONE
+	StyleModerne.bouton(b)
+	l.add_child(b)
+	placer(b, 908 - 12 - 220, 7, 220, 44)
+	b.pressed.connect(func():
+		h.brouillon.barre_position = Preferences.DEFAUT.barre_position
+		maj_etat(h))
 
 
 ## Touche façon keycap ; au clic elle écoute la prochaine touche (« Appuie… »).

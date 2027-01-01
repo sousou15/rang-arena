@@ -330,6 +330,11 @@ func positionner_infobulle(bouton: Button) -> void:
 		maxf(8.0, ecran.x - infobulle.size.x - 8.0)
 	)
 
-	y = maxf(8.0, y)
+	# Barre déplacée en haut de l'écran : l'infobulle passe sous le cadre.
+	if y < 8.0:
+		var bas := rectangle.end.y
+		if get_parent() is Control:
+			bas = maxf(bas, (get_parent() as Control).get_global_rect().end.y)
+		y = minf(bas + 10.0, ecran.y - infobulle.size.y - 8.0)
 
 	infobulle.position = Vector2(x, y)

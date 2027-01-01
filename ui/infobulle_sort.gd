@@ -267,6 +267,16 @@ func creer_effets(
 
 		ajouter_texte(ligne, texte, couleur, 15)
 
+		# Vol de vie : ce que le lanceur récupère, à la couleur des soins.
+		var vol: Dictionary = infos.get("vol_vie", {})
+		if not vol.is_empty():
+			var ligne_vol := HBoxContainer.new()
+			ligne_vol.add_theme_constant_override("separation", 5)
+			parent.add_child(ligne_vol)
+			ajouter_embleme(ligne_vol, Embleme.Forme.COEUR, COULEUR_SOIN)
+			ajouter_texte(ligne_vol, "Vol de vie %d %% : %s PV" % [
+				vol.pourcentage, intervalle_soin(vol.minimum, vol.maximum)], COULEUR_SOIN, 15)
+
 		if infos.get("afficher_filtre", true):
 			ajouter_texte(
 				parent,
@@ -282,6 +292,11 @@ func creer_effets(
 				ajouter_texte(
 					parent, detail, SECONDAIRE, 12
 				)
+
+			var vol_detail: Dictionary = infos.get("vol_vie", {})
+			if not vol_detail.is_empty():
+				ajouter_texte(parent, "Vol sur les dégâts après bouclier, jusqu'aux PV max", SECONDAIRE, 12)
+				ajouter_texte(parent, "Vol de vie critique : %s PV" % intervalle_soin(vol_detail.critique_min, vol_detail.critique_max), SECONDAIRE, 12)
 
 		if type_effet == "degats":
 			contient_degats = true
@@ -568,3 +583,9 @@ func ignorer_souris(noeud: Node) -> void:
 
 	for enfant in noeud.get_children():
 		ignorer_souris(enfant)
+
+
+func intervalle_soin(minimum: int, maximum: int) -> String:
+	if minimum == maximum:
+		return "+%d" % minimum
+	return "+%d à %d" % [minimum, maximum]

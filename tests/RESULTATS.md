@@ -1,5 +1,16 @@
 # Vérifications du prototype
 
+## HUD compact, fiche fixe, vol de vie (sur b08c8fd) — Ubuntu, Godot 4.7.2 stable officiel, GL Compatibility
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `regles.gd` — nouveau bloc | vol de vie 50 % de Ponction dans l'infobulle (+120 à 160) ; pas de ligne sans vol ; aperçu : rien à PV max, plafonné aux PV manquants, = 50 % de la perte prévue, bouclier déduit ; au lancer, coup de soin sur le lanceur juste après le coup de dégâts (valeur = PV gagnés) ; aperçu du soin de Conservation sur l'allié, plafonné ; préférence `barre_position` | OK |
+| `regles.gd` — ensemble | 25 échecs **déjà présents sur b08c8fd** avant ce patch (anciennes valeurs d'équilibrage : caractéristiques, portées de Kinnik, rayons des glyphes 4 / 2, Dans le viseur, Grâce) ; aucun nouvel échec | 25 erreurs (inchangé) |
+| Partie réelle (serveur local + bot, Xvfb, pointeur X réel), 1920 × 1080 et 1280 × 720 | barre de 86 px en bas à droite, aucune case libre dessous ; glissée par la poignée et retenue ; collée au bord gauche ; bornée en haut avec les fioles visibles ; infobulle de sort sous la barre placée en haut ; fiche fixe en haut à droite (1394, 84) puis à gauche quand la barre y est ; remise en place | OK |
+| Captures | barre par défaut, barre déplacée, infobulle Ponction avec la ligne de vol de vie, fiche à droite / à gauche, aperçu du vol au-dessus du Siphon, aperçu du soin de Syro sur un allié | — |
+| `lancer_tests.sh` | tous les autres blocs | OK (seul `regles.gd`, voir ci-dessus) |
+| `e2e_comptes.sh` (API réelle) | inchangé | BOUT EN BOUT : OK |
+
 ## Grand Théâtre redessiné (sur f74f789) — Ubuntu, Godot 4.7.2 stable officiel, GL Compatibility
 
 | Bloc | Contenu | Résultat |

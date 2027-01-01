@@ -92,6 +92,7 @@ func _initialize() -> void:
 	invocations()
 	syro()
 	grand_theatre()
+	vol_de_vie_et_apercus()
 	print("REGLES : ", "OK" if erreurs==0 else "%d erreurs" % erreurs)
 	quit(0 if erreurs==0 else 1)
 
@@ -1100,3 +1101,63 @@ func grand_theatre() -> void:
 	verifie(decor.fond_3d == null, "théâtre : aucun fond qui suit la caméra (pas de parallaxe)")
 	decor.free()
 	camera.free()
+
+
+# --- Vol de vie (règle inchangée) : soin visible et prévisualisé ---
+
+func vol_de_vie_et_apercus() -> void:
+	var siphon := CatalogueArena.classe("siphon")
+	var s := siphon.creer_entite(Vector2i(1, 1), 0)
+	s.caracteristiques.critique = 0
+	var ennemi := Entite.new("E", 10000, 16, 6, Vector2i(2, 1), 1)
+	var etat := arene([s, ennemi])
+	var ponction := sort_de(s, "ponction")
+	var degats := ponction.effets[0] as EffetDegats
+	verifie(degats.vol_vie == 50, "Ponction : vol de vie 50 %")
+	var infos := degats.infos_infobulle(s)
+	var mini_deg := degats.calculer_degats(s, null, degats.degats_min)
+	var maxi_deg := degats.calculer_degats(s, null, degats.degats_max)
+	verifie(infos.vol_vie.pourcentage == 50 and infos.vol_vie.minimum == roundi(mini_deg * 0.5)
+		and infos.vol_vie.maximum == roundi(maxi_deg * 0.5), "infobulle : vol de vie +%d à %d PV" % [infos.vol_vie.minimum, infos.vol_vie.maximum])
+	var sans_vol := (load("res://personnages/siphon/sorts/etau.tres") as Sort).effets[0].infos_infobulle(s)
+	verifie(not sans_vol.has("vol_vie"), "sort sans vol de vie : pas de ligne")
+	# Aperçu : le lanceur blessé voit ce qu'il récupère ; plein, rien.
+	verifie(not etat.previsualiser_degats(ponction, ennemi.cellule).has(s), "lanceur à PV max : pas d'aperçu de vol")
+	s.pv = s.pv_max - 100
+	var apercu := etat.previsualiser_degats(ponction, ennemi.cellule)
+	verifie(apercu.has(s) and apercu[s].vol_vie and apercu[s].soin_max == 100 and apercu[s].soin_min == 100
+		and apercu[s].lignes.is_empty(), "aperçu : vol plafonné aux PV manquants (+100)")
+	s.pv = 1000
+	apercu = etat.previsualiser_degats(ponction, ennemi.cellule)
+	verifie(apercu[s].soin_min == degats.soin_vol_vie(apercu[ennemi].total_min)
+		and apercu[s].soin_max == degats.soin_vol_vie(apercu[ennemi].total_max), "aperçu : vol = 50 %% de la perte prévue (%d à %d)" % [apercu[s].soin_min, apercu[s].soin_max])
+	# Bouclier : la part absorbée ne rend rien.
+	ennemi.boucliers.append(Bouclier.new(100, 2))
+	apercu = etat.previsualiser_degats(ponction, ennemi.cellule)
+	verifie(apercu[s].soin_max == degats.soin_vol_vie(maxi_deg - 100), "aperçu : bouclier déduit du vol")
+	ennemi.boucliers.clear()
+	# Lancer : un coup de soin sur le lanceur suit le coup de dégâts.
+	var recus: Array[Coup] = []
+	etat.coups_infliges.connect(func(liste): recus.append_array(liste))
+	var avant := s.pv
+	verifie(etat.lancer_sort(ponction, ennemi.cellule), "Ponction lancée")
+	var soin := recus.filter(func(c): return c.cible == s and c.soin)
+	var coup_degats := recus.filter(func(c): return c.cible == ennemi and not c.soin)
+	verifie(soin.size() == 1 and coup_degats.size() == 1 and soin[0].valeur == s.pv - avant
+		and soin[0].valeur == degats.soin_vol_vie(coup_degats[0].valeur), "lancer : +%d PV affichés sur le lanceur" % (s.pv - avant))
+	verifie(recus.find(soin[0]) == recus.find(coup_degats[0]) + 1, "le soin suit le coup de dégâts")
+	# Soin classique prévisualisé sur l'allié (Conservation de Syro).
+	var syro := CatalogueArena.classe("syro").creer_entite(Vector2i(1, 3), 0)
+	var allie := Entite.new("Allié", 10000, 16, 6, Vector2i(2, 3), 0)
+	allie.pv = 9000
+	var etat2 := arene([syro, allie, Entite.new("E", 10000, 16, 6, Vector2i(8, 6), 1)])
+	var conservation := sort_de(syro, "conservation")
+	var apercu_soin := etat2.previsualiser_degats(conservation, allie.cellule)
+	var effet_soin := conservation.effets[0] as EffetSoin
+	verifie(apercu_soin.has(allie) and apercu_soin[allie].soin_min == effet_soin.soin_effectif(syro, effet_soin.soins_min)
+		and apercu_soin[allie].soin_max == effet_soin.soin_effectif(syro, effet_soin.soins_max)
+		and not apercu_soin[allie].fatal and not apercu_soin[allie].critique, "aperçu : soin de l'allié (+%d à +%d)" % [apercu_soin[allie].soin_min, apercu_soin[allie].soin_max])
+	allie.pv = allie.pv_max - 50
+	verifie(etat2.previsualiser_degats(conservation, allie.cellule)[allie].soin_max == 50, "aperçu : soin plafonné aux PV manquants")
+	# Préférence de la barre : position par défaut « en bas à droite ».
+	verifie(Preferences.DEFAUT.barre_position == Vector2(-1, -1), "barre : position par défaut (en bas à droite) en préférences")
