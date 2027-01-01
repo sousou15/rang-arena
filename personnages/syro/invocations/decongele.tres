@@ -6,9 +6,12 @@
 
 [resource]
 script = ExtResource("1")
-chemin_scene = "res://personnages/syro/modeles/Decongele_Provisoire.tscn"
-marche = "run"
-vitesse = 1.4
+chemin_scene = "res://personnages/syro/modeles/Decongele.glb"
+classe_fx = "decongele"
+taille_combat = 0.92
+marche = "walking"
+vitesse = 2.2
+lancer_defaut = "cast_poing"
 ordre = 999
 role = "Invocation de Syro"
 portrait = ExtResource("portrait")

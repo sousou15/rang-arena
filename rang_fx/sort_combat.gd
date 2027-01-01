@@ -12,6 +12,11 @@ const PROPRES = {
 	"zoeth": ["flemme","en_roue_libre","faux_raccord","dans_ta_face","dans_le_viseur","derniere_prise"],
 	"kinnik": ["coup_de_pinceau","rouge_vif","bleu_profond","jaune_solaire","nature_morte","chef_d_oeuvre"],
 	"silex": ["facette","prisme","ecrin","verriere","contre_jour","cristallisation"],
+	# Syro : vraie glace 3D, dans personnages/syro/vfx/glace.
+	"syro": ["invocation_decongele","invocation_bonhomme","invocation_grelottant","faux_de_glace","conservation","debout_les_morts"],
+	"decongele": ["morsure_decongele"],
+	"bonhomme": ["charge_bonhomme"],
+	"grelottant": ["pulsation_grelottant","carapace_grelottant"],
 }
 # Effets dessinés plus grands que ceux des premières classes.
 const GRANDS = ["farba","zoeth","kinnik","silex"]

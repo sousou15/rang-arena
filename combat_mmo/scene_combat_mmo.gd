@@ -185,6 +185,9 @@ func _lire_etat(d: Dictionary) -> void:
 # La simulation est mise à jour immédiatement. La file ne contient que les
 # actions à représenter, avec les cellules d'avant l'instantané du serveur.
 const Effet = preload("res://rang_fx/sort_combat.gd")
+const Glace = preload("res://personnages/syro/vfx/glace/glace.gd")
+const GlaceCreatures = preload("res://personnages/syro/vfx/glace/creatures.gd")
+const CREATURES = ["decongele", "bonhomme", "grelottant"]
 const CatalogueFX = preload("res://rang_fx/repere.gd")
 var file_fx: Array[Dictionary] = []
 var maintien := {}
@@ -216,9 +219,16 @@ func _preparer_fx(lancement: Dictionary, coups: Array[Coup], avant: Dictionary) 
 			morts.append(e)
 		elif e.cellule != avant[e] and noeuds.has(e):
 			mouvements[e] = e.cellule
+	# Syro : sa créature reste cachée jusqu'à ce que la glace la libère.
+	var arrivee: EntiteVue
+	if d.classe == "syro":
+		for e in noeuds:
+			if not avant.has(e) and e.invocateur == acteur and e.cellule == lancement.cellule:
+				arrivee = noeuds[e]
+				arrivee.hide()
 	file_fx.append({"acteur":acteur, "sort":sort, "fiche":d, "vise":vise,
 		"origine":avant.get(acteur,acteur.cellule), "case":lancement.cellule,
-		"morts":morts, "mouvements":mouvements, "coups":coups, "temps":0.0,
+		"morts":morts, "mouvements":mouvements, "coups":coups, "arrivee":arrivee, "temps":0.0,
 		"demarre":false, "frappe":false, "cadence":1.0})
 	return true
 
@@ -230,7 +240,7 @@ func _lancer_visuel(a: Dictionary) -> void:
 	var s: Sort = a.sort
 	v.regarder(a.case-a.origine)
 	# Accélérer les longues incantations sans changer la cadence du serveur.
-	var cadence := clampf(float(d.impact)/15.0,1.15,2.4)
+	var cadence: float = d.get("cadence",clampf(float(d.impact)/15.0,1.15,2.4))
 	if file_fx.size()>1:
 		cadence *= 1.25
 	a.cadence = cadence
@@ -247,7 +257,10 @@ func _lancer_visuel(a: Dictionary) -> void:
 	# Les VFX provisoires ne servent qu'aux classes sans shader propre.
 	if not Effet.PROPRES.has(d.classe):
 		fx(s.effet_lancement,v.position)
-	var effet := Effet.new()
+	# Syro et ses créatures : vraie glace 3D.
+	var effet: Node = Glace.new() if d.classe == "syro" else GlaceCreatures.new() if d.classe in CREATURES else Effet.new()
+	if d.classe == "syro":
+		effet.creature = a.arrivee
 	add_child(effet)
 	effet.installer(camera,v,noeuds.get(a.vise),grille.cellule_vers_position(a.case),
 		grille.cellule_vers_position(a.origine),s.identifiant,d,cadence)
@@ -261,6 +274,8 @@ func _impact_visuel(a: Dictionary, secondaire: bool) -> void:
 		son(s.son_impact,pos)
 		if not Effet.PROPRES.has(a.fiche.classe):
 			fx(s.effet_impact,pos)
+		if is_instance_valid(a.arrivee) and not a.has("effet"):
+			a.arrivee.show() # l'effet n'a pas pu se lancer : jamais de créature invisible
 		if s.identifiant == "chef_d_oeuvre":
 			vue_zones.eclater(a.acteur)
 		for e in a.mouvements:

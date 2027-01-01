@@ -12,13 +12,21 @@ const ZONES={
  "farba":["Robe","Barbe et cheveux","Cornes","Broderies dorées","Peau"],
  "zoeth":["Peau","Crête","Gilet","Pantalon et col","Caméra et cuir"],
  "kinnik":["Peau","Poncho","Bande","Pantalon","Barbe et queue"],
- "silex":["Pierre","Redingote","Doublure","Chaudière","Bottes"]
+ "silex":["Pierre","Redingote","Doublure","Chaudière","Bottes"],
+ "syro":["Frac et pantalon","Chemise","Fourrure","Cuir","Cuivre et broderies"],
+ # Créatures de Syro : aucune zone à teinter, seulement la lueur des yeux et du froid.
+ "decongele":[],
+ "bonhomme":[],
+ "grelottant":[]
 }
 # Lueur des marques pendant un sort : [creux, vif, lueur de repos].
 const LUEURS={
  "zoeth":[Vector3(0.03,0.5,0.52),Vector3(0.35,1.5,1.45),0.0],
  "kinnik":[Vector3(0.55,0.3,0.02),Vector3(1.5,1.15,0.35),0.0],
- "silex":[Vector3(0.03,0.36,0.5),Vector3(0.42,1.5,1.7),0.35]
+ "silex":[Vector3(0.03,0.36,0.5),Vector3(0.42,1.5,1.7),0.35],
+ "syro":[Vector3(0.05,0.55,0.75),Vector3(0.50,1.55,1.75),0.15],
+ "decongele":[Vector3(0.10,0.45,0.75),Vector3(0.65,1.20,1.50),0.45],
+ "grelottant":[Vector3(0.05,0.50,0.80),Vector3(0.45,1.35,1.70),0.45]
 }
 var points={}
 var attaches={}
@@ -41,9 +49,10 @@ func installer(id:String)->void:
   mat.set_shader_parameter("braise_creux",Vector3(.36,.05,.90))
   mat.set_shader_parameter("braise_vive",Vector3(1.0,.44,1.6))
   mat.set_shader_parameter("braise_coeur",.85)
- if LUEURS.has(id) and mat:
-  mat.set_shader_parameter("braise_creux",LUEURS[id][0])
-  mat.set_shader_parameter("braise_vive",LUEURS[id][1])
+ if LUEURS.has(id):
+  for m in matieres(mat):
+   m.set_shader_parameter("braise_creux",LUEURS[id][0])
+   m.set_shader_parameter("braise_vive",LUEURS[id][1])
  var z=0.21 if id=="lieur" else 0.0
  _point("Sol","",Vector3(0,0,z))
  _point("Bassin","Hips",Vector3.ZERO)
@@ -65,6 +74,12 @@ func installer(id:String)->void:
   _os("Droite","FX_Paume_R")
   _point("Valvula","",Vector3.ZERO)
   _os("Valvula","FX_Valvula")
+ if id=="syro": # la glace part de la paume, de l'œil de la pelle et du sol
+  _os("Gauche","FX_Paume_L")
+  _os("Droite","FX_Paume_R")
+  _point("Pelle","",Vector3.ZERO)
+  _os("Pelle","FX_Oeil")
+ if id=="grelottant":_os("EntreMains","FX_Bouclier")
  if id=="lumpen":
   _point("Bouche","Head",Vector3(0,.1,.24))
  if id=="siphon":
@@ -77,6 +92,7 @@ func installer(id:String)->void:
  for sort_id in CATALOGUE.data:
   var d:Dictionary=CATALOGUE.data[sort_id]
   if d.classe!=id and d.classe!="commun":continue
+  if not lecteur.has_animation(d.get("source",d.clip)):continue # une créature n'a pas les sorts communs
   var anim=lecteur.get_animation(d.get("source",d.clip)).duplicate() as Animation
   for phase in PHASES:
    if d.has(phase):anim.add_marker(phase,float(d[phase])/30.0)
@@ -116,6 +132,9 @@ static func peindre(modele:Node, id:String, couleurs:Dictionary) -> ShaderMateri
  if not ZONES.has(id):return null
  var meshes=modele.find_children("*","MeshInstance3D",true,false)
  if meshes.is_empty():return null
+ # Le corps d'abord, puis les accessoires accrochés à un os (la pelle de Syro).
+ var accroche=func(m):return m.get_parent() is BoneAttachment3D
+ meshes=meshes.filter(func(m):return not accroche.call(m))+meshes.filter(accroche)
  var mesh=meshes[0] as MeshInstance3D
  var source=mesh.get_active_material(0)
  var local:ShaderMaterial = mesh.get_meta("palette_rang") if mesh.has_meta("palette_rang") else null
@@ -133,15 +152,31 @@ static func peindre(modele:Node, id:String, couleurs:Dictionary) -> ShaderMateri
    # Un visage séparé du corps mais peint avec la même matière suit la palette.
    for i in range(1,meshes.size()):
     if meshes[i].get_active_material(0)==source:meshes[i].set_surface_override_material(0,local)
+    # Un accessoire avec sa propre matière (la pelle de Syro) a son propre masque.
+    elif ResourceLoader.exists("res://rang_fx/"+id+"_pelle.png"):meshes[i].set_surface_override_material(0,_accessoire(local,meshes[i].get_active_material(0),"res://rang_fx/"+id+"_pelle.png"))
  palette(local,couleurs)
  return local
 
+static func _accessoire(local:ShaderMaterial,source:StandardMaterial3D,masque:String)->ShaderMaterial:
+ var m=ShaderMaterial.new()
+ m.shader=TEINTE
+ m.set_shader_parameter("base",source.albedo_texture)
+ m.set_shader_parameter("zones",load(masque))
+ m.set_shader_parameter("relief",source.normal_texture)
+ m.set_shader_parameter("matiere",source.roughness_texture)
+ local.set_meta("accessoires",local.get_meta("accessoires",[])+[m])
+ return m
+
+# La matière du corps, puis celles de ses accessoires.
+static func matieres(local:ShaderMaterial)->Array:
+ return [] if not local else [local]+local.get_meta("accessoires",[])
+
 static func palette(local:ShaderMaterial,couleurs:Dictionary):
- if not local:return
- for i in range(1,6):
-  var cle="color_"+str(i)
-  var c=couleurs.get(cle,Color.WHITE)
-  local.set_shader_parameter(cle,c if c is Color else Color.from_string(str(c),Color.WHITE))
+ for m in matieres(local):
+  for i in range(1,6):
+   var cle="color_"+str(i)
+   var c=couleurs.get(cle,Color.WHITE)
+   m.set_shader_parameter(cle,c if c is Color else Color.from_string(str(c),Color.WHITE))
 
 func appliquer(couleurs:Dictionary)->void:
  palette(mat,couleurs)
@@ -154,7 +189,9 @@ func _demarrer(clip:StringName)->void:
 func _process(_delta:float)->void:
  if not is_instance_valid(squelette):return
  actualiser()
- if (classe in ["flambeur","farba"] or LUEURS.has(classe)) and mat:mat.set_shader_parameter("braise",maxf(_braise(),LUEURS[classe][2] if LUEURS.has(classe) else 0.0))
+ if classe in ["flambeur","farba"] or LUEURS.has(classe):
+  var braise=maxf(_braise(),LUEURS[classe][2] if LUEURS.has(classe) else 0.0)
+  for m in matieres(mat):m.set_shader_parameter("braise",braise)
  if actif=="":return
  if lecteur.current_animation!=fiche.clip:
   actif=""

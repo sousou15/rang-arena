@@ -8,8 +8,8 @@
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("e_0")
-soins_min = 9
-soins_max = 10
+soins_min = 4
+soins_max = 7
 filtre = 1
 
 [resource]

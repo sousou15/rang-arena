@@ -855,17 +855,22 @@ func syro() -> void:
 	for sort in c.sorts:
 		noms.append(sort.nom)
 	verifie(noms == ["Invocation : Décongelé", "Invocation : Bonhomme", "Invocation : Grelottant", "Faux de glace", "Conservation", "Debout les morts !"], "noms visibles")
-	# Modèle provisoire : scène locale, clips, taille.
-	verifie(c.chemin_scene == "res://personnages/syro/modeles/Syro_Provisoire.tscn", "syro : modèle provisoire local")
+	# Modèle 3D : clips, taille, zones de couleur.
+	verifie(c.chemin_scene == "res://personnages/syro/modeles/Syro_Arena.glb" and ResourceLoader.exists(c.chemin_scene), "syro : modèle 3D")
 	var menu := c.modele(true)
 	var lecteurs := menu.find_children("*", "AnimationPlayer", true, false)
 	verifie(not lecteurs.is_empty() and lecteurs[0].has_animation("idle_classe"), "menu : AnimationPlayer dès l'instanciation")
 	menu.free()
 	var vue := c.creer_vue()
 	var ap: AnimationPlayer = vue.find_children("*", "AnimationPlayer", true, false)[0]
-	for clip in ["idle_classe", "idle_combat", "run", "hit", "cast_one_hand", "death", "victory"]:
+	for clip in ["idle_classe", "idle_combat", "walking", "hit", "cast_one_hand", "death", "victory"]:
 		verifie(ap.has_animation(clip), "clip " + clip)
-	verifie(vue.find_child("Pelle", true, false) != null and vue.find_child("FX_Main", true, false) != null, "pelle détachable et points FX")
+	var os: Skeleton3D = vue.find_children("*", "Skeleton3D", true, false)[0]
+	for nom in ["Pelle", "FX_Oeil", "FX_Paume_L", "FX_Paume_R"]:
+		verifie(os.find_bone(nom) >= 0, "os de Syro : " + nom)
+	verifie(vue.find_child("Pelle_Maillage", true, false) != null, "pelle accrochée à son os")
+	for id in SORTS_SYRO:
+		verifie(ap.has_animation(preload("res://rang_fx/repere.gd").CATALOGUE.data[id].clip), "clip du sort " + id)
 	var boite := AABB()
 	var premier := true
 	for m in vue.find_children("*", "MeshInstance3D", true, false):
@@ -874,17 +879,11 @@ func syro() -> void:
 		b = t * b
 		boite = b if premier else boite.merge(b)
 		premier = false
-	print("  Syro provisoire : %.2f m de haut (bas %.2f), %.2f × %.2f au sol" % [boite.end.y, boite.position.y, boite.size.x, boite.size.z])
+	print("  Syro : %.2f m de haut (bas %.2f), %.2f × %.2f au sol" % [boite.end.y, boite.position.y, boite.size.x, boite.size.z])
 	verifie(boite.end.y > 1.6 and boite.end.y < 2.3 and boite.position.y > -0.05, "hauteur ~1,9 m, origine aux semelles")
 	verifie(boite.size.x < 1.7 and boite.size.z < 1.4, "pelle en garde : déborde peu de sa case")
-	var peints := 0
-	for m in vue.find_children("*", "MeshInstance3D", true, false):
-		var mat := (m as MeshInstance3D).material_override as StandardMaterial3D
-		if mat and mat.resource_name.begins_with("couleur_"):
-			peints += 1
-		elif mat and mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-			verifie(not mat.has_meta("couleur_base"), "glace jamais teintée")
-	verifie(peints > 10, "zones de couleur 1 à 5 présentes")
+	for masque in ["syro", "syro_pelle"]:
+		verifie(ResourceLoader.exists("res://rang_fx/%s.png" % masque), "masque de couleurs : " + masque)
 	vue.palette = {"color_1": Color.RED}
 	vue.peindre_zones(vue.palette)
 	vue.free()

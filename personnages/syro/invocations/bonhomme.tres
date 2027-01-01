@@ -6,9 +6,12 @@
 
 [resource]
 script = ExtResource("1")
-chemin_scene = "res://personnages/syro/modeles/Bonhomme_Provisoire.tscn"
-marche = "run"
-vitesse = 1.4
+chemin_scene = "res://personnages/syro/modeles/Bonhomme.glb"
+classe_fx = "bonhomme"
+taille_combat = 0.92
+marche = "walking"
+vitesse = 1.7
+lancer_defaut = "cast_charge"
 ordre = 999
 role = "Invocation de Syro"
 ia_cible = "fragile"

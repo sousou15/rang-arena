@@ -12,6 +12,7 @@
 [ext_resource type="Resource" uid="uid://djpdcqumolp87" path="res://personnages/syro/sorts/faux_de_glace.tres" id="s3"]
 [ext_resource type="Resource" uid="uid://bf8iagsebwpoi" path="res://personnages/syro/sorts/conservation.tres" id="s4"]
 [ext_resource type="Resource" uid="uid://3lp58ouvx35l" path="res://personnages/syro/sorts/debout_les_morts.tres" id="s5"]
+[ext_resource type="PackedScene" path="res://ui/rang/ilots/ilot_syro.scn" id="ilot"]
 
 [sub_resource type="Resource" id="stats"]
 script = ExtResource("2")
@@ -22,15 +23,17 @@ amplification = 25
 
 [resource]
 script = ExtResource("1")
+scene_ilot = ExtResource("ilot")
 teinte = Color(0.6, 0.82, 0.95, 1)
 ordre = 90
 role = "Invocation · Soutien"
 portrait_selection = ExtResource("portrait")
 illustration = ExtResource("illustration")
 taille_menu = 1.05
-chemin_scene = "res://personnages/syro/modeles/Syro_Provisoire.tscn"
+chemin_scene = "res://personnages/syro/modeles/Syro_Arena.glb"
 classe_fx = "syro"
-vitesse = 1.5
+marche = "walking"
+vitesse = 1.9
 nom = "Syro"
 pv = 10000
 pa = 16
