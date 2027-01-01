@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3]
+[ext_resource type="Script" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Texture2D" path="res://personnages/syro/icones/invocation_decongele.png" id="portrait"]
+[ext_resource type="Resource" path="res://personnages/syro/invocations/morsure_decongele.tres" id="s0"]
+
+[resource]
+script = ExtResource("1")
+chemin_scene = "res://personnages/syro/modeles/Decongele_Provisoire.tscn"
+marche = "run"
+vitesse = 1.4
+ordre = 999
+role = "Invocation de Syro"
+portrait = ExtResource("portrait")
+portrait_selection = ExtResource("portrait")
+illustration = ExtResource("portrait")
+nom = "Décongelé"
+pv = 1500
+pa = 6
+pm = 4
+sorts = Array[ExtResource("3")]([ExtResource("s0")])
+teinte = Color(0.5608, 0.7020, 0.7882, 1)

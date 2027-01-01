@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://personnages/syro/vfx/fx_syro.gd" id="1"]
+
+[node name="Spirale" type="Node3D"]
+script = ExtResource("1")
+forme = 1
+duree = 0.8

@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/lieur/icones/halo.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_soin.gd" id="soin"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://bd2mevsyl1s7k"]
+
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" uid="uid://qxkoimn6xktd" path="res://personnages/lieur/icones/halo.png" id="icon"]
+[ext_resource type="Script" uid="uid://6i66mshjtmnx" path="res://sorts/effet_soin.gd" id="soin"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("soin")
@@ -12,19 +13,14 @@ filtre = 1
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_halo"
-identifiant = "halo"
 nom = "Halo doré"
-description = ""
+identifiant = "halo"
+animation_lanceur = "cast_halo"
 icone = ExtResource("icon")
 cout_pa = 5
-portee_min = 1
 portee_max = 5
 portee_flexible = true
+rayon_zone = 1
 lancers_par_tour = 1
 relance = 2
-ciblage = 0
-lancer_en_ligne = false
-ligne_de_vue = true
-rayon_zone = 1
 effets = Array[ExtResource("ef")]([SubResource("e0")])

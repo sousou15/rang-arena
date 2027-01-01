@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3]
+[ext_resource type="Script" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Texture2D" path="res://personnages/syro/icones/invocation_bonhomme.png" id="portrait"]
+[ext_resource type="Resource" path="res://personnages/syro/invocations/charge_bonhomme.tres" id="s0"]
+
+[resource]
+script = ExtResource("1")
+chemin_scene = "res://personnages/syro/modeles/Bonhomme_Provisoire.tscn"
+marche = "run"
+vitesse = 1.4
+ordre = 999
+role = "Invocation de Syro"
+ia_cible = "fragile"
+portrait = ExtResource("portrait")
+portrait_selection = ExtResource("portrait")
+illustration = ExtResource("portrait")
+nom = "Bonhomme"
+pv = 650
+pa = 6
+pm = 10
+sorts = Array[ExtResource("3")]([ExtResource("s0")])
+teinte = Color(0.9333, 0.9569, 0.9725, 1)

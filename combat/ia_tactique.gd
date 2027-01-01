@@ -17,6 +17,12 @@ extends IaAggressive
 # Kits peintres (glyphes, pièges, Chef-d'œuvre) : plan_peintre() active ses
 # glyphes quand c'est utile, peint où il y a du monde, pose un piège par tour
 # dans un passage étroit. Il ne lit jamais les pièges adverses.
+# Kits invocateurs (Syro) : plan_invocateur() prend d'abord son bonus de PA,
+# puis invoque sur la case libre la plus proche d'un ennemi.
+# Attaque centrée sur soi (pulsation du Grelottant) : plan_pulsation() se
+# place là où elle touche le plus d'ennemis.
+# preference_cible = "fragile" (Bonhomme) : poursuit l'ennemi accessible le
+# plus fragile.
 # Pour une IA plus fine, surcharger evaluer_soutien() ou ces seuils.
 
 const SEUIL_SOIN := 0.6
@@ -32,6 +38,12 @@ func prochaine_action(etat: EtatCombat) -> Dictionary:
 	var soin := meilleur_soutien(etat, entite, Role.SOIN)
 	if not soin.is_empty():
 		return soin
+	var invocation := plan_invocateur(etat, entite)
+	if not invocation.is_empty():
+		return invocation
+	var pulsation := plan_pulsation(etat, entite)
+	if not pulsation.is_empty():
+		return pulsation
 	var peinture := plan_peintre(etat, entite)
 	if not peinture.is_empty():
 		return peinture
@@ -450,4 +462,116 @@ func plan_peintre(etat: EtatCombat, entite: Entite) -> Dictionary:
 					case_piege = cellule
 		if case_piege.x >= 0:
 			return {"type": "sort", "sort": sort, "cellule": case_piege}
+	return {}
+
+
+# --- Kits invocateurs, pulsations et cibles fragiles (Syro et ses créatures) ---
+
+## "" : l'ennemi le plus proche ; "fragile" : l'ennemi accessible qui a le
+## moins de PV (réglé par DefinitionCombattant.ia_cible à l'invocation).
+var preference_cible := ""
+
+
+func ennemis_de(etat: EtatCombat, entite: Entite) -> Array[Entite]:
+	var tous := super.ennemis_de(etat, entite)
+	if preference_cible != "fragile" or tous.size() < 2:
+		return tous
+	var portee := 0
+	for sort in entite.sorts:
+		portee = maxi(portee, sort.portee_max)
+	var fragile: Entite = null
+	for ennemi in tous:
+		if etat.grille.distance(entite.cellule, ennemi.cellule) > entite.pm + portee + 1:
+			continue
+		if fragile == null or ennemi.pv < fragile.pv:
+			fragile = ennemi
+	if fragile == null:
+		return tous
+	var seul: Array[Entite] = [fragile]
+	return seul
+
+
+static func est_invocation_sort(sort: Sort) -> bool:
+	for effet in sort.effets:
+		if effet is EffetInvocation:
+			return true
+	return false
+
+
+## Sort sur soi qui augmente ses propres PA (Debout les morts !).
+static func est_gain_pa_personnel(sort: Sort) -> bool:
+	if sort.ciblage != Sort.Ciblage.LANCEUR:
+		return false
+	for effet in sort.effets:
+		if effet is EffetCaracteristique and effet.caracteristique == Caracteristiques.Type.BONUS_PA and effet.variation > 0:
+			return true
+	return false
+
+
+static func kit_invocateur(entite: Entite) -> bool:
+	for sort in entite.sorts.slice(0, 6):
+		if est_invocation_sort(sort):
+			return true
+	return false
+
+
+func plan_invocateur(etat: EtatCombat, entite: Entite) -> Dictionary:
+	if not kit_invocateur(entite):
+		return {}
+	# 1. Le bonus de PA d'abord : il rapporte presque ce qu'il coûte.
+	for sort in entite.sorts:
+		if est_gain_pa_personnel(sort) and etat.peut_lancer(entite, sort) \
+				and entite.cellule in etat.cellules_ciblables(sort):
+			return {"type": "sort", "sort": sort, "cellule": entite.cellule}
+	# 2. Invocations, sur la case libre la plus proche d'un ennemi.
+	var ennemis := ennemis_de(etat, entite)
+	for sort in entite.sorts:
+		if not est_invocation_sort(sort) or not etat.peut_lancer(entite, sort):
+			continue
+		var meilleure := Vector2i(-1, -1)
+		var distance := INF
+		for cellule in etat.cellules_ciblables(sort):
+			var d := distance_ennemi_proche(etat, cellule, ennemis)
+			if d < distance:
+				distance = d
+				meilleure = cellule
+		if meilleure.x >= 0:
+			return {"type": "sort", "sort": sort, "cellule": meilleure}
+	return {}
+
+
+## Attaque de zone centrée sur soi (ciblage lanceur, zone, dégâts aux ennemis).
+static func est_pulsation(sort: Sort) -> bool:
+	if sort.ciblage != Sort.Ciblage.LANCEUR or sort.zone_effective().rayon_max < 1:
+		return false
+	for effet in sort.effets:
+		if effet is EffetDegats and effet.filtre == Effet.Filtre.ENNEMIS:
+			return true
+	return false
+
+
+func plan_pulsation(etat: EtatCombat, entite: Entite) -> Dictionary:
+	var pulsation: Sort = null
+	for sort in entite.sorts:
+		if est_pulsation(sort) and etat.peut_lancer(entite, sort):
+			pulsation = sort
+			break
+	if pulsation == null:
+		return {}
+	var ennemis := ennemis_de(etat, entite)
+	var touches := func(centre: Vector2i) -> int:
+		var zone := etat.cellules_zone(pulsation, centre, centre)
+		return ennemis.filter(func(e): return e.cellule in zone).size()
+	var ici: int = touches.call(entite.cellule)
+	var meilleure := entite.cellule
+	var meilleur: int = ici
+	for cellule in etat.accessibles():
+		var n: int = touches.call(cellule)
+		if n > meilleur:
+			meilleur = n
+			meilleure = cellule
+	if meilleure != entite.cellule:
+		return {"type": "deplacer", "cellule": meilleure}
+	if ici > 0:
+		return {"type": "sort", "sort": pulsation, "cellule": entite.cellule}
 	return {}

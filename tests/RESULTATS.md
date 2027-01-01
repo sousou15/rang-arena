@@ -1,5 +1,19 @@
 # Vérifications du prototype
 
+## Classe Syro (sur 85c3433) — Ubuntu, Godot 4.7.2 stable officiel, API à 9 classes
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `godot --headless --editor --path . --import` | ressources de Syro | aucune erreur |
+| `regles.gd` — Syro | fiche, 9 classes ; images fournies liées aux bons champs (192 × 192, 244 × 340, illustration avec alpha) ; six icônes 160 × 160 fournies ; modèle : clips, pelle, points FX, hauteur, zones de couleur, glace non teintée ; créatures hors catalogue ; Faux 288–320, soin 144–160 ; case invalide refusée sans dépense ; 3 invocations pour 15 PA, ordre Syro → créatures → ennemi ; relance ; IA des trois créatures sans blocage, dégâts crédités à Syro, carapace une fois ; croix sans diagonales, 4 lancers à 16 PA ; 4e soin refusé, soin sur invocation plafonné ; bénéfice sur soi seul, 16 → 15 puis 18, 18, 16, bouclier expiré, reconnexion sans PA doublés ; mort de Syro ; 5v5 avec 2 Syro, plus de 10 entités, instantané, résultat à 10 participants ; IA de Syro : bénéfice puis invocations | REGLES : OK |
+| Mesure IA | créatures vivantes en partie longue : 3, 3, 3, 4, 6, 6, 7, 7, 8… (plafond 8 sur la carte de test) | — |
+| `lancer_tests.sh` | toute la batterie | TOUS LES TESTS : OK |
+| `e2e_comptes.sh` (API réelle) | + Syro (joueur7) contre le bot Syro, résultat enregistré | BOUT EN BOUT : OK |
+| Backend `ruff` + `pytest` | syro ajoutée aux tests de personnage et de résultats | 41 passed |
+
+Captures sous Xvfb : création (9 classes), grimoire et barre (icônes fournies sans bordure
+ajoutée), combat avec les trois créatures dans la timeline, effets.
+
 ## Invocations (sur 335734b) — Ubuntu, Godot 4.7.2 stable officiel, API 8 classes
 
 | Bloc | Contenu | Résultat |

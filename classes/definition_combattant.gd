@@ -11,6 +11,9 @@ const SCRIPT_VUE := preload("res://vue/entite_vue.gd")
 @export var scene: PackedScene
 @export var sorts: Array[Sort] = []
 @export var caracteristiques: Caracteristiques = Caracteristiques.new()
+## Cible préférée de l'IA quand cette fiche est une invocation : "" (la plus
+## proche) ou "fragile" (l'ennemi accessible qui a le moins de PV).
+@export var ia_cible := ""
 
 
 func creer_entite(

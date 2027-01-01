@@ -1,32 +1,25 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/lieur/icones/lueur.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_degats.gd" id="degats"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://bqhqwav6t7rs8"]
+
+[ext_resource type="Script" uid="uid://dp4kb50rw3ytv" path="res://sorts/effet_degats.gd" id="degats"]
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" uid="uid://bdxbc4ufph1ko" path="res://personnages/lieur/icones/lueur.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("degats")
 degats_min = 17
 degats_max = 20
 couleur = 2
-bonus_sous_moitie = 0
-vol_vie = 0
 
 [resource]
 script = ExtResource("sort")
-animation_lanceur = "cast_lueur"
-identifiant = "lueur"
 nom = "Lueur sacrée"
-description = ""
+identifiant = "lueur"
+animation_lanceur = "cast_lueur"
 icone = ExtResource("icon")
-cout_pa = 3
 portee_min = 2
 portee_max = 7
-portee_flexible = false
 lancers_par_tour = 2
-relance = 0
-ciblage = 3
-lancer_en_ligne = false
 ligne_de_vue = false
-rayon_zone = 0
+ciblage = 3
 effets = Array[ExtResource("ef")]([SubResource("e0")])

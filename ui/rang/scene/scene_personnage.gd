@@ -188,6 +188,10 @@ static func teinter(noeud: Node, couleurs: Dictionary) -> void:
 			var copie := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 			copie.set_meta("zone_couleur", nom)
 			copie.albedo_color = Color.from_string(str(couleurs[cle]), copie.albedo_color)
+			# Modèle en géométrie Godot : la teinte d'origine est multipliée.
+			if mat.has_meta("couleur_base"):
+				copie.set_meta("couleur_base", mat.get_meta("couleur_base"))
+				copie.albedo_color = (mat.get_meta("couleur_base") as Color) * copie.albedo_color
 			if mi.material_override == mat:
 				mi.material_override = copie
 			else:

@@ -1031,7 +1031,9 @@ func invoquer(lanceur: Entite, definition: DefinitionCombattant, cellule: Vector
 	var e := definition.creer_entite(cellule, lanceur.equipe)
 	e.invocateur = lanceur
 	e.fiche_invocation = definition.resource_path
-	e.ia = IaTactique.new()
+	var ia := IaTactique.new()
+	ia.preference_cible = definition.ia_cible
+	e.ia = ia
 	if duree > 0:
 		e.expire_invocation = lanceur.tours_commences + duree
 	var position := entites.find(lanceur)

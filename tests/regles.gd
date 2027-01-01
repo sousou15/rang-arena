@@ -90,6 +90,7 @@ func _initialize() -> void:
 	silex()
 	kinnik()
 	invocations()
+	syro()
 	print("REGLES : ", "OK" if erreurs==0 else "%d erreurs" % erreurs)
 	quit(0 if erreurs==0 else 1)
 
@@ -813,3 +814,253 @@ func invocations() -> void:
 	fiche["bonus_fixe"] = 50
 	CODEC.appliquer(client, fiche)
 	verifie(client.bonus_fixe == 50, "bonus fixe transmis")
+
+
+# --- Syro, « Le Fossoyeur des Neiges » ---
+
+const SORTS_SYRO := ["invocation_decongele", "invocation_bonhomme", "invocation_grelottant", "faux_de_glace", "conservation", "debout_les_morts"]
+
+func creature_de(etat: EtatCombat, invocateur: Entite, nom: String) -> Entite:
+	for e in etat.entites:
+		if e.invocateur == invocateur and e.nom == nom:
+			return e
+	return null
+
+func syro() -> void:
+	var c := CatalogueArena.classe("syro")
+	verifie(c != null, "syro découvert")
+	if c == null:
+		return
+	var ids := []
+	for sort in c.sorts:
+		ids.append(sort.identifiant)
+	verifie(ids == SORTS_SYRO, "syro : ordre des sorts")
+	verifie(c.nom == "Syro" and c.role == "Invocation · Soutien" and c.ordre == 90 and c.classe_fx == "syro", "syro : fiche")
+	verifie(c.pv == 10000 and c.pa == 16 and c.pm == 6, "syro : PV PA PM")
+	var k := c.caracteristiques
+	verifie(k.intensite == 1500 and k.critique == 10 and k.amplification == 25 and k.emprise == 1 and k.entrave == 1, "syro : caractéristiques")
+	verifie(CatalogueArena.CLASSES.size() == 9 and CatalogueArena.CLASSES[0] == "flambeur" and CatalogueArena.CLASSES[-1] == "syro", "9 classes, Flambeur par défaut")
+	# Images fournies, liées aux bons champs.
+	verifie(c.portrait.resource_path.ends_with("syro/illustrations/miniature.webp") and c.portrait.get_size() == Vector2(192, 192), "miniature 192 × 192")
+	verifie(c.portrait_selection.resource_path.ends_with("syro/illustrations/portrait.webp") and c.portrait_selection.get_size() == Vector2(244, 340), "portrait 244 × 340")
+	verifie(c.illustration.resource_path.ends_with("syro/illustrations/illustration.webp") and c.illustration.get_image().detect_alpha() != Image.ALPHA_NONE, "illustration en pied avec alpha")
+	for sort in c.sorts:
+		verifie(sort.icone != null and sort.icone.resource_path == "res://personnages/syro/icones/%s.png" % sort.identifiant
+			and sort.icone.get_size() == Vector2(160, 160), "icône fournie : " + sort.identifiant)
+		for effet in sort.effets:
+			verifie(not effet.infos_infobulle(c.creer_entite(Vector2i.ZERO, 0)).is_empty(), "infobulle : " + sort.nom)
+	var noms := []
+	for sort in c.sorts:
+		noms.append(sort.nom)
+	verifie(noms == ["Invocation : Décongelé", "Invocation : Bonhomme", "Invocation : Grelottant", "Faux de glace", "Conservation", "Debout les morts !"], "noms visibles")
+	# Modèle provisoire : scène locale, clips, taille.
+	verifie(c.chemin_scene == "res://personnages/syro/modeles/Syro_Provisoire.tscn", "syro : modèle provisoire local")
+	var menu := c.modele(true)
+	var lecteurs := menu.find_children("*", "AnimationPlayer", true, false)
+	verifie(not lecteurs.is_empty() and lecteurs[0].has_animation("idle_classe"), "menu : AnimationPlayer dès l'instanciation")
+	menu.free()
+	var vue := c.creer_vue()
+	var ap: AnimationPlayer = vue.find_children("*", "AnimationPlayer", true, false)[0]
+	for clip in ["idle_classe", "idle_combat", "run", "hit", "cast_one_hand", "death", "victory"]:
+		verifie(ap.has_animation(clip), "clip " + clip)
+	verifie(vue.find_child("Pelle", true, false) != null and vue.find_child("FX_Main", true, false) != null, "pelle détachable et points FX")
+	var boite := AABB()
+	var premier := true
+	for m in vue.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (m as MeshInstance3D).get_aabb()
+		var t: Transform3D = vue.global_transform.affine_inverse() * (m as MeshInstance3D).global_transform if m.is_inside_tree() else _transform_relatif(vue, m)
+		b = t * b
+		boite = b if premier else boite.merge(b)
+		premier = false
+	print("  Syro provisoire : %.2f m de haut (bas %.2f), %.2f × %.2f au sol" % [boite.end.y, boite.position.y, boite.size.x, boite.size.z])
+	verifie(boite.end.y > 1.6 and boite.end.y < 2.3 and boite.position.y > -0.05, "hauteur ~1,9 m, origine aux semelles")
+	verifie(boite.size.x < 1.7 and boite.size.z < 1.4, "pelle en garde : déborde peu de sa case")
+	var peints := 0
+	for m in vue.find_children("*", "MeshInstance3D", true, false):
+		var mat := (m as MeshInstance3D).material_override as StandardMaterial3D
+		if mat and mat.resource_name.begins_with("couleur_"):
+			peints += 1
+		elif mat and mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			verifie(not mat.has_meta("couleur_base"), "glace jamais teintée")
+	verifie(peints > 10, "zones de couleur 1 à 5 présentes")
+	vue.palette = {"color_1": Color.RED}
+	vue.peindre_zones(vue.palette)
+	vue.free()
+	# Créatures : hors du catalogue, silhouettes et clips.
+	for nom in ["decongele", "bonhomme", "grelottant"]:
+		var fiche := load("res://personnages/syro/invocations/%s.tres" % nom) as ClassePersonnage
+		verifie(fiche != null and nom not in CatalogueArena.CLASSES, "créature hors catalogue : " + nom)
+		var v := fiche.creer_vue()
+		verifie(not v.find_children("*", "MeshInstance3D", true, false).is_empty() and v.find_children("*", "AnimationPlayer", true, false)[0].has_animation("idle_combat"), "silhouette : " + nom)
+		v.free()
+
+	# Chiffres effectifs (× 16).
+	var s := c.creer_entite(Vector2i(1,1), 0)
+	var cible := Entite.new("Cible", 10000, 16, 6, Vector2i(3,1), 1)
+	var faux := sort_de(s, "faux_de_glace")
+	var d := faux.effets[0] as EffetDegats
+	verifie([d.calculer_degats(s, cible, 18), d.calculer_degats(s, cible, 20)] == [288, 320], "Faux de glace 288–320")
+	verifie(sort_de(s, "conservation").effets[0].infos_infobulle(s).texte == "+144 à 160 PV", "Conservation +144 à 160 PV")
+
+	# Trois invocations en un tour pour 15 PA, dans l'ordre d'apparition.
+	var e1 := Entite.new("E1", 20000, 16, 6, Vector2i(6,4), 1)
+	var etat := arene([s, e1])
+	verifie(not etat.lancer_sort(sort_de(s, "invocation_decongele"), Vector2i(3,2)) and s.pa == 16, "case invalide (mur) : refus sans dépense")
+	verifie(not etat.lancer_sort(sort_de(s, "invocation_decongele"), s.cellule) and s.pa == 16, "case occupée : refus sans dépense")
+	verifie(etat.lancer_sort(sort_de(s, "invocation_decongele"), Vector2i(2,1)), "Décongelé invoqué")
+	verifie(etat.lancer_sort(sort_de(s, "invocation_bonhomme"), Vector2i(1,2)), "Bonhomme invoqué")
+	verifie(etat.lancer_sort(sort_de(s, "invocation_grelottant"), Vector2i(1,0)), "Grelottant invoqué")
+	verifie(s.pa == 1, "trois invocations pour 15 PA (%d)" % s.pa)
+	var dec := creature_de(etat, s, "Décongelé")
+	var bon := creature_de(etat, s, "Bonhomme")
+	var gre := creature_de(etat, s, "Grelottant")
+	verifie(etat.entites == [s, dec, bon, gre, e1], "ordre : Syro, Décongelé, Bonhomme, Grelottant, puis l'ennemi")
+	verifie(dec.pv == 1500 and dec.pm == 4 and bon.pv == 650 and bon.pm == 10 and gre.pv == 800 and gre.pm == 6, "PV et PM des créatures")
+	verifie((bon.ia as IaTactique).preference_cible == "fragile", "Bonhomme : cibles fragiles")
+	verifie(not etat.peut_lancer(s, sort_de(s, "invocation_bonhomme")), "relance : pas deux fois")
+	verifie(sort_de(dec, "morsure_decongele").effets[0].calculer_degats(dec, e1, 800) == 800, "morsure : 800 fixes")
+	# Tours des créatures (IA) : dégâts crédités à Syro une seule fois.
+	var bilan_avant: int = s.bilan[0]
+	var pv_avant := e1.pv
+	var total := 0
+	for creature in [dec, bon, gre]:
+		etat.fin_de_tour()
+		verifie(etat.entite_active() == creature, "tour de " + creature.nom)
+		var lances := _jouer_ia(etat, creature)
+		print("  IA %s : %s" % [creature.nom, ", ".join(PackedStringArray(lances))])
+		verifie(lances.size() <= 20, "IA %s sans blocage" % creature.nom)
+		verifie(lances.count("carapace_grelottant") <= 1, "pas de carapace en boucle")
+	total = pv_avant - e1.pv
+	verifie(s.bilan[0] - bilan_avant == total and dec.bilan[0] == 0 and bon.bilan[0] == 0 and gre.bilan[0] == 0, "dégâts crédités à Syro (%d)" % total)
+	# La relance passée, Bonhomme se relance.
+	for i in 3:
+		jusqua(etat, s)
+	verifie(etat.peut_lancer(s, sort_de(s, "invocation_bonhomme")), "après la relance, Bonhomme de nouveau disponible")
+
+	# Faux de glace : croix sans diagonales, centre vide permis, 4 lancers à 16 PA.
+	var s2 := c.creer_entite(Vector2i(1,4), 0)
+	s2.caracteristiques.critique = 0
+	var diag := Entite.new("Diag", 10000, 16, 6, Vector2i(6,5), 1)
+	var ortho := Entite.new("Ortho", 10000, 16, 6, Vector2i(5,3), 1)
+	var etat2 := arene([s2, diag, ortho])
+	var zone := etat2.cellules_zone(faux, s2.cellule, Vector2i(5,4))
+	verifie(zone.size() == 5 and Vector2i(5,3) in zone and Vector2i(6,5) not in zone, "croix de rayon 1, sans diagonales")
+	for i in 4:
+		verifie(etat2.lancer_sort(faux, Vector2i(5,4)), "Faux de glace %d/4 (centre vide)" % (i + 1))
+	verifie(s2.pa == 0 and not etat2.peut_lancer(s2, faux), "16 PA : quatre lancers")
+	verifie(diag.pv == 10000 and ortho.pv <= 10000 - 4 * 288, "la diagonale n'est jamais touchée")
+	# Conservation : 3 par tour, y compris sur soi et sur une invocation.
+	var s3 := c.creer_entite(Vector2i(1,1), 0)
+	var etat3 := arene([s3, Entite.new("E", 10000, 16, 6, Vector2i(8,6), 1)])
+	etat3.lancer_sort(sort_de(s3, "invocation_bonhomme"), Vector2i(2,1))
+	var b3 := creature_de(etat3, s3, "Bonhomme")
+	s3.pv = 9000
+	b3.pv = 600
+	var cons := sort_de(s3, "conservation")
+	verifie(etat3.lancer_sort(cons, s3.cellule) and s3.pv >= 9144 and s3.pv <= 9160, "soin sur Syro")
+	verifie(etat3.lancer_sort(cons, b3.cellule) and b3.pv == 650, "soin sur une invocation, plafonné aux PV max")
+	verifie(etat3.lancer_sort(cons, s3.cellule), "troisième soin")
+	verifie(not etat3.peut_lancer(s3, cons) and not etat3.lancer_sort(cons, s3.cellule), "quatrième soin refusé")
+	# Debout les morts ! : Syro seul, 16 → 15 PA, +2 sur deux recharges, un bouclier.
+	var s4 := c.creer_entite(Vector2i(1,1), 0)
+	var allie := Entite.new("Allié", 10000, 16, 6, Vector2i(2,1), 0)
+	var etat4 := arene([s4, allie, Entite.new("E", 10000, 16, 6, Vector2i(8,6), 1)])
+	var debout := sort_de(s4, "debout_les_morts")
+	verifie(not etat4.ciblage_valide(debout, s4, allie.cellule), "bénéfice : jamais sur un allié")
+	verifie(etat4.lancer_sort(debout, s4.cellule) and s4.pa == 15 and s4.total_bouclier() == 200 and s4.boucliers.size() == 1, "16 → 15 PA, 200 de bouclier")
+	verifie(allie.pa == 16 and allie.total_bouclier() == 0, "l'allié ne reçoit rien")
+	var pa_tours := []
+	for i in 4:
+		jusqua(etat4, s4)
+		pa_tours.append(s4.pa)
+	verifie(pa_tours == [18, 18, 16, 16], "+2 PA sur les deux recharges suivantes puis fin (%s)" % [pa_tours])
+	verifie(s4.total_bouclier() == 0, "bouclier expiré, jamais rechargé")
+	var copie := c.creer_entite(Vector2i.ZERO, 0)
+	CODEC.appliquer(copie, CODEC.encoder(s4, 1, "syro", 1))
+	verifie(copie.pa == s4.pa, "reconnexion : PA non doublés")
+
+	# Mort de Syro : créatures retirées, combat clos normalement.
+	var s5 := c.creer_entite(Vector2i(1,1), 0)
+	var e5 := Entite.new("E", 10000, 16, 6, Vector2i(8,6), 1)
+	var etat5 := arene([s5, e5])
+	etat5.lancer_sort(sort_de(s5, "invocation_decongele"), Vector2i(2,1))
+	etat5.lancer_sort(sort_de(s5, "invocation_bonhomme"), Vector2i(1,2))
+	s5.pv = 0
+	etat5.retirer_entites_mortes()
+	verifie(etat5.entites == [e5] and etat5.phase == EtatCombat.Phase.TERMINE, "mort de Syro : créatures retirées, victoire adverse")
+
+	# 5v5 avec Syro et ses invocations : plus de dix entités, réseau, résultat.
+	var membres := {}
+	var mixte := [["syro","flambeur","lieur","silex","kinnik"], ["zoeth","farba","siphon","lumpen","syro"]]
+	for equipe in [0, 1]:
+		for i in 5:
+			membres[600 + i + 5 * equipe] = {"nom":"Y%d" % i, "classe":mixte[equipe][i], "communs":CatalogueArena.COMMUNS.slice(0,4), "equipe":equipe}
+	var inst := InstanceCombatMMO.new()
+	inst.id = 12
+	verifie(inst.initialiser(membres, 0), "syro : 5v5")
+	for id in membres:
+		inst.action(id, "pret", Vector2i.ZERO, -1, 100)
+	var t := 1000
+	var invoque := false
+	for n in 60:
+		var actif := inst.etat.entite_active()
+		if actif == null or inst.termine():
+			break
+		var cle: int = inst.ids[actif]
+		if cle == 600 and not invoque:
+			for index in 3:
+				var cases := inst.etat.cellules_ciblables(actif.sorts[index])
+				if not cases.is_empty():
+					t = maxi(t, inst.prochaine_action)
+					verifie(inst.action(600, "sort", cases[0], index, t), "5v5 : invocation %d de Syro" % index)
+			invoque = true
+		if cle > 0:
+			inst.action(cle, "tour", Vector2i.ZERO, -1, t + 500)
+		else:
+			inst.actualiser(t + 800)
+		t += 1500
+	verifie(inst.etat.entites.size() > 10, "plus de dix entités (%d)" % inst.etat.entites.size())
+	var d0 := inst.instantane(t)
+	var refs: Array = d0.participants.filter(func(p): return str(p.reference).begins_with("res://personnages/syro/invocations/"))
+	verifie(refs.size() >= 3 and refs.all(func(p): return p.get("invocateur") in [600, 609]), "instantané : créatures de Syro et leur invocateur")
+	verifie(ResultatCombat.construire(inst, "completed", Time.get_unix_time_from_system()).participants.size() == 10, "résultat : dix participants, sans créature")
+
+	# IA de Syro : bénéfice d'abord, puis invocations, sans blocage.
+	var bot := c.creer_entite(Vector2i(1,1), 0)
+	bot.ia = IaTactique.new()
+	var etat6 := arene([bot, Entite.new("E", 20000, 16, 6, Vector2i(5,3), 1)])
+	var lances := _jouer_ia(etat6, bot)
+	print("  IA Syro : ", ", ".join(PackedStringArray(lances)))
+	verifie(lances.size() <= 20 and lances[0] == "debout_les_morts" and lances.has("invocation_decongele"), "IA Syro : bénéfice puis invocations")
+
+	# Mesure (sans limite ajoutée) : créatures vivantes sur une longue partie IA
+	# contre un ennemi très résistant qui ne fait que passer.
+	var long_bot := c.creer_entite(Vector2i(0,0), 0)
+	long_bot.ia = IaTactique.new()
+	var mur := Entite.new("Mur", 10000000, 16, 6, Vector2i(8,6), 1)
+	var etat7 := arene([long_bot, mur])
+	var pic := 0
+	var par_tour := []
+	for tour in 120:
+		if etat7.phase != EtatCombat.Phase.COMBAT:
+			break
+		var actif := etat7.entite_active()
+		if actif.ia != null and actif.equipe == 0:
+			_jouer_ia(etat7, actif)
+		if actif == long_bot:
+			var vivantes := etat7.entites.filter(func(e): return e.invocateur == long_bot).size()
+			par_tour.append(vivantes)
+			pic = maxi(pic, vivantes)
+		etat7.fin_de_tour()
+	print("  Cumul d'invocations (IA, partie longue) : ", par_tour, ", pic ", pic)
+	verifie(pic >= 3, "les invocations permanentes s'accumulent (mesure)")
+
+
+func _transform_relatif(racine: Node3D, noeud: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var courant: Node = noeud
+	while courant != null and courant != racine:
+		if courant is Node3D:
+			t = (courant as Node3D).transform * t
+		courant = courant.get_parent()
+	return t

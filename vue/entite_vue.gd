@@ -44,6 +44,8 @@ func _ready():
 		rig.installer(classe_fx)
 		rig.appliquer(palette)
 		lecteur.animation_finished.connect(_fin_clip)
+	elif not palette.is_empty():
+		peindre_zones(palette)
 	var aucun: Array[Etat] = []
 	jouer_repos(aucun)
 
@@ -124,6 +126,27 @@ func jouer_action(clip: String,duree: float) -> void:
 		var base := scale
 		t.tween_property(self,"scale",base*1.12,0.10)
 		t.tween_property(self,"scale",base,0.15)
+
+## Modèles sans squelette (géométrie Godot) : les matériaux « couleur_1 » à
+## « couleur_5 » qui gardent leur teinte d'origine en méta « couleur_base »
+## sont multipliés par la couleur choisie (blanc : inchangé). Les autres
+## matériaux (peau, glace) ne changent jamais.
+func peindre_zones(couleurs: Dictionary) -> void:
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		var mat := m.material_override as StandardMaterial3D
+		if mat == null or not mat.has_meta("couleur_base") or not mat.resource_name.begins_with("couleur_"):
+			continue
+		var cle := "color_" + mat.resource_name.trim_prefix("couleur_")
+		if not couleurs.has(cle):
+			continue
+		var valeur = couleurs[cle]
+		var c: Color = valeur if valeur is Color else Color.from_string(str(valeur), Color.WHITE)
+		var copie := mat.duplicate() as StandardMaterial3D
+		copie.albedo_color = (mat.get_meta("couleur_base") as Color) * c
+		copie.set_meta("couleur_base", mat.get_meta("couleur_base"))
+		m.material_override = copie
+
 
 func teinter(couleur: Color) -> void:
 	if couleur == Color.WHITE:

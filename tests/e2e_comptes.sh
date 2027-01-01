@@ -88,6 +88,11 @@ XDG_DATA_HOME="$TMP/donnees_kinnik" client "$TMP/kinnik.log" --mode=entrainement
 grep -q "PASS CLASSE kinnik" "$TMP/kinnik.log" && grep -q "PASS HISTORIQUE" "$TMP/kinnik.log"
 resultat "Kinnik contre l'IA Silex, résultat enregistré" $?
 
+echo "== Entraînement de joueur7 (Syro) contre un bot Syro : invocations des deux côtés"
+XDG_DATA_HOME="$TMP/donnees_syro" client "$TMP/syro.log" --mode=entrainement --email=joueur7@rang.test --classe=syro --ennemi=syro; wait $DERNIER
+grep -q "PASS CLASSE syro" "$TMP/syro.log" && grep -q "PASS HISTORIQUE" "$TMP/syro.log"
+resultat "Syro contre l'IA Syro, résultat enregistré sans créature" $?
+
 echo "== Amis : joueur9 ajoute joueur10, présence, invitation et salon (v0.6.3)"
 ami() { # log arguments...
 	local log=$1

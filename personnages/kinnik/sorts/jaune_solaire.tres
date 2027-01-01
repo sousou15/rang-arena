@@ -1,11 +1,12 @@
-[gd_resource type="Resource" script_class="Sort" format=3]
-[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
-[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
-[ext_resource type="Texture2D" path="res://personnages/kinnik/icones/jaune_solaire.png" id="icon"]
-[ext_resource type="Script" path="res://sorts/effet_soin.gd" id="e_0"]
-[ext_resource type="Script" path="res://sorts/effet_zone_persistante.gd" id="e_1"]
-[ext_resource type="Script" path="res://sorts/zone_effet.gd" id="zone_script"]
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://rt0rwtehc1n3"]
+
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
 [ext_resource type="PackedScene" path="res://personnages/kinnik/vfx/jaune.tscn" id="effet_impact"]
+[ext_resource type="Script" uid="uid://6i66mshjtmnx" path="res://sorts/effet_soin.gd" id="e_0"]
+[ext_resource type="Script" uid="uid://dkl4obpf1ddnr" path="res://sorts/effet_zone_persistante.gd" id="e_1"]
+[ext_resource type="Texture2D" uid="uid://cryayfrec1ww2" path="res://personnages/kinnik/icones/jaune_solaire.png" id="icon"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" uid="uid://b2285fw18v55j" path="res://sorts/zone_effet.gd" id="zone_script"]
 
 [sub_resource type="Resource" id="soin"]
 script = ExtResource("e_0")
@@ -17,39 +18,30 @@ filtre = 1
 script = ExtResource("e_1")
 nom = "Jaune solaire"
 type = 1
-visibilite = 0
 duree = 99
 declencheurs = 4
 cibles = 0
-filtre = 1
+effets_associes = Array[ExtResource("ef")]([SubResource("soin")])
 duree_lanceur = 2
 couleur = Color(0.9804, 0.7843, 0.1569, 1)
 motif = 3
-effets_associes = Array[ExtResource("ef")]([SubResource("soin")])
+filtre = 1
 
 [sub_resource type="Resource" id="zone"]
 script = ExtResource("zone_script")
-forme = 1
-rayon_max = 1
+rayon_max = 2
 
 [resource]
 script = ExtResource("sort")
+nom = "Jaune solaire"
+identifiant = "jaune_solaire"
 animation_lanceur = "cast_one_hand"
 effet_impact = ExtResource("effet_impact")
 duree_visuelle = 0.45
-identifiant = "jaune_solaire"
-nom = "Jaune solaire"
 description = "Peint un soleil floral : chaque allié qui y commence son tour, Kinnik compris, est soigné. 2 tours."
 icone = ExtResource("icon")
 cout_pa = 4
-portee_min = 1
 portee_max = 4
-portee_flexible = false
-lancers_par_tour = 0
-relance = 3
-ciblage = 0
-lancer_en_ligne = false
-ligne_de_vue = true
-rayon_zone = 0
 zone_effet = SubResource("zone")
+relance = 3
 effets = Array[ExtResource("ef")]([SubResource("e0")])

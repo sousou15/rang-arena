@@ -1,11 +1,13 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://arena/menu.gd" id="1"]
-[node name="Arena" type="Control"]
+[gd_scene format=3 uid="uid://bdoml1ymq5w5p"]
+
+[ext_resource type="Script" uid="uid://h0hblrgn7iat" path="res://arena/menu.gd" id="1"]
+
+[node name="Arena" type="Control" unique_id=254314753]
 layout_mode = 3
 anchors_preset = 15
-mouse_filter = 2
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 script = ExtResource("1")

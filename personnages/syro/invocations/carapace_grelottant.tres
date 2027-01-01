@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="Sort" format=3]
+[ext_resource type="Script" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Texture2D" path="res://personnages/syro/icones/invocation_grelottant.png" id="icon"]
+[ext_resource type="Script" path="res://sorts/effet_bouclier.gd" id="e_0"]
+[ext_resource type="PackedScene" path="res://personnages/syro/vfx/carapace.tscn" id="effet_impact"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("e_0")
+points = 400
+duree = 1
+filtre = 1
+
+[resource]
+script = ExtResource("sort")
+animation_lanceur = "cast_one_hand"
+effet_impact = ExtResource("effet_impact")
+duree_visuelle = 0.45
+identifiant = "carapace_grelottant"
+nom = "Carapace de givre"
+description = "400 de bouclier sur le Grelottant pour un tour."
+icone = ExtResource("icon")
+cout_pa = 2
+portee_min = 0
+portee_max = 0
+portee_flexible = false
+lancers_par_tour = 1
+relance = 2
+ciblage = 5
+lancer_en_ligne = false
+ligne_de_vue = false
+rayon_zone = 0
+effets = Array[ExtResource("ef")]([SubResource("e0")])
