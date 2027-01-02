@@ -118,6 +118,50 @@ n'est construit en mode serveur.
 
 Backend : `syro` ajouté à `CLASSES`, même version de catalogue, aucune migration.
 
+## Classe Mili — placement et distance (version et protocole inchangés)
+
+Mili, le fennec de Seraghan (`personnages/mili/`) : Placement · Distance, ordre 100,
+10 000 PV, 16 PA, 6 PM, intensité 1 500, critique 10 %, amplification 25 %, entrave 1. Images et
+icônes fournies, copiées telles quelles ; seuls les imports des icônes sont réduits à 160 px.
+
+| Sort | PA | PO | Par tour | Effet (valeurs réelles, × 16) |
+|---|---|---|---|---|
+| Mirage | 4 | 1–5 | 1 | échange les places, puis 192–224 |
+| Sirocco | 3 | 1–7 | 2 | 160–192 et attire de 2 cases, aussi en diagonale |
+| Bourrasque | 2 | 1–9 modifiable, en ligne | 3 | 96–128 et repousse de 1 case |
+| Pas des dunes | 3 | 1–4, en ligne | 1 | élan jusqu'à une case libre, toutes les cases traversées libres |
+| Tempête de sable | 4 | 1–6 modifiable, en ligne | 3 | 272–320 aux ennemis de trois couloirs de trois cases |
+| Peau de grès | 4 | 1–5 | 2 | 64–80 et +5 Densité générale sur Mili, 2 tours, deux charges au plus |
+
+Les six demandent une ligne de vue. Tous les chiffres sont dans `personnages/mili/sorts/*.tres`.
+
+**Extensions communes** (aucune autre classe ne change de résultat aujourd'hui) :
+
+- `EffetDeplacement` : règles de Dofus pour toute poussée ou attraction. Diagonale exacte :
+  déplacement en diagonale, distance divisée par deux et arrondie au supérieur, arrêté si une des
+  deux cases voisines du passage est occupée. Hors ligne et hors diagonale : tout droit sur l'axe
+  le plus long. Les autres poussées du jeu se lancent déjà en ligne.
+- `avant_degats` : l'échange de Mirage se joue avant ses dégâts, même mortels.
+- `ZoneEffet.Forme.COULOIRS` : couloirs parallèles ; un obstacle n'arrête que le sien.
+- `EffetCaracteristique` : `sur_lanceur` et `cumul_max` (au plafond, la plus ancienne charge part).
+
+**IA** (`plan_placement`, réservé aux kits qui poussent, attirent et échangent) : note chaque
+lancer par PA, pousse ou attire pour aligner deux ennemis avant la Tempête, refuse un Mirage qui
+l'exposerait davantage, recule quand il ne peut plus frapper.
+
+**Modèle** (`modeles/Mili_Arena.glb`) : ~43 500 triangles, 26 animations, 7 expressions, éventail
+articulé, LOD coupés à l'import. Cinq zones de couleur : djellaba, broderies et éventail, turban,
+cuir et bois, pelage. Masque et lueur des broderies : `rang_fx/mili.png`.
+
+**Effets** (`vfx/sable/`) : vrais maillages de sable, vent et grès. `sable.gd` reçoit de la scène les
+trajets et les cases de l'instantané ; `gres_tenu.gd` garde les plaques sur l'avant-bras tant que
+la Densité est active. Rien n'est construit en mode serveur.
+
+**Îlot** (`ui/rang/ilots/ilot_mili.scn`) : grès, palmier bas, sable animé (`dune.gdshader`).
+**Sons** : champs laissés vides, à remplir plus tard.
+
+Backend : `mili` ajouté à `CLASSES`, même version de catalogue, aucune migration.
+
 ## Classes Silex et Kinnik (sans modèle 3D, version et protocole inchangés)
 
 Images de classe (`illustrations/`) **provisoires** : simples silhouettes avec l'initiale, à

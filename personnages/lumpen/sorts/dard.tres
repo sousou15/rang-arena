@@ -8,8 +8,8 @@
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("poison")
 nom = "Dard"
-degats_min = 16
-degats_max = 20
+degats_min = 20
+degats_max = 26
 duree = 2
 moment = 1
 cumulable = false

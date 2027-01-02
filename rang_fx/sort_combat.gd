@@ -14,6 +14,8 @@ const PROPRES = {
 	"silex": ["facette","prisme","ecrin","verriere","contre_jour","cristallisation"],
 	# Syro : vraie glace 3D, dans personnages/syro/vfx/glace.
 	"syro": ["invocation_decongele","invocation_bonhomme","invocation_grelottant","faux_de_glace","conservation","debout_les_morts"],
+	# Mili : sable et vent en 3D, dans personnages/mili/vfx/sable.
+	"mili": ["mirage","sirocco","bourrasque","pas_des_dunes","tempete_de_sable","peau_de_gres"],
 	"decongele": ["morsure_decongele"],
 	"bonhomme": ["charge_bonhomme"],
 	"grelottant": ["pulsation_grelottant","carapace_grelottant"],

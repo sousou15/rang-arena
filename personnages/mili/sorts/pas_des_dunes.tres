@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://bkbhcj38fyjil"]
+
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Script" uid="uid://ceskmxuh4u8w7" path="res://sorts/effet_deplacement.gd" id="deplacement"]
+[ext_resource type="Texture2D" path="res://personnages/mili/icones/pas_des_dunes.png" id="icon"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("deplacement")
+type_deplacement = 5
+nombre_cases = 4
+filtre = 2
+
+[resource]
+script = ExtResource("sort")
+nom = "Pas des dunes"
+identifiant = "pas_des_dunes"
+animation_lanceur = "run"
+duree_visuelle = 0.45
+description = "File en ligne droite jusqu’à une case libre."
+icone = ExtResource("icon")
+portee_max = 4
+lancers_par_tour = 1
+lancer_en_ligne = true
+ciblage = 1
+effets = Array[ExtResource("ef")]([SubResource("e0")])

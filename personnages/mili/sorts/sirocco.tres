@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://w3rcqnu83eyk"]
+
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Script" uid="uid://dp4kb50rw3ytv" path="res://sorts/effet_degats.gd" id="degats"]
+[ext_resource type="Script" uid="uid://ceskmxuh4u8w7" path="res://sorts/effet_deplacement.gd" id="deplacement"]
+[ext_resource type="Texture2D" path="res://personnages/mili/icones/sirocco.png" id="icon"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("degats")
+degats_min = 10
+degats_max = 12
+couleur = 2
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("deplacement")
+type_deplacement = 1
+
+[resource]
+script = ExtResource("sort")
+nom = "Sirocco"
+identifiant = "sirocco"
+animation_lanceur = "cast_pull"
+duree_visuelle = 0.45
+description = "Attire un ennemi de 2 cases et lui inflige des dégâts."
+icone = ExtResource("icon")
+portee_max = 7
+lancers_par_tour = 2
+ciblage = 3
+effets = Array[ExtResource("ef")]([SubResource("e0"), SubResource("e1")])

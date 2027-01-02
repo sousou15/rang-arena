@@ -4239,14 +4239,16 @@ func _nom_aleatoire() -> void:
 
 func _tetes_de_classe() -> void:
 	var ids := CatalogueArena.CLASSES
-	var largeur := ids.size()*96+(ids.size()-1)*22+48
+	# Dix têtes et plus : le pas se resserre pour rester entre les deux panneaux.
+	var pas := mini(118,(1000-48-96)/maxi(1,ids.size()-1))
+	var largeur := (ids.size()-1)*pas+96+48
 	var x0 := 980-largeur/2
 	panneau_moderne(x0,902,largeur,116)
 	for i in ids.size():
 		var c := CatalogueArena.classe(ids[i])
 		var choisi: bool = ids[i] == creation.classe
 		var t := 76 if choisi else 64
-		var x := x0+24+i*118+(96-t)/2
+		var x := x0+24+i*pas+(96-t)/2
 		var y := 912+(76-t)/2
 		var anneau := Panel.new()
 		interface.add_child(anneau)
@@ -4260,10 +4262,10 @@ func _tetes_de_classe() -> void:
 		var tete := image_ui(c.portrait,x,y,t,t)
 		tete.stretch_mode = TextureRect.STRETCH_SCALE
 		tete.material = masque_rond()
-		var nom := etiquette(c.nom,x0+24+i*118-12,992,120,24,16,Color("f0b85a") if choisi else Color("e2d3de"))
+		var nom := etiquette(c.nom,x0+24+i*pas-12,992,120,24,16,Color("f0b85a") if choisi else Color("e2d3de"))
 		nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var b := bouton(interface,"",_choisir_classe.bind(ids[i]),96,96)
-		placer(b,x0+24+i*118,906,96,108)
+		placer(b,x0+24+i*pas,906,96,108)
 		b.flat = true
 		b.tooltip_text = "%s · %s" % [c.nom,c.role]
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

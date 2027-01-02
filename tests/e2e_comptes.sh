@@ -127,6 +127,12 @@ wait $LOBBY; c=$?
 grep -q "PASS COUPURE_DISCRETE" "$TMP/lobby.log"; resultat "coupure au menu : indicateur discret, pas de bandeau" $?
 grep -q "PASS LOBBY_RETABLI" "$TMP/lobby.log" && [ $c -eq 0 ]; resultat "reconnexion automatique avec un nouveau ticket" $?
 
+# Après le redémarrage du serveur : joueur5 n'est plus dans son salon d'entraînement.
+echo "== Entraînement de joueur5 (Mili) contre un bot Mili : échanges, poussées et attractions"
+XDG_DATA_HOME="$TMP/donnees_mili" client "$TMP/mili.log" --mode=entrainement --email=joueur5@rang.test --classe=mili --ennemi=mili; wait $DERNIER
+grep -q "PASS CLASSE mili" "$TMP/mili.log" && grep -q "PASS HISTORIQUE" "$TMP/mili.log"
+resultat "Mili contre l'IA Mili, résultat enregistré" $?
+
 echo "== Écrans Personnages et Création de joueur7 (v0.6.4)"
 XDG_DATA_HOME="$TMP/donnees_personnages" timeout 300 "$GODOT" --headless --path . res://tests/personnages_test.tscn -- "--api=$API_URL" --email=joueur7@rang.test > "$TMP/personnages.log" 2>&1
 code=$?

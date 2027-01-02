@@ -14,6 +14,7 @@ const ZONES={
  "kinnik":["Peau","Poncho","Bande","Pantalon","Barbe et queue"],
  "silex":["Pierre","Redingote","Doublure","Chaudière","Bottes"],
  "syro":["Frac et pantalon","Chemise","Fourrure","Cuir","Cuivre et broderies"],
+ "mili":["Djellaba","Broderies et éventail","Turban","Cuir et bois","Pelage"],
  # Créatures de Syro : aucune zone à teinter, seulement la lueur des yeux et du froid.
  "decongele":[],
  "bonhomme":[],
@@ -25,6 +26,7 @@ const LUEURS={
  "kinnik":[Vector3(0.55,0.3,0.02),Vector3(1.5,1.15,0.35),0.0],
  "silex":[Vector3(0.03,0.36,0.5),Vector3(0.42,1.5,1.7),0.35],
  "syro":[Vector3(0.05,0.55,0.75),Vector3(0.50,1.55,1.75),0.15],
+ "mili":[Vector3(0.75,0.30,0.05),Vector3(1.75,1.10,0.45),0.0],
  "decongele":[Vector3(0.10,0.45,0.75),Vector3(0.65,1.20,1.50),0.45],
  "grelottant":[Vector3(0.05,0.50,0.80),Vector3(0.45,1.35,1.70),0.45]
 }
@@ -79,6 +81,11 @@ func installer(id:String)->void:
   _os("Droite","FX_Paume_R")
   _point("Pelle","",Vector3.ZERO)
   _os("Pelle","FX_Oeil")
+ if id=="mili": # le vent part du bord de l’éventail, la roche de l’avant-bras
+  _os("Gauche","FX_Paume_L")
+  _os("Droite","FX_Paume_R")
+  _os("EntreMains","FX_Eventail")
+  _point("Coude","LeftForeArm",Vector3.ZERO)
  if id=="grelottant":_os("EntreMains","FX_Bouclier")
  if id=="lumpen":
   _point("Bouche","Head",Vector3(0,.1,.24))

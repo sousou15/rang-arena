@@ -14,6 +14,9 @@ enum TypeDeplacement {
 
 @export var type_deplacement := TypeDeplacement.POUSSEE
 @export var nombre_cases := 2
+## Échange joué avant les dégâts du même sort (Mirage) : les places changent
+## même si le coup est mortel. Ranger alors cet effet avant EffetDegats.
+@export var avant_degats := false
 
 
 func appliquer_en_combat(
@@ -24,6 +27,11 @@ func appliquer_en_combat(
 	if cible == lanceur or cible.pv <= 0 or lanceur.pv <= 0:
 		return null
 
+	if type_deplacement == TypeDeplacement.ECHANGE and avant_degats:
+		if concerne(lanceur, cible):
+			etat.echanger_positions(lanceur, cible)
+		return null
+
 	# Ces effets utilisent directement la case ciblée.
 	if type_deplacement in [
 		TypeDeplacement.TELEPORTATION,
@@ -32,28 +40,23 @@ func appliquer_en_combat(
 	]:
 		return null
 
-	var difference := cible.cellule - lanceur.cellule
-
-	# Les déplacements forcés se font en ligne droite.
-	if difference.x != 0 and difference.y != 0:
-		return null
-
-	var direction := difference.sign()
+	var direction := direction_forcee(lanceur.cellule, cible.cellule)
+	var cases := cases_forcees(lanceur.cellule, cible.cellule)
 
 	match type_deplacement:
 		TypeDeplacement.POUSSEE:
 			etat.deplacer_en_ligne(
-				cible, direction, nombre_cases
+				cible, direction, cases
 			)
 
 		TypeDeplacement.ATTRACTION:
 			etat.deplacer_en_ligne(
-				cible, -direction, nombre_cases
+				cible, -direction, cases
 			)
 
 		TypeDeplacement.RAPPROCHEMENT:
 			etat.deplacer_en_ligne(
-				lanceur, direction, nombre_cases
+				lanceur, direction, cases
 			)
 
 	return null
@@ -76,6 +79,9 @@ func appliquer_sur_case(
 			etat.deplacer_en_ligne(lanceur, ecart.sign(), absi(ecart.x) + absi(ecart.y))
 
 		TypeDeplacement.ECHANGE:
+			if avant_degats:
+				return # déjà fait avec les dégâts
+
 			var cible := etat.entite_sur(cellule)
 
 			if cible == null or cible == lanceur:
@@ -154,8 +160,32 @@ func infos_infobulle(_lanceur: Entite) -> Dictionary:
 	return {
 		"type": "neutre",
 		"texte": texte,
-		"detail": "Déplacement sans consommation de PM"
+		"detail": "Sans PM. En diagonale : %d case(s), arrêté par un obstacle voisin" % ceili(nombre_cases / 2.0)
+			if type_deplacement in [TypeDeplacement.POUSSEE, TypeDeplacement.ATTRACTION] else "Déplacement sans consommation de PM"
 	}
+
+
+## Sens d'un déplacement forcé, mêmes règles que Dofus pour toutes les classes :
+## en ligne, tout droit ; sur la diagonale exacte, en diagonale ; ailleurs, tout
+## droit sur l'axe où les deux cases sont le plus éloignées.
+static func direction_forcee(origine: Vector2i, cible: Vector2i) -> Vector2i:
+	var ecart := cible - origine
+	if absi(ecart.x) == absi(ecart.y):
+		return ecart.sign()
+	if absi(ecart.x) > absi(ecart.y):
+		return Vector2i(signi(ecart.x), 0)
+	return Vector2i(0, signi(ecart.y))
+
+
+## Une case en diagonale en vaut deux : la distance y est divisée par deux et
+## arrondie au supérieur. Une attraction ne dépasse jamais l'autre combattant.
+func cases_forcees(origine: Vector2i, cible: Vector2i) -> int:
+	var ecart := (cible - origine).abs()
+	if ecart.x == ecart.y:
+		return ceili(nombre_cases / 2.0)
+	if type_deplacement == TypeDeplacement.POUSSEE:
+		return nombre_cases
+	return mini(nombre_cases, maxi(ecart.x, ecart.y))
 
 
 ## Élan : case d'arrivée libre, alignée avec le départ, et toutes les cases

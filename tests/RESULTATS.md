@@ -1,5 +1,20 @@
 # Vérifications du prototype
 
+## Classe Mili (sur 89664a8) — Ubuntu, Godot 4.7.2 stable officiel, GL Compatibility, API à 10 classes
+
+| Bloc | Contenu | Résultat |
+|---|---|---|
+| `godot --headless --editor --path . --import` | ressources de Mili | aucune erreur |
+| `regles.gd` — Mili | fiche, 10 classes, icônes, images, modèle, os, clips, masque, îlot, sons vides ; portées exactes et une case au-delà, bonus de portée sur Bourrasque et Tempête seulement ; ligne de vue ; refus sans coût ; échange puis dégâts, même mortels ; attraction en ligne, en diagonale (moitié arrondie au supérieur), bloquée par une case voisine, axe le plus long ; poussée contre un mur ; élan refusé en diagonale, occupé ou coupé ; trois couloirs tournés dans les quatre sens, coupés au bord et par un mur, un seul coup par ennemi, aperçu identique ; deux Peaux de grès : 16 → 8 PA et +10, troisième refusée, expirations décalées, plus ancienne remplacée ; reconnexion ; deux clients identiques ; IA : aligne deux ennemis avant la Tempête, pas de Mirage dans un groupe ; entraînement complet contre les dix classes | OK |
+| `regles.gd` — ensemble | 29 échecs **déjà présents sur 89664a8** sans ce travail (équilibrage de Zoeth, Kinnik, Syro…) ; mêmes lignes avant et après | inchangé |
+| `lancer_tests.sh` | logique serveur, comptes, écrans, duel, IA, salon à 4 clients, fermeture et reprise, coupure réseau de 20 s, ancienne version | OK (seul `regles.gd`, voir ci-dessus) |
+| `e2e_comptes.sh` (API réelle) | catalogue de l'API conforme, Mili (joueur5) contre le bot Mili, résultat enregistré | OK (bloc Mili rejoué à part après l'avoir placé à la suite du redémarrage du serveur) |
+| Backend `ruff` + `pytest` (base `_test` isolée) | Mili ajoutée aux tests de personnage et de résultats | 43 passed |
+| Animations | mains, bras et éventail contre les vêtements, image par image sur les 26 clips (modèle détaillé) | 3 images avec un effleurement de quelques millimètres |
+
+Captures sous Xvfb : création (10 classes, îlot, recoloration), accueil, grimoire, six sorts joués
+avec les vraies règles. `integration_fx.tscn` s'arrête sur une assertion (ligne 62) déjà présente avant Mili.
+
 ## Vidéo d'ouverture (sur d8e2262) — Ubuntu, Godot 4.7.2 stable officiel, GL Compatibility
 
 | Bloc | Contenu | Résultat |

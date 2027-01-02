@@ -9,8 +9,8 @@
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("degats")
-degats_min = 41
-degats_max = 47
+degats_min = 43
+degats_max = 49
 couleur = 1
 
 [resource]

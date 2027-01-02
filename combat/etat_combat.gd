@@ -447,11 +447,14 @@ func deplacer_en_ligne(
 	direction: Vector2i,
 	nombre_cases: int
 ) -> void:
-	if absi(direction.x) + absi(direction.y) != 1:
+	if direction == Vector2i.ZERO or absi(direction.x) > 1 or absi(direction.y) > 1:
 		return
 
 	for i in maxi(0, nombre_cases):
 		if entite.pv <= 0:
+			break
+
+		if not passage_diagonal_libre(entite.cellule, direction):
 			break
 
 		var suivante := entite.cellule + direction
@@ -467,6 +470,15 @@ func deplacer_en_ligne(
 			break
 		
 		
+## Un pas en diagonale passe entre deux cases : si l'une des deux est un
+## obstacle, un bord ou un combattant, le déplacement s'arrête (règle Dofus).
+func passage_diagonal_libre(depart: Vector2i, direction: Vector2i) -> bool:
+	if direction.x == 0 or direction.y == 0:
+		return true
+	return cellule_libre(depart + Vector2i(direction.x, 0)) \
+		and cellule_libre(depart + Vector2i(0, direction.y))
+
+
 func portee_max_effective(sort: Sort, lanceur: Entite) -> int:
 	if not sort.portee_flexible:
 		return sort.portee_max
@@ -1001,9 +1013,23 @@ func cellules_zone(
 		if not grille.cellule_existe(cellule):
 			continue
 
+		if zone.forme == ZoneEffet.Forme.COULOIRS and not _couloir_ouvert(zone, origine, cible, cellule):
+			continue
+
 		resultat.append(cellule)
 
 	return resultat
+
+
+## Couloirs parallèles (Tempête de sable) : un obstacle arrête son couloir,
+## les autres continuent. Serveur, IA, surbrillance et effets passent par ici.
+func _couloir_ouvert(zone: ZoneEffet, origine: Vector2i, cible: Vector2i, cellule: Vector2i) -> bool:
+	var avance := zone.direction_zone(origine, cible)
+	var ecart := cellule - cible
+	for i in range(ecart.x * avance.x + ecart.y * avance.y + 1):
+		if cellule - avance * i in grille.obstacles:
+			return false
+	return true
 
 
 func declencher_poisons(

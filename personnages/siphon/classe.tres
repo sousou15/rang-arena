@@ -20,6 +20,7 @@ concentration = 2800
 emprise = 2
 entrave = 2
 intensite = 1500
+densite_generale = 50
 critique = 10
 amplification = 25
 

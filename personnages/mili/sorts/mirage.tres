@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="Sort" format=3 uid="uid://dtgtyjxryekua"]
+
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="sort"]
+[ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
+[ext_resource type="Script" uid="uid://ceskmxuh4u8w7" path="res://sorts/effet_deplacement.gd" id="deplacement"]
+[ext_resource type="Script" uid="uid://dp4kb50rw3ytv" path="res://sorts/effet_degats.gd" id="degats"]
+[ext_resource type="Texture2D" path="res://personnages/mili/icones/mirage.png" id="icon"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("deplacement")
+type_deplacement = 4
+avant_degats = true
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("degats")
+degats_min = 12
+degats_max = 14
+couleur = 2
+
+[resource]
+script = ExtResource("sort")
+nom = "Mirage"
+identifiant = "mirage"
+animation_lanceur = "teleport"
+duree_visuelle = 0.45
+description = "Blesse un ennemi et échange ta place avec lui."
+icone = ExtResource("icon")
+cout_pa = 4
+portee_max = 5
+lancers_par_tour = 1
+ciblage = 3
+effets = Array[ExtResource("ef")]([SubResource("e0"), SubResource("e1")])

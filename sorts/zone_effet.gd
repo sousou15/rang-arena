@@ -15,7 +15,10 @@ enum Forme {
 	DOUBLE_FRONT,
 	CONSTELLATION,
 	ONDE_DIVERGENTE,
-	PERSONNALISEE
+	PERSONNALISEE,
+	# Rangées parallèles vers l'avant, du centre à rayon_max ; largeur = rangées
+	# de chaque côté. Un obstacle arrête sa rangée (EtatCombat.cellules_zone).
+	COULOIRS
 }
 
 enum Origine {
@@ -36,7 +39,8 @@ const NOMS := [
 	"Double front",
 	"Constellation",
 	"Onde divergente",
-	"Personnalisée"
+	"Personnalisée",
+	"Couloirs parallèles"
 ]
 
 @export var forme: Forme = Forme.LOSANGE:
@@ -198,6 +202,13 @@ func contient(
 				and y % espacement == 0
 				and distance >= minimum
 				and distance <= maximum
+			)
+
+		Forme.COULOIRS:
+			return (
+				x >= minimum
+				and x <= maximum
+				and ay <= largeur
 			)
 
 		Forme.ONDE_DIVERGENTE:

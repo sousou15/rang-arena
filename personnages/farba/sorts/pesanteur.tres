@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="Sort" format=3 uid="uid://dghuy6j5ca3ef"]
 
+[ext_resource type="Script" uid="uid://7508nvauhfeq" path="res://sorts/effet_retrait_pa.gd" id="4_dv4is"]
 [ext_resource type="Script" uid="uid://dp4kb50rw3ytv" path="res://sorts/effet_degats.gd" id="degats"]
 [ext_resource type="Script" uid="uid://1qwnxg7sucod" path="res://sorts/effet.gd" id="ef"]
 [ext_resource type="Texture2D" uid="uid://b07j2165hbabk" path="res://personnages/farba/icones/pesanteur.png" id="icon"]
@@ -8,13 +9,17 @@
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("degats")
-degats_min = 18
-degats_max = 22
+degats_min = 24
+degats_max = 28
 couleur = 4
 
 [sub_resource type="Resource" id="e1"]
 script = ExtResource("retrait_pm")
-nombre_pm = 1
+nombre_pm = 3
+
+[sub_resource type="Resource" id="Resource_8v3sf"]
+script = ExtResource("4_dv4is")
+metadata/_custom_type_script = "uid://7508nvauhfeq"
 
 [resource]
 script = ExtResource("sort")
@@ -26,4 +31,4 @@ portee_max = 5
 portee_flexible = true
 lancers_par_tour = 1
 ciblage = 3
-effets = Array[ExtResource("ef")]([SubResource("e0"), SubResource("e1")])
+effets = Array[ExtResource("ef")]([SubResource("e0"), SubResource("e1"), SubResource("Resource_8v3sf")])

@@ -18,7 +18,7 @@
 script = ExtResource("2")
 concentration = 1100
 entrave = 1
-intensite = 1500
+intensite = 1750
 critique = 50
 amplification = 25
 

@@ -19,6 +19,9 @@ extends IaAggressive
 # dans un passage étroit. Il ne lit jamais les pièges adverses.
 # Kits invocateurs (Syro) : plan_invocateur() prend d'abord son bonus de PA,
 # puis invoque sur la case libre la plus proche d'un ennemi.
+# Kits de placement (Mili) : plan_placement() note chaque lancer (dégâts par
+# PA, ennemis alignés pour l'attaque en couloirs, distance gardée) et refuse
+# un échange de places qui l'exposerait davantage.
 # Attaque centrée sur soi (pulsation du Grelottant) : plan_pulsation() se
 # place là où elle touche le plus d'ennemis.
 # preference_cible = "fragile" (Bonhomme) : poursuit l'ennemi accessible le
@@ -50,6 +53,9 @@ func prochaine_action(etat: EtatCombat) -> Dictionary:
 	var protection := plan_protection(etat, entite)
 	if not protection.is_empty():
 		return protection
+	var placement := plan_placement(etat, entite)
+	if not placement.is_empty():
+		return placement
 	var mobile := plan_mobilite(etat, entite)
 	if not mobile.is_empty():
 		return mobile
@@ -575,3 +581,183 @@ func plan_pulsation(etat: EtatCombat, entite: Entite) -> Dictionary:
 	if ici > 0:
 		return {"type": "sort", "sort": pulsation, "cellule": entite.cellule}
 	return {}
+
+
+# --- Kits de placement : pousser, attirer, échanger, frapper en couloirs (Mili) ---
+
+const DISTANCE_SURE := 3
+const RECUL_MAX := 9
+
+
+static func deplacement_du_sort(sort: Sort) -> EffetDeplacement:
+	for effet in sort.effets:
+		if effet is EffetDeplacement:
+			return effet
+	return null
+
+
+static func kit_placement(entite: Entite) -> bool:
+	var types := {}
+	for sort in entite.sorts.slice(0, 6):
+		var d := deplacement_du_sort(sort)
+		if d != null:
+			types[d.type_deplacement] = true
+	return types.has(EffetDeplacement.TypeDeplacement.ECHANGE) \
+		and types.has(EffetDeplacement.TypeDeplacement.POUSSEE) \
+		and types.has(EffetDeplacement.TypeDeplacement.ATTRACTION)
+
+
+func plan_placement(etat: EtatCombat, entite: Entite) -> Dictionary:
+	if not kit_placement(entite):
+		return {}
+	var ennemis := ennemis_de(etat, entite)
+	# 1. Le meilleur lancer possible depuis cette case.
+	var meilleur := {}
+	var note := 0.0
+	for sort in entite.sorts:
+		if est_mobilite(sort) or not etat.peut_lancer(entite, sort):
+			continue
+		for cellule in etat.cellules_ciblables(sort):
+			var n := noter_lancer(etat, entite, sort, cellule, ennemis) / maxf(1.0, sort.cout_pa)
+			if n > note:
+				note = n
+				meilleur = {"type": "sort", "sort": sort, "cellule": cellule}
+	if not meilleur.is_empty():
+		return meilleur
+	# 2. La case atteignable la moins chère d'où tirer, loin du contact si possible.
+	var but := entite.cellule
+	var cout_min := INF
+	for cellule in etat.accessibles():
+		if not _tir_depuis(etat, entite, cellule, ennemis):
+			continue
+		var cout := float(cout_deplacement(etat, entite, cellule))
+		if distance_ennemi_proche(etat, cellule, ennemis) < DISTANCE_SURE:
+			cout += 4.0
+		if cout < cout_min:
+			cout_min = cout
+			but = cellule
+	if but != entite.cellule:
+		return {"type": "deplacer", "cellule": but}
+	# 3. Bouclier si un ennemi menace, puis avancer, et l'élan en dernier.
+	var bouclier := meilleur_soutien(etat, entite, Role.BOUCLIER)
+	if not bouclier.is_empty():
+		return bouclier
+	var distance := distance_ennemi_proche(etat, entite.cellule, ennemis)
+	if not _peut_attaquer(etat, entite):
+		# Plus de quoi frapper : reculer, sans sortir de sa propre portée.
+		for cellule in etat.accessibles():
+			var d := distance_ennemi_proche(etat, cellule, ennemis)
+			if d > distance and d <= RECUL_MAX:
+				distance = d
+				but = cellule
+		return {"type": "deplacer", "cellule": but} if but != entite.cellule else {"type": "passer"}
+	for cellule in etat.accessibles():
+		var d := distance_ennemi_proche(etat, cellule, ennemis)
+		if d < distance:
+			distance = d
+			but = cellule
+	if but != entite.cellule:
+		return {"type": "deplacer", "cellule": but}
+	var saut := saut_rapprochant(etat, entite, ennemis, cout_attaque_min(entite))
+	return saut if not saut.is_empty() else {"type": "passer"}
+
+
+## Valeur d'un lancer : dégâts moyens (mise à mort comprise), puis ce que le
+## déplacement change. Un échange qui expose davantage vaut moins que rien.
+func noter_lancer(etat: EtatCombat, entite: Entite, sort: Sort, cellule: Vector2i,
+		ennemis: Array[Entite]) -> float:
+	var zone := etat.cellules_zone(sort, entite.cellule, cellule)
+	var total := 0.0
+	for effet in sort.effets:
+		if effet is EffetDegats:
+			for ennemi in ennemis:
+				if ennemi.cellule in zone and effet.concerne(entite, ennemi):
+					var degats: float = effet.calculer_degats(entite, ennemi, roundi((effet.degats_min + effet.degats_max) / 2.0))
+					total += degats * (1.5 if degats >= ennemi.pv + ennemi.total_bouclier() else 1.0)
+	if total <= 0.0:
+		return 0.0
+	for effet in sort.effets:
+		if effet is EffetCaracteristique and effet.sur_lanceur \
+				and effet.charges_de(entite).size() < maxi(1, effet.cumul_max):
+			total += 90.0 if _menace(etat, entite) else 30.0 # ~5 % de dégâts en moins par charge
+	var d := deplacement_du_sort(sort)
+	var vise := etat.entite_sur(cellule)
+	if d == null or vise == null:
+		return total
+	var arrivee := arrivee_forcee(etat, entite, vise, d)
+	if d.type_deplacement == EffetDeplacement.TypeDeplacement.ECHANGE:
+		var risque := _voisins(ennemis, cellule, vise) - _voisins(ennemis, entite.cellule, vise)
+		if risque > 0:
+			return 0.0
+		return total - 120.0 - 90.0 * risque
+	# Ennemis alignés pour l'attaque en couloirs, si les PA suivent.
+	var couloirs := _sort_couloirs(etat, entite, entite.pa - sort.cout_pa)
+	if couloirs != null and arrivee != vise.cellule:
+		var depart := vise.cellule
+		var avant := _meilleur_couloir(etat, entite, couloirs, ennemis)
+		vise.cellule = arrivee
+		var apres := _meilleur_couloir(etat, entite, couloirs, ennemis)
+		vise.cellule = depart
+		if apres >= 2 and apres > avant:
+			total += 320.0 * (apres - avant)
+	var ecart := etat.grille.distance(arrivee, entite.cellule) - etat.grille.distance(vise.cellule, entite.cellule)
+	if etat.grille.distance(vise.cellule, entite.cellule) <= DISTANCE_SURE or ecart < 0:
+		total += 25.0 * ecart
+	return maxf(1.0, total)
+
+
+## Case où finirait la cible, avec les mêmes règles que le vrai déplacement.
+func arrivee_forcee(etat: EtatCombat, lanceur: Entite, cible: Entite, d: EffetDeplacement) -> Vector2i:
+	if d.type_deplacement not in [EffetDeplacement.TypeDeplacement.POUSSEE, EffetDeplacement.TypeDeplacement.ATTRACTION]:
+		return cible.cellule
+	var sens := EffetDeplacement.direction_forcee(lanceur.cellule, cible.cellule)
+	if d.type_deplacement == EffetDeplacement.TypeDeplacement.ATTRACTION:
+		sens = -sens
+	var c := cible.cellule
+	for i in d.cases_forcees(lanceur.cellule, cible.cellule):
+		if not etat.cellule_libre(c + sens) or not etat.passage_diagonal_libre(c, sens):
+			break
+		c += sens
+	return c
+
+
+static func _sort_couloirs(etat: EtatCombat, entite: Entite, pa: int) -> Sort:
+	for sort in entite.sorts:
+		if sort.zone_effet != null and sort.zone_effet.forme == ZoneEffet.Forme.COULOIRS \
+				and sort.cout_pa <= pa and etat.peut_lancer(entite, sort):
+			return sort
+	return null
+
+
+func _meilleur_couloir(etat: EtatCombat, entite: Entite, sort: Sort, ennemis: Array[Entite]) -> int:
+	var maximum := 0
+	for cellule in etat.cellules_ciblables(sort):
+		var zone := etat.cellules_zone(sort, entite.cellule, cellule)
+		maximum = maxi(maximum, ennemis.filter(func(e): return e.cellule in zone).size())
+	return maximum
+
+
+static func _voisins(ennemis: Array[Entite], centre: Vector2i, sauf: Entite) -> int:
+	return ennemis.filter(func(e): return e != sauf and absi(e.cellule.x - centre.x) + absi(e.cellule.y - centre.y) <= DISTANCE_SURE).size()
+
+
+## Un sort d'attaque, hors échange de places, toucherait-il depuis la case ?
+func _tir_depuis(etat: EtatCombat, entite: Entite, origine: Vector2i, ennemis: Array[Entite]) -> bool:
+	for sort in entite.sorts:
+		if not _attaque_simple(sort) or not etat.peut_lancer(entite, sort):
+			continue
+		for ennemi in ennemis:
+			if peut_toucher(etat, entite, sort, origine, ennemi.cellule):
+				return true
+	return false
+
+
+func _peut_attaquer(etat: EtatCombat, entite: Entite) -> bool:
+	return entite.sorts.any(func(s): return _attaque_simple(s) and etat.peut_lancer(entite, s))
+
+
+static func _attaque_simple(sort: Sort) -> bool:
+	var d := deplacement_du_sort(sort)
+	if d != null and d.type_deplacement == EffetDeplacement.TypeDeplacement.ECHANGE:
+		return false
+	return sort.effets.any(func(e): return e is EffetDegats)

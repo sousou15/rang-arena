@@ -7,8 +7,8 @@
 
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("degats")
-degats_min = 36
-degats_max = 43
+degats_min = 43
+degats_max = 46
 
 [resource]
 script = ExtResource("sort")

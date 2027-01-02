@@ -91,6 +91,7 @@ func _initialize() -> void:
 	kinnik()
 	invocations()
 	syro()
+	mili()
 	grand_theatre()
 	vol_de_vie_et_apercus()
 	video_ouverture()
@@ -842,7 +843,7 @@ func syro() -> void:
 	verifie(c.pv == 10000 and c.pa == 16 and c.pm == 6, "syro : PV PA PM")
 	var k := c.caracteristiques
 	verifie(k.intensite == 1500 and k.critique == 10 and k.amplification == 25 and k.emprise == 1 and k.entrave == 1, "syro : caractéristiques")
-	verifie(CatalogueArena.CLASSES.size() == 9 and CatalogueArena.CLASSES[0] == "flambeur" and CatalogueArena.CLASSES[-1] == "syro", "9 classes, Flambeur par défaut")
+	verifie(CatalogueArena.CLASSES.size() == 10 and CatalogueArena.CLASSES[0] == "flambeur" and CatalogueArena.CLASSES[-2] == "syro" and CatalogueArena.CLASSES[-1] == "mili", "10 classes, Flambeur par défaut, Mili en dernier")
 	# Images fournies, liées aux bons champs.
 	verifie(c.portrait.resource_path.ends_with("syro/illustrations/miniature.webp") and c.portrait.get_size() == Vector2(192, 192), "miniature 192 × 192")
 	verifie(c.portrait_selection.resource_path.ends_with("syro/illustrations/portrait.webp") and c.portrait_selection.get_size() == Vector2(244, 340), "portrait 244 × 340")
@@ -1056,6 +1057,345 @@ func syro() -> void:
 		etat7.fin_de_tour()
 	print("  Cumul d'invocations (IA, partie longue) : ", par_tour, ", pic ", pic)
 	verifie(pic >= 3, "les invocations permanentes s'accumulent (mesure)")
+
+
+# --- Mili, le fennec du vent ---
+
+const SORTS_MILI := ["mirage","sirocco","bourrasque","pas_des_dunes","tempete_de_sable","peau_de_gres"]
+
+## Terrain nu de 14 × 9, obstacles donnés (ils coupent la ligne de vue).
+func terrain(entites: Array[Entite], obstacles: Array = []) -> EtatCombat:
+	var carte := Carte.new()
+	var plan := "\n"
+	for y in 9:
+		for x in 14:
+			plan += "#" if Vector2i(x, y) in obstacles else "."
+		plan += "\n"
+	carte.plan = plan
+	var etat := EtatCombat.new(Grille.new(carte), entites)
+	etat.phase = EtatCombat.Phase.COMBAT
+	etat.entites.clear()
+	etat.entites.append_array(entites)
+	etat.index_tour = 0
+	etat.mettre_a_jour_obstacles()
+	return etat
+
+func cible_en(c: Vector2i, equipe := 1, pv := 10000) -> Entite:
+	return Entite.new("E%d_%d" % [c.x, c.y], pv, 16, 6, c, equipe)
+
+func mili() -> void:
+	var c := CatalogueArena.classe("mili")
+	verifie(c != null, "mili découvert")
+	if c == null:
+		return
+	verifie(c.nom == "Mili" and c.role == "Placement · Distance" and c.ordre == 100 and c.classe_fx == "mili", "mili : fiche")
+	verifie(c.pv == 10000 and c.pa == 16 and c.pm == 6, "mili : PV PA PM")
+	var k := c.caracteristiques
+	verifie(k.intensite == 1500 and k.critique == 10 and k.amplification == 25 and k.entrave == 1, "mili : caractéristiques")
+	verifie(c.sorts.map(func(s): return s.identifiant) == SORTS_MILI, "mili : ordre des sorts")
+	# [PA, portée max, portée modifiable, lancers par tour, en ligne, dégâts ×16]
+	var table := {"mirage":[4, 5, false, 1, false, 192, 224], "sirocco":[3, 7, false, 2, false, 160, 192],
+		"bourrasque":[2, 9, true, 3, true, 96, 128], "pas_des_dunes":[3, 4, false, 1, true, 0, 0],
+		"tempete_de_sable":[4, 6, true, 3, true, 272, 320], "peau_de_gres":[4, 5, false, 2, false, 64, 80]}
+	for sort in c.sorts:
+		var t: Array = table[sort.identifiant]
+		verifie([sort.cout_pa, sort.portee_max, sort.portee_flexible, sort.lancers_par_tour, sort.lancer_en_ligne] == t.slice(0, 5)
+			and sort.portee_min == 1 and sort.ligne_de_vue, "mili : " + sort.nom)
+		verifie(sort.icone != null and sort.icone.resource_path == "res://personnages/mili/icones/%s.png" % sort.identifiant, "mili : icône de " + sort.nom)
+		verifie(load("res://rang_fx/repere.gd").CATALOGUE.data.has(sort.identifiant), "mili : effet de " + sort.nom)
+		verifie(sort.son_lancement == null and sort.son_impact == null, "mili : sons laissés vides")
+
+	# Modèle, squelette, animations, masque, îlot, illustrations.
+	verifie(c.chemin_scene == "res://personnages/mili/modeles/Mili_Arena.glb" and ResourceLoader.exists(c.chemin_scene), "mili : modèle 3D")
+	var modele: Node3D = load(c.chemin_scene).instantiate()
+	var os: Skeleton3D = modele.find_children("*", "Skeleton3D", true, false)[0]
+	var lecteur: AnimationPlayer = modele.find_children("*", "AnimationPlayer", true, false)[0]
+	for nom in ["mixamorig_Head", "mixamorig_LeftForeArm", "Eventail", "Queue4", "FX_Eventail", "FX_Sol", "FX_Paume_L", "FX_Paume_R"]:
+		verifie(os.find_bone(nom) >= 0, "os de Mili : " + nom)
+	for clip in ["idle_combat", "idle_classe", "walking", "running", "hit", "pushed", "pulled", "victory", "defeat", "death", "cast_one_hand",
+			"cast_mirage", "cast_sirocco", "cast_bourrasque", "cast_dunes", "cast_tempete", "cast_gres"]:
+		verifie(lecteur.has_animation(clip), "animation de Mili : " + clip)
+	modele.free()
+	verifie(ResourceLoader.exists("res://rang_fx/mili.png") and ResourceLoader.exists("res://ui/rang/ilots/ilot_mili.scn"), "mili : masque et îlot")
+	verifie(c.portrait.get_size() == Vector2(192, 192) and c.portrait_selection.get_size() == Vector2(244, 340)
+		and c.illustration.get_image().detect_alpha() != Image.ALPHA_NONE, "mili : illustrations")
+
+	# Portées exactes et une case au-delà ; le bonus de portée ne sert qu'à deux sorts.
+	for id in SORTS_MILI:
+		if id == "pas_des_dunes":
+			continue
+		for bonus in [0, 2]:
+			var p: int = table[id][1] + (bonus if table[id][2] else 0)
+			var m := c.creer_entite(Vector2i(1, 4), 0)
+			m.caracteristiques.portee = bonus
+			var pres := cible_en(Vector2i(1 + p, 4))
+			var etat := terrain([m, pres])
+			verifie(pres.cellule in etat.cellules_ciblables(sort_de(m, id)), "%s : %d PO, bonus %d" % [id, p, bonus])
+			if 2 + p < 14:
+				var loin := cible_en(Vector2i(2 + p, 4))
+				etat = terrain([m, loin])
+				verifie(not etat.lancer_sort(sort_de(m, id), loin.cellule) and m.pa == 16, "%s : refusé à %d PO, bonus %d" % [id, p + 1, bonus])
+	# Ligne de vue : un obstacle entre les deux refuse chaque sort sans rien coûter.
+	for id in SORTS_MILI:
+		var m := c.creer_entite(Vector2i(1, 4), 0)
+		var e := cible_en(Vector2i(4, 4))
+		var etat := terrain([m, e], [Vector2i(3, 4)])
+		verifie(not etat.lancer_sort(sort_de(m, id), Vector2i(4, 4)) and m.pa == 16 and e.pv == 10000, "%s : obstacle sur la ligne de vue" % id)
+
+	mili_deplacements(c)
+	mili_tempete(c)
+	mili_gres(c)
+	mili_reseau_et_ia(c)
+
+
+func mili_deplacements(c: ClassePersonnage) -> void:
+	# Mirage : places échangées, puis dégâts ; refusé sur un allié, soi ou le vide.
+	var m := c.creer_entite(Vector2i(2, 2), 0)
+	var e := cible_en(Vector2i(4, 3))
+	var allie := cible_en(Vector2i(2, 4), 0)
+	var etat := terrain([m, e, allie])
+	var mirage := sort_de(m, "mirage")
+	for refus in [allie.cellule, m.cellule, Vector2i(3, 2)]:
+		verifie(not etat.lancer_sort(mirage, refus) and m.pa == 16 and m.cellule == Vector2i(2, 2), "Mirage refusé sans coût en %s" % [refus])
+	verifie(etat.lancer_sort(mirage, e.cellule) and m.cellule == Vector2i(4, 3) and e.cellule == Vector2i(2, 2) and m.pa == 12, "Mirage : places échangées, 12 PA")
+	verifie(e.pv < 10000 and m.pv == 10000, "Mirage : dégâts à l'ennemi seul (%d)" % (10000 - e.pv))
+	verifie(not etat.lancer_sort(mirage, e.cellule) and m.pa == 12, "Mirage : un seul lancer par tour")
+	# Coup mortel : l'échange a bien eu lieu avant.
+	m = c.creer_entite(Vector2i(2, 2), 0)
+	e = cible_en(Vector2i(5, 2), 1, 1)
+	etat = terrain([m, e, cible_en(Vector2i(13, 8))])
+	verifie(etat.lancer_sort(sort_de(m, "mirage"), e.cellule) and e.pv <= 0 and m.cellule == Vector2i(5, 2), "Mirage mortel : Mili prend la place")
+
+	# Sirocco : [Mili, ennemi, arrivée, obstacles]. Règle de Dofus en diagonale.
+	for cas in [
+			[Vector2i(1, 4), Vector2i(6, 4), Vector2i(4, 4), [], "en ligne, 2 cases"],
+			[Vector2i(1, 4), Vector2i(2, 4), Vector2i(2, 4), [], "au contact, ne bouge pas"],
+			[Vector2i(1, 4), Vector2i(3, 4), Vector2i(2, 4), [], "s'arrête devant Mili"],
+			[Vector2i(1, 1), Vector2i(4, 4), Vector2i(3, 3), [], "diagonale, 1 case"],
+			[Vector2i(4, 1), Vector2i(1, 4), Vector2i(2, 3), [], "autre diagonale, 1 case"],
+			[Vector2i(1, 1), Vector2i(2, 2), Vector2i(2, 2), [], "diagonale au contact"],
+			[Vector2i(1, 1), Vector2i(4, 4), Vector2i(4, 4), [Vector2i(4, 3)], "case voisine de la diagonale occupée"],
+			[Vector2i(1, 1), Vector2i(6, 3), Vector2i(4, 3), [], "ni ligne ni diagonale : axe le plus long"],
+			[Vector2i(1, 1), Vector2i(2, 5), Vector2i(2, 3), [], "axe vertical"]]:
+		m = c.creer_entite(cas[0], 0)
+		e = cible_en(cas[1])
+		etat = terrain([m, e], cas[3])
+		verifie(etat.lancer_sort(sort_de(m, "sirocco"), e.cellule) and e.cellule == cas[2] and e.pv < 10000 and m.pa == 13,
+			"Sirocco %s (arrivée %s)" % [cas[4], e.cellule])
+	# Un combattant gêne comme un mur.
+	m = c.creer_entite(Vector2i(1, 4), 0)
+	e = cible_en(Vector2i(6, 4))
+	etat = terrain([m, e, cible_en(Vector2i(5, 3), 0)])
+	etat.lancer_sort(sort_de(m, "sirocco"), e.cellule)
+	verifie(e.cellule == Vector2i(4, 4), "Sirocco : un allié à côté ne gêne pas en ligne")
+
+	# Bourrasque : 1 case, en ligne seulement, arrêtée par un mur ou un bord.
+	m = c.creer_entite(Vector2i(1, 4), 0)
+	e = cible_en(Vector2i(4, 4))
+	etat = terrain([m, e], [Vector2i(6, 4)])
+	var souffle := sort_de(m, "bourrasque")
+	verifie(etat.lancer_sort(souffle, e.cellule) and e.cellule == Vector2i(5, 4), "Bourrasque : pousse d'une case")
+	verifie(etat.lancer_sort(souffle, e.cellule) and e.cellule == Vector2i(5, 4) and e.pv < 9900, "Bourrasque contre un mur : blesse sans déplacer")
+	verifie(etat.lancer_sort(souffle, e.cellule) and not etat.lancer_sort(souffle, e.cellule) and m.pa == 10, "Bourrasque : trois lancers par tour")
+	m = c.creer_entite(Vector2i(1, 1), 0)
+	e = cible_en(Vector2i(3, 3))
+	etat = terrain([m, e])
+	verifie(not etat.lancer_sort(sort_de(m, "bourrasque"), e.cellule) and m.pa == 16, "Bourrasque : refusée en diagonale")
+	# La mécanique est commune : une poussée de 2 et de 3 cases en diagonale.
+	for cas in [[2, Vector2i(4, 4)], [3, Vector2i(5, 5)], [1, Vector2i(4, 4)]]:
+		var poussee := EffetDeplacement.new()
+		poussee.nombre_cases = cas[0]
+		m = c.creer_entite(Vector2i(1, 1), 0)
+		e = cible_en(Vector2i(3, 3))
+		etat = terrain([m, e])
+		poussee.appliquer_en_combat(etat, m, e)
+		verifie(e.cellule == cas[1], "diagonale : poussée de %d, moitié arrondie au supérieur" % cas[0])
+
+	# Pas des dunes : ligne droite et cases libres jusqu'au bout.
+	m = c.creer_entite(Vector2i(2, 4), 0)
+	etat = terrain([m, cible_en(Vector2i(4, 4)), cible_en(Vector2i(13, 8))], [Vector2i(2, 2)])
+	var dunes := sort_de(m, "pas_des_dunes")
+	for refus in [Vector2i(4, 4), Vector2i(5, 4), Vector2i(3, 5), Vector2i(2, 2), Vector2i(2, 1)]:
+		verifie(not etat.lancer_sort(dunes, refus) and m.pa == 16 and m.cellule == Vector2i(2, 4), "Pas des dunes refusé en %s" % [refus])
+	verifie(etat.lancer_sort(dunes, Vector2i(2, 8)) and m.cellule == Vector2i(2, 8) and m.pa == 13 and m.pm == 6, "Pas des dunes : 4 cases, sans PM")
+	verifie(not etat.lancer_sort(dunes, Vector2i(3, 8)), "Pas des dunes : un seul par tour")
+
+
+func mili_tempete(c: ClassePersonnage) -> void:
+	# Trois couloirs de trois cases, tournés dans les quatre sens, centre vide permis.
+	for sens in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+		var m := c.creer_entite(Vector2i(6, 4), 0)
+		var etat := terrain([m, cible_en(Vector2i(13, 8))])
+		var sort := sort_de(m, "tempete_de_sable")
+		var attendu := []
+		for a in [1, 2, 3]:
+			for b in [-1, 0, 1]:
+				attendu.append(m.cellule + sens * a + Vector2i(-sens.y, sens.x) * b)
+		var zone := etat.cellules_zone(sort, m.cellule, m.cellule + sens)
+		verifie(zone.size() == 9 and attendu.all(func(x): return x in zone), "Tempête vers %s : neuf cases" % [sens])
+		verifie(etat.lancer_sort(sort, m.cellule + sens) and m.pa == 12, "Tempête sur un centre vide, vers %s" % [sens])
+	# L'exemple de la fiche : depuis (0,0) vers (2,0).
+	var brut := sort_de(c.creer_entite(Vector2i.ZERO, 0), "tempete_de_sable").zone_effective().cellules(Vector2i(0, 0), Vector2i(2, 0))
+	verifie(brut.size() == 9 and Vector2i(2, -1) in brut and Vector2i(4, 1) in brut and Vector2i(1, 0) not in brut, "Tempête : x de 2 à 4, y de -1 à 1")
+	# Un coup par ennemi, alliés et Mili épargnés ; une cible hors zone aussi.
+	var m := c.creer_entite(Vector2i(1, 4), 0)
+	var touches: Array[Entite] = [cible_en(Vector2i(4, 4)), cible_en(Vector2i(5, 3)), cible_en(Vector2i(6, 5))]
+	var allie := cible_en(Vector2i(5, 4), 0)
+	var dehors := cible_en(Vector2i(7, 4))
+	var tous: Array[Entite] = [m, allie, dehors]
+	tous.append_array(touches)
+	var etat := terrain(tous)
+	m.caracteristiques.critique = 0
+	var prevus: Array = etat.previsualiser_degats(sort_de(m, "tempete_de_sable"), Vector2i(4, 4)).keys()
+	verifie(prevus.size() == 3 and touches.all(func(x): return x in prevus), "Tempête : l'aperçu annonce les trois mêmes ennemis")
+	verifie(etat.lancer_sort(sort_de(m, "tempete_de_sable"), Vector2i(4, 4)), "Tempête lancée")
+	for e in touches:
+		verifie(10000 - e.pv >= 272 and 10000 - e.pv <= 320, "Tempête : un seul coup de 272 à 320 (%d)" % (10000 - e.pv))
+	verifie(allie.pv == 10000 and m.pv == 10000 and dehors.pv == 10000, "Tempête : alliés et cases voisines épargnés")
+	# Au bord : la zone est coupée, sans case ni coup en double.
+	m = c.creer_entite(Vector2i(8, 0), 0)
+	var coin := cible_en(Vector2i(12, 1))
+	etat = terrain([m, coin])
+	m.caracteristiques.critique = 0
+	var bord := etat.cellules_zone(sort_de(m, "tempete_de_sable"), m.cellule, Vector2i(12, 0))
+	verifie(bord.size() == 4 and etat.lancer_sort(sort_de(m, "tempete_de_sable"), Vector2i(12, 0)) and 10000 - coin.pv <= 320, "Tempête au bord : quatre cases, un coup")
+	# Un mur arrête son couloir, pas les deux autres.
+	m = c.creer_entite(Vector2i(1, 4), 0)
+	etat = terrain([m, cible_en(Vector2i(13, 8))], [Vector2i(5, 3)])
+	var coupe := etat.cellules_zone(sort_de(m, "tempete_de_sable"), m.cellule, Vector2i(4, 4))
+	verifie(coupe.size() == 7 and Vector2i(4, 3) in coupe and Vector2i(6, 3) not in coupe and Vector2i(6, 5) in coupe, "Tempête : couloir arrêté par le mur")
+
+
+func mili_gres(c: ClassePersonnage) -> void:
+	var m := c.creer_entite(Vector2i(2, 4), 0)
+	var e := cible_en(Vector2i(5, 4))
+	var etat := terrain([m, e])
+	var gres := sort_de(m, "peau_de_gres")
+	var base := m.caracteristiques.densite_generale
+	verifie(etat.lancer_sort(gres, e.cellule) and m.caracteristiques.densite_generale == base + 5 and e.caracteristiques.densite_generale == 0, "Peau de grès : +5 sur Mili seul")
+	verifie(etat.lancer_sort(gres, e.cellule) and m.pa == 8 and m.caracteristiques.densite_generale == base + 10, "Peau de grès : deux lancers, 8 PA, +10")
+	verifie(not etat.lancer_sort(gres, e.cellule) and m.pa == 8 and m.caracteristiques.densite_generale == base + 10, "Peau de grès : troisième refusé sans coût")
+	# Charges indépendantes : lancées à un tour d'écart, elles partent à un tour d'écart.
+	m = c.creer_entite(Vector2i(2, 4), 0)
+	e = cible_en(Vector2i(5, 4))
+	etat = terrain([m, e])
+	gres = sort_de(m, "peau_de_gres")
+	var suivi := []
+	for tour in 5:
+		if tour < 2:
+			etat.lancer_sort(gres, e.cellule)
+		suivi.append(m.caracteristiques.densite_generale - base)
+		jusqua(etat, m)
+	verifie(suivi[0] == 5 and suivi[1] == 10 and suivi[-1] == 0 and 5 in suivi.slice(2), "Peau de grès : expirations décalées (%s)" % [suivi])
+	# Au plafond, la plus ancienne charge laisse sa place.
+	m = c.creer_entite(Vector2i(2, 4), 0)
+	e = cible_en(Vector2i(5, 4))
+	etat = terrain([m, e])
+	gres = sort_de(m, "peau_de_gres")
+	etat.lancer_sort(gres, e.cellule)
+	etat.lancer_sort(gres, e.cellule)
+	jusqua(etat, m)
+	etat.lancer_sort(gres, e.cellule)
+	var restes: Array = m.modificateurs_caracteristiques.map(func(x): return x.tours_restants)
+	verifie(m.caracteristiques.densite_generale == base + 10 and restes.size() == 2 and restes[0] != restes[1], "Peau de grès : plafond de deux, la plus ancienne remplacée (%s)" % [restes])
+	# Reconnexion : mêmes charges, mêmes durées, mêmes PA.
+	var copie := c.creer_entite(Vector2i.ZERO, 0)
+	CODEC.appliquer(copie, CODEC.encoder(m, 1, "mili", 1))
+	verifie(copie.caracteristiques.densite_generale == m.caracteristiques.densite_generale and copie.pa == m.pa
+		and copie.modificateurs_caracteristiques.map(func(x): return x.tours_restants) == restes, "reconnexion : densité ni perdue ni doublée")
+
+
+func mili_reseau_et_ia(c: ClassePersonnage) -> void:
+	# Deux clients : la même partie décodée des deux côtés après chaque sort.
+	var inst := InstanceCombatMMO.new()
+	inst.id = 31
+	verifie(inst.initialiser({1:{"nom":"A", "classe":"mili", "communs":CatalogueArena.COMMUNS.slice(0, 4), "equipe":0},
+		2:{"nom":"B", "classe":"mili", "communs":CatalogueArena.COMMUNS.slice(0, 4), "equipe":1}}, 0), "mili contre mili")
+	for id in [1, 2]:
+		inst.action(id, "pret", Vector2i.ZERO, -1, 100)
+	var actif: Entite = inst.etat.entite_active()
+	var autre: Entite = inst.entites[2 if inst.ids[actif] == 1 else 1]
+	var place := Vector2i(-1, -1)
+	for cellule in inst.etat.grille.cellules if "cellules" in inst.etat.grille else []:
+		if inst.etat.cellule_libre(cellule) and range(1, 6).all(func(i): return inst.etat.cellule_libre(cellule + Vector2i(i, 0))):
+			place = cellule
+			break
+	if place == Vector2i(-1, -1):
+		for y in 21:
+			for x in 15:
+				if place == Vector2i(-1, -1) and range(0, 6).all(func(i): return inst.etat.cellule_libre(Vector2i(x + i, y))):
+					place = Vector2i(x, y)
+	actif.cellule = place
+	autre.cellule = place + Vector2i(3, 0)
+	var t := 5000
+	for index in [1, 0, 5, 2]: # sirocco, mirage, peau de grès, bourrasque
+		t = maxi(t, inst.prochaine_action) + 1
+		verifie(inst.action(inst.ids[actif], "sort", autre.cellule, index, t), "serveur : %s accepté" % actif.sorts[index].nom)
+	t = maxi(t, inst.prochaine_action) + 1
+	verifie(not inst.action(inst.ids[autre], "sort", actif.cellule, 1, t), "serveur : hors de son tour, refusé")
+	verifie(not inst.action(inst.ids[actif], "sort", autre.cellule, 0, t), "serveur : second Mirage refusé")
+	var d := inst.instantane(t)
+	for client in 2:
+		for p in d.participants:
+			var vrai: Entite = inst.entites[int(p.id)]
+			var lu := c.creer_entite(Vector2i.ZERO, 0)
+			CODEC.appliquer(lu, p)
+			verifie(lu.cellule == vrai.cellule and lu.pv == vrai.pv and lu.pa == vrai.pa
+				and lu.caracteristiques.densite_generale == vrai.caracteristiques.densite_generale, "client %d : même état pour %s" % [client + 1, vrai.nom])
+
+	# IA : attaque, aligne avant la tempête, ne se jette pas au milieu des ennemis.
+	var bot := c.creer_entite(Vector2i(1, 4), 0)
+	bot.ia = IaTactique.new()
+	var e1 := cible_en(Vector2i(5, 4), 1, 30000)
+	var etat := terrain([bot, e1])
+	var lances := _jouer_ia(etat, bot)
+	print("  IA Mili, un ennemi : ", ", ".join(PackedStringArray(lances)))
+	verifie("tempete_de_sable" in lances and bot.pa <= 3 and e1.pv < 29200, "IA Mili : dépense ses PA en frappant")
+	# Deux ennemis : un souffle ou une attraction les met dans la même zone.
+	bot = c.creer_entite(Vector2i(1, 4), 0)
+	bot.ia = IaTactique.new()
+	e1 = cible_en(Vector2i(4, 4), 1, 30000)
+	var e2 := cible_en(Vector2i(7, 3), 1, 30000)
+	etat = terrain([bot, e1, e2])
+	var zone_max := 0
+	for n in 20:
+		var a: Dictionary = bot.ia.prochaine_action(etat)
+		if a.get("type") == "sort":
+			if a.sort.identifiant == "tempete_de_sable":
+				var z := etat.cellules_zone(a.sort, bot.cellule, a.cellule)
+				zone_max = maxi(zone_max, [e1, e2].filter(func(x): return x.cellule in z).size())
+			if not etat.lancer_sort(a.sort, a.cellule): break
+		elif a.get("type") == "deplacer":
+			if etat.deplacer(a.cellule).size() < 2: break
+		else: break
+	verifie(zone_max == 2, "IA Mili : la tempête prend les deux ennemis (%d)" % zone_max)
+	# Mirage vers un groupe : refusé par l'IA.
+	bot = c.creer_entite(Vector2i(1, 4), 0)
+	bot.ia = IaTactique.new()
+	var groupe: Array[Entite] = [bot, cible_en(Vector2i(6, 4)), cible_en(Vector2i(7, 4)), cible_en(Vector2i(6, 5)), cible_en(Vector2i(6, 3))]
+	etat = terrain(groupe)
+	verifie("mirage" not in _jouer_ia(etat, bot), "IA Mili : pas d'échange au milieu d'un groupe")
+	# Aucun sort possible : elle passe sans répéter une action refusée.
+	bot = c.creer_entite(Vector2i(0, 0), 0)
+	bot.ia = IaTactique.new()
+	etat = terrain([bot, cible_en(Vector2i(9, 8))], [Vector2i(1, 0), Vector2i(0, 1)])
+	verifie(_jouer_ia(etat, bot).size() <= 4, "IA Mili enfermée : s'arrête")
+	# Un entraînement complet contre chaque classe, sans blocage.
+	for adverse in CatalogueArena.CLASSES:
+		var a := c.creer_entite(Vector2i(1, 4), 0)
+		var b := CatalogueArena.classe(adverse).creer_entite(Vector2i(10, 4), 1)
+		for x in [a, b]:
+			x.ia = IaTactique.new()
+		etat = terrain([a, b], [Vector2i(5, 2), Vector2i(6, 6)])
+		var tours := 0
+		while etat.phase == EtatCombat.Phase.COMBAT and tours < 200:
+			tours += 1
+			if etat.entite_active().ia != null:
+				_jouer_ia(etat, etat.entite_active())
+			if etat.phase == EtatCombat.Phase.COMBAT:
+				etat.fin_de_tour()
+		print("  Mili contre %s : %d tours, %d PV à %d" % [adverse, tours, a.pv, b.pv])
+		verifie(etat.phase == EtatCombat.Phase.TERMINE, "entraînement complet contre " + adverse)
 
 
 func _transform_relatif(racine: Node3D, noeud: Node3D) -> Transform3D:

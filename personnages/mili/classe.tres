@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="ClassePersonnage" format=3 uid="uid://bmcx2gwmytelb"]
+
+[ext_resource type="Script" uid="uid://cutks8f08ksnh" path="res://classes/classe_personnage.gd" id="1"]
+[ext_resource type="Script" uid="uid://conhpna4sihi2" path="res://combat/caracteristiques.gd" id="2"]
+[ext_resource type="Script" uid="uid://cbq460cn47k7o" path="res://sorts/sort.gd" id="3"]
+[ext_resource type="Texture2D" path="res://personnages/mili/illustrations/illustration.webp" id="illustration"]
+[ext_resource type="Texture2D" path="res://personnages/mili/illustrations/miniature.webp" id="miniature"]
+[ext_resource type="Texture2D" path="res://personnages/mili/illustrations/portrait.webp" id="portrait"]
+[ext_resource type="Resource" path="res://personnages/mili/sorts/mirage.tres" id="s0"]
+[ext_resource type="Resource" path="res://personnages/mili/sorts/sirocco.tres" id="s1"]
+[ext_resource type="Resource" path="res://personnages/mili/sorts/bourrasque.tres" id="s2"]
+[ext_resource type="Resource" path="res://personnages/mili/sorts/pas_des_dunes.tres" id="s3"]
+[ext_resource type="Resource" path="res://personnages/mili/sorts/tempete_de_sable.tres" id="s4"]
+[ext_resource type="Resource" path="res://personnages/mili/sorts/peau_de_gres.tres" id="s5"]
+[ext_resource type="PackedScene" path="res://ui/rang/ilots/ilot_mili.scn" id="ilot"]
+
+[sub_resource type="Resource" id="stats"]
+script = ExtResource("2")
+entrave = 1
+intensite = 1500
+critique = 10
+amplification = 25
+
+[resource]
+script = ExtResource("1")
+scene_ilot = ExtResource("ilot")
+teinte = Color(0.97, 0.62, 0.23, 1)
+ordre = 100
+role = "Placement · Distance"
+portrait_selection = ExtResource("portrait")
+illustration = ExtResource("illustration")
+taille_menu = 1.05
+chemin_scene = "res://personnages/mili/modeles/Mili_Arena.glb"
+classe_fx = "mili"
+marche = "walking"
+vitesse = 1.9
+nom = "Mili"
+pv = 10000
+pa = 16
+pm = 6
+portrait = ExtResource("miniature")
+sorts = Array[ExtResource("3")]([ExtResource("s0"), ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5")])
+caracteristiques = SubResource("stats")
+

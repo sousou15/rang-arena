@@ -187,6 +187,7 @@ func _lire_etat(d: Dictionary) -> void:
 const Effet = preload("res://rang_fx/sort_combat.gd")
 const Glace = preload("res://personnages/syro/vfx/glace/glace.gd")
 const GlaceCreatures = preload("res://personnages/syro/vfx/glace/creatures.gd")
+const Sable = preload("res://personnages/mili/vfx/sable/sable.gd")
 const CREATURES = ["decongele", "bonhomme", "grelottant"]
 const CatalogueFX = preload("res://rang_fx/repere.gd")
 var file_fx: Array[Dictionary] = []
@@ -211,6 +212,7 @@ func _preparer_fx(lancement: Dictionary, coups: Array[Coup], avant: Dictionary) 
 	var vise: Entite
 	var morts: Array[Entite] = []
 	var mouvements := {}
+	var departs := {}
 	for e in avant:
 		if avant[e] == lancement.cellule:
 			vise = e
@@ -219,6 +221,12 @@ func _preparer_fx(lancement: Dictionary, coups: Array[Coup], avant: Dictionary) 
 			morts.append(e)
 		elif e.cellule != avant[e] and noeuds.has(e):
 			mouvements[e] = e.cellule
+			departs[e] = grille.cellule_vers_position(avant[e])
+	# Mirage mortel : la victime a bien changé de place avant de tomber.
+	if id == "mirage" and vise in morts and mouvements.has(acteur):
+		vise.cellule = avant[acteur]
+		mouvements[vise] = vise.cellule
+		departs[vise] = grille.cellule_vers_position(avant[vise])
 	# Syro : sa créature reste cachée jusqu'à ce que la glace la libère.
 	var arrivee: EntiteVue
 	if d.classe == "syro":
@@ -228,7 +236,7 @@ func _preparer_fx(lancement: Dictionary, coups: Array[Coup], avant: Dictionary) 
 				arrivee.hide()
 	file_fx.append({"acteur":acteur, "sort":sort, "fiche":d, "vise":vise,
 		"origine":avant.get(acteur,acteur.cellule), "case":lancement.cellule,
-		"morts":morts, "mouvements":mouvements, "coups":coups, "arrivee":arrivee, "temps":0.0,
+		"morts":morts, "mouvements":mouvements, "departs":departs, "coups":coups, "arrivee":arrivee, "temps":0.0,
 		"demarre":false, "frappe":false, "cadence":1.0})
 	return true
 
@@ -258,14 +266,29 @@ func _lancer_visuel(a: Dictionary) -> void:
 	if not Effet.PROPRES.has(d.classe):
 		fx(s.effet_lancement,v.position)
 	# Syro et ses créatures : vraie glace 3D.
-	var effet: Node = Glace.new() if d.classe == "syro" else GlaceCreatures.new() if d.classe in CREATURES else Effet.new()
+	var effet: Node = Glace.new() if d.classe == "syro" else Sable.new() if d.classe == "mili" else GlaceCreatures.new() if d.classe in CREATURES else Effet.new()
 	if d.classe == "syro":
 		effet.creature = a.arrivee
+	# Mili : le sable suit le vrai trajet et les vraies cases, reçus du serveur.
+	if d.classe == "mili":
+		effet.trajets = _trajets(a)
+		effet.porteur = a.acteur
+		for c in etat.cellules_zone(s, a.origine, a.case):
+			effet.cases.append(grille.cellule_vers_position(c))
 	add_child(effet)
 	effet.installer(camera,v,noeuds.get(a.vise),grille.cellule_vers_position(a.case),
 		grille.cellule_vers_position(a.origine),s.identifiant,d,cadence)
 	a.effet = effet
 	a.demarre = true
+
+## [vue, départ, arrivée] de chaque combattant déplacé par ce lancer.
+func _trajets(a: Dictionary) -> Array:
+	var liste := []
+	for e in a.mouvements:
+		if noeuds.has(e):
+			liste.append([noeuds[e], a.departs[e], grille.cellule_vers_position(a.mouvements[e])])
+	return liste
+
 
 func _impact_visuel(a: Dictionary, secondaire: bool) -> void:
 	var s: Sort = a.sort
@@ -283,7 +306,7 @@ func _impact_visuel(a: Dictionary, secondaire: bool) -> void:
 				continue
 			var v: EntiteVue = noeuds[e]
 			var but := grille.cellule_vers_position(e.cellule)
-			if s.identifiant in ["pas","ruee","en_roue_libre","faux_raccord"]:
+			if s.identifiant in ["pas","ruee","en_roue_libre","faux_raccord","mirage","pas_des_dunes"]:
 				v.position = but
 			else:
 				v.glisser(but)
@@ -322,11 +345,11 @@ func _avancer_fx(delta: float) -> void:
 	a.temps += delta*a.cadence
 	var image: float = a.temps*30.0
 	# La case finale vient exclusivement de l’instantané du serveur.
-	if a.sort.identifiant in ["ruee","en_roue_libre"] and a.mouvements.has(a.acteur) and noeuds.has(a.acteur):
+	if a.sort.identifiant in ["ruee","en_roue_libre","pas_des_dunes"] and a.mouvements.has(a.acteur) and noeuds.has(a.acteur):
 		var vue: EntiteVue = noeuds[a.acteur]
 		var debut := grille.cellule_vers_position(a.origine)
 		var fin_ruee := grille.cellule_vers_position(a.mouvements[a.acteur])
-		vue.position = debut.lerp(fin_ruee,smoothstep(float(d.depart) if a.sort.identifiant == "en_roue_libre" else 0.0,d.impact,image))
+		vue.position = debut.lerp(fin_ruee,smoothstep(float(d.depart) if a.sort.identifiant in ["en_roue_libre","pas_des_dunes"] else 0.0,d.impact,image))
 	if not a.frappe and image >= d.impact:
 		a.frappe = true
 		_impact_visuel(a,false)

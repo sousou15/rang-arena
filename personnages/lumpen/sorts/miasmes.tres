@@ -9,8 +9,8 @@
 [sub_resource type="Resource" id="e0"]
 script = ExtResource("poison")
 nom = "Miasmes"
-degats_min = 14
-degats_max = 18
+degats_min = 18
+degats_max = 22
 duree = 2
 moment = 1
 cumulable = false
